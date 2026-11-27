@@ -8,7 +8,10 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "check:roster": "tsx scripts/checkRoster.ts"
+    "check:roster": "tsx scripts/checkRoster.ts",
+    "check:engine": "tsx scripts/checkEngine.ts",
+    "sim:balance": "tsx scripts/simBalance.ts",
+    "demo:event": "tsx scripts/demoEvent.ts"
   },
   "dependencies": {
     "next": "16.4.6",

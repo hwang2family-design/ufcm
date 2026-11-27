@@ -208,6 +208,8 @@ export interface Bout {
   rounds: 3 | 5;
   /** 긴급 대체 선수가 투입된 경기 */
   isShortNotice: boolean;
+  /** 긴급 대체로 들어온 선수 (준비 부족으로 체력 페널티) */
+  shortNoticeFighterId?: ID;
   /** 경기 개별 기본 Hype (라이벌, 인기도, 랭킹 기반) */
   baseHype: number;
   briefing?: MatchmakerBriefing;
@@ -437,7 +439,18 @@ export interface RankingChange {
   fighterId: ID;
   previousRank: number | null;
   newRank: number | null;
-  reason: 'WIN' | 'LOSS' | 'TITLE_WON' | 'TITLE_LOST' | 'INACTIVITY' | 'SIGNED' | 'RELEASED';
+  reason:
+    | 'WIN'
+    | 'LOSS'
+    | 'DRAW'
+    | 'TITLE_WON'
+    | 'TITLE_LOST'
+    | 'TITLE_DEFENDED'
+    | 'SHIFTED' // 다른 경기 결과로 밀리거나 올라감
+    | 'INACTIVITY'
+    | 'SIGNED'
+    | 'RELEASED';
+  eventId?: ID;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -461,8 +474,20 @@ export interface EventExpenses {
   production: Money; // 중계/운영비
 }
 
+/** 선수별 정산 내역 (정산 영수증 표시용) */
+export interface FighterPayout {
+  fighterId: ID;
+  boutId: ID;
+  fightMoney: Money;
+  winBonus: Money;
+  ppvRoyalty: Money;
+  performanceBonus: Money;
+  total: Money;
+}
+
 export interface EventFinancials {
   eventId: ID;
+  payouts: FighterPayout[];
   revenue: EventRevenue;
   expenses: EventExpenses;
   totalRevenue: Money;
