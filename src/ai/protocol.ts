@@ -25,8 +25,11 @@ export type AiStreamEvent =
   | { t: 'done'; model: string }
   | { t: 'error'; message: string };
 
+export type AiProvider = 'gemini' | 'claude';
+
 export interface AiStatus {
   available: boolean;
+  provider?: AiProvider;
   model?: string;
   reason?: string;
 }

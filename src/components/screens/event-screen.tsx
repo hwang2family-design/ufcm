@@ -364,7 +364,7 @@ function MediaDayPanel({ game, media: m, streaming = false }: { game: GameState;
         <CardDescription className="flex items-center gap-1">
           {m.source === 'AI' ? (
             <>
-              <Sparkles className="size-3 text-violet-300" /> Claude가 쓴 기자회견 · Hype 보너스는 선수 성격과 라이벌 관계로 엔진이 계산
+              <Sparkles className="size-3 text-violet-300" /> AI가 쓴 기자회견 · Hype 보너스는 선수 성격과 라이벌 관계로 엔진이 계산
             </>
           ) : (
             '기본 템플릿 (AI 키가 없는 환경)'

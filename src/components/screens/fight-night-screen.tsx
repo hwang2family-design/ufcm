@@ -152,7 +152,7 @@ function PreFight({ game, event }: { game: GameState; event: FightEvent }) {
         <Button size="lg" onClick={() => start(event.id)}>
           <Play /> 대회 시작
         </Button>
-        {aiOn && <p className="mt-2 text-xs text-violet-300">시작하면 Claude가 경기별 중계를 씁니다. 준비되기 전까지는 기본 중계가 나옵니다.</p>}
+        {aiOn && <p className="mt-2 text-xs text-violet-300">시작하면 AI가 경기별 중계를 씁니다. 준비되기 전까지는 기본 중계가 나옵니다.</p>}
       </div>
     </div>
   );
@@ -346,7 +346,7 @@ function CommentarySource({ bout }: { bout: Bout }) {
   if (bout.commentary?.source === 'AI')
     return (
       <p className="flex items-center gap-1 text-[11px] text-violet-300">
-        <Sparkles className="size-3" /> Claude 중계 · 경기 내용과 결과는 시뮬레이션 엔진 기록 그대로
+        <Sparkles className="size-3" /> AI 중계 · 경기 내용과 결과는 시뮬레이션 엔진 기록 그대로
       </p>
     );
   if (job === 'pending')

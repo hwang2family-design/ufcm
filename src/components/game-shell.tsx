@@ -137,8 +137,8 @@ function AiChip() {
   const title = !status
     ? 'AI 연결 확인 중'
     : !status.available
-      ? `템플릿 모드: ${status.reason ?? 'AI 사용 불가'}. 로컬에서 ANTHROPIC_API_KEY를 설정하면 Claude가 기자회견과 중계를 씁니다.`
-      : `Claude (${status.model}) 연결됨. 클릭해서 ${enabled ? '템플릿 모드로 전환' : 'AI 생성 켜기'}`;
+      ? `템플릿 모드: ${status.reason ?? 'AI 사용 불가'}. 로컬에서 .env.local에 GEMINI_API_KEY(무료)를 넣으면 AI가 기자회견과 중계를 씁니다.`
+      : `${status.provider === 'gemini' ? 'Gemini' : 'Claude'} (${status.model}) 연결됨. 클릭해서 ${enabled ? '템플릿 모드로 전환' : 'AI 생성 켜기'}`;
   return (
     <button
       type="button"

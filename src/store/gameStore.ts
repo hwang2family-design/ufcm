@@ -177,7 +177,8 @@ export const useGameStore = create<GameStore>()(
           const g = get().game;
           const event = g?.upcomingEvents.find((x) => x.id === eventId);
           if (!g || !event || event.status !== 'LIVE' || !get().aiActive()) return;
-          // 재생 순서(언더카드 → 메인)대로 2개씩 병렬 생성. 끝나는 대로 템플릿 중계를 교체
+          // 재생 순서(언더카드 → 메인)대로 생성. 끝나는 대로 템플릿 중계를 교체
+          // Gemini 무료 등급은 분당 요청 수가 적어 한 번에 하나씩, Claude는 2개씩 병렬
           const queue = event.bouts.filter((b) => b.result).sort((a, b) => b.order - a.order);
           set({ commentaryJobs: Object.fromEntries(queue.map((b) => [b.id, 'pending' as AiJobStatus])) });
           let failures = 0;
@@ -190,7 +191,8 @@ export const useGameStore = create<GameStore>()(
               set((st) => ({ commentaryJobs: { ...st.commentaryJobs, [b.id]: result ? 'done' : 'failed' } }));
             }
           };
-          void Promise.all([worker(), worker()]).then(() => {
+          const parallel = get().aiStatus?.provider === 'gemini' ? 1 : 2;
+          void Promise.all(Array.from({ length: parallel }, worker)).then(() => {
             if (failures) pushToast('error', `AI 중계 ${failures}경기 생성 실패, 해당 경기는 기본 템플릿 중계를 씁니다`);
           });
         },
