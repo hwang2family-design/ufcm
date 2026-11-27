@@ -1,6 +1,6 @@
 /**
  * 서사 템플릿 (AI 미연결 시 Fallback).
- * 4단계에서 /api/ai/media-day, /api/ai/commentary가 생기면 AI 결과를 우선 쓰고,
+ * /api/ai/media-day, /api/ai/commentary (4단계)가 AI 결과를 우선 쓰고,
  * API 키가 없거나 실패하면 여기 함수가 같은 타입(MediaDayResult, CommentaryResult)을 돌려줍니다.
  */
 import type {

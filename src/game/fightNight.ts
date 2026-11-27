@@ -36,10 +36,12 @@ export function startFightNight(state: GameState, eventId: ID): GameState {
   return s;
 }
 
-/** 4단계 AI 중계 결과로 교체할 때 사용 */
+/** AI 중계 결과(템플릿 대체)로 교체. 이미 정산된 대회면 무시 */
 export function setBoutCommentary(state: GameState, eventId: ID, boutId: ID, commentary: CommentaryResult): GameState {
   const s = clone(state);
-  const b = findEvent(s, eventId)?.bouts.find((x) => x.id === boutId);
+  const e = findEvent(s, eventId);
+  if (!e || e.status !== 'LIVE') return state;
+  const b = e.bouts.find((x) => x.id === boutId);
   if (b) b.commentary = commentary;
   return s;
 }
@@ -104,7 +106,7 @@ export function finalizeFightNight(state: GameState, eventId: ID): GameState {
       category: 'CALLOUT',
       sender: '옥타곤 인터뷰',
       priority: 'NORMAL',
-      title: `${a.nameKo}의 옥타곤 콜아웃: "${t.nameKo}, 다음은 너다"`,
+      title: `${a.nameKo}의 옥타곤 콜아웃: "${c.text.length > 40 ? c.text.slice(0, 39) + '…' : c.text}"`,
       body: `${a.nameKo}(${rankLabel(a.rank)})가 승리 직후 ${t.nameKo}(${rankLabel(t.rank)})를 지목했습니다. 두 선수의 라이벌 수치가 올라갔습니다.`,
       relatedFighterIds: [a.id, t.id],
     });

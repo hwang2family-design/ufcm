@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FastForward, Play, Receipt as ReceiptIcon, SkipForward, Swords, Trophy } from 'lucide-react';
+import { FastForward, Loader2, Play, Receipt as ReceiptIcon, SkipForward, Sparkles, Swords, Trophy } from 'lucide-react';
 import type { Bout, FightEvent, GameState, TurnLog } from '@/types/game';
 import { useGameStore } from '@/store/gameStore';
 import { Badge } from '@/components/ui/badge';
@@ -122,6 +122,7 @@ function NextEventNotice({ game }: { game: GameState }) {
 
 function PreFight({ game, event }: { game: GameState; event: FightEvent }) {
   const start = useGameStore((s) => s.startFightNight);
+  const aiOn = useGameStore((s) => Boolean(s.aiStatus?.available && s.game?.settings.aiEnabled));
   const pending = event.incidents.filter((i) => i.resolution === 'PENDING').length;
   const venue = game.venues.find((v) => v.id === event.venueId)!;
   return (
@@ -151,6 +152,7 @@ function PreFight({ game, event }: { game: GameState; event: FightEvent }) {
         <Button size="lg" onClick={() => start(event.id)}>
           <Play /> 대회 시작
         </Button>
+        {aiOn && <p className="mt-2 text-xs text-violet-300">시작하면 Claude가 경기별 중계를 씁니다. 준비되기 전까지는 기본 중계가 나옵니다.</p>}
       </div>
     </div>
   );
@@ -332,11 +334,28 @@ function PlayByPlay({ bout, shown }: { bout: Bout; shown: TurnLog[] }) {
               {l.text}
             </p>
           ))}
-          {bout.commentary?.source === 'TEMPLATE' && <p className="text-[11px] text-muted-foreground">기본 템플릿 중계 (AI 해설은 4단계)</p>}
+          <CommentarySource bout={bout} />
         </div>
       </CardContent>
     </Card>
   );
+}
+
+function CommentarySource({ bout }: { bout: Bout }) {
+  const job = useGameStore((s) => s.commentaryJobs[bout.id]);
+  if (bout.commentary?.source === 'AI')
+    return (
+      <p className="flex items-center gap-1 text-[11px] text-violet-300">
+        <Sparkles className="size-3" /> Claude 중계 · 경기 내용과 결과는 시뮬레이션 엔진 기록 그대로
+      </p>
+    );
+  if (job === 'pending')
+    return (
+      <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+        <Loader2 className="size-3 animate-spin" /> AI 중계 작성 중… 완성되면 바로 바뀝니다 (지금은 기본 중계)
+      </p>
+    );
+  return <p className="text-[11px] text-muted-foreground">기본 템플릿 중계{job === 'failed' ? ' (AI 생성 실패)' : ''}</p>;
 }
 
 function SocialFeed({ bout, done }: { bout: Bout; done: boolean }) {

@@ -666,6 +666,8 @@ export interface CommentaryRequest {
   rounds: 3 | 5;
   isTitleFight: boolean;
   keyMoments: KeyMoment[];
+  /** 승자가 옥타곤 인터뷰에서 지목할 수 있는 선수 (라이벌·상위 랭커) */
+  calloutCandidates?: FighterPersona[];
   result: Pick<
     FightResult,
     'winnerId' | 'method' | 'methodDetail' | 'endRound' | 'endTimeSec' | 'qualityScore' | 'decisionType'

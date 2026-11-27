@@ -12,9 +12,12 @@
     "check:engine": "tsx scripts/checkEngine.ts",
     "sim:balance": "tsx scripts/simBalance.ts",
     "demo:event": "tsx scripts/demoEvent.ts",
-    "sim:season": "tsx scripts/simSeason.ts"
+    "sim:season": "tsx scripts/simSeason.ts",
+    "build:pages": "node scripts/buildPages.mjs",
+    "check:ai": "tsx scripts/checkAi.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@radix-ui/react-dialog": "^1.3.1",
     "@radix-ui/react-progress": "^1.2.1",
     "@radix-ui/react-slot": "^1.5.0",

@@ -14,8 +14,10 @@ import { announceEvent, cancelEvent, clearBout, createEvent, runMediaDay, setBou
 import { advanceWeek } from '../game/weekly';
 import { chooseInboxOption, markAllRead, markRead } from '../game/inbox';
 import { scoutFighter, signFighter } from '../game/signing';
-import { finalizeFightNight, startFightNight } from '../game/fightNight';
+import { finalizeFightNight, setBoutCommentary, startFightNight } from '../game/fightNight';
 import { parseRoster } from '../data/roster';
+import type { AiStatus } from '../ai/protocol';
+import { buildCommentaryRequest, buildMediaDayRequest, fetchAiStatus, generateCommentary, generateMediaDay, type MediaDayDraft } from '../ai/client';
 
 export type Screen = 'inbox' | 'roster' | 'scouting' | 'event' | 'fightNight';
 
@@ -25,11 +27,24 @@ interface Toast {
   text: string;
 }
 
+export type AiJobStatus = 'pending' | 'done' | 'failed';
+
 interface GameStore {
   game: GameState | null;
   screen: Screen;
   selectedFighterId: ID | null;
   toasts: Toast[];
+
+  // AI (저장하지 않는 런타임 상태)
+  aiStatus: AiStatus | null;
+  /** 미디어데이 생성 중일 때 지금까지 받은 내용 */
+  mediaDraft: { eventId: ID; draft: MediaDayDraft } | null;
+  /** 경기별 AI 중계 생성 상태 */
+  commentaryJobs: Record<ID, AiJobStatus>;
+  checkAi(): Promise<void>;
+  setAiEnabled(on: boolean): void;
+  /** 지금 AI를 쓸 수 있는지 (서버에 키가 있고 설정에서 켜져 있음) */
+  aiActive(): boolean;
 
   setScreen(screen: Screen): void;
   selectFighter(id: ID | null): void;
@@ -55,7 +70,7 @@ interface GameStore {
   setPrices(eventId: ID, prices: { ppvPrice?: number; ticketPrice?: number }): void;
   announce(eventId: ID): void;
   cancelEvent(eventId: ID): void;
-  mediaDay(eventId: ID): void;
+  mediaDay(eventId: ID): Promise<void>;
   // 파이트 나이트
   startFightNight(eventId: ID): void;
   finalizeFightNight(eventId: ID): void;
@@ -90,6 +105,16 @@ export const useGameStore = create<GameStore>()(
         screen: 'inbox',
         selectedFighterId: null,
         toasts: [],
+        aiStatus: null,
+        mediaDraft: null,
+        commentaryJobs: {},
+
+        checkAi: async () => {
+          const aiStatus = await fetchAiStatus();
+          set({ aiStatus });
+        },
+        setAiEnabled: (on) => run((g) => ({ ...g, settings: { ...g.settings, aiEnabled: on } }), on ? 'AI 생성을 켰습니다' : '템플릿 모드로 전환했습니다'),
+        aiActive: () => Boolean(get().aiStatus?.available && get().game?.settings.aiEnabled),
 
         setScreen: (screen) => set({ screen }),
         selectFighter: (id) => set({ selectedFighterId: id }),
@@ -133,8 +158,42 @@ export const useGameStore = create<GameStore>()(
         setPrices: (e, p) => run((g) => setPrices(g, e, p)),
         announce: (e) => run((g) => announceEvent(g, e), '대진이 확정되었습니다'),
         cancelEvent: (e) => run((g) => cancelEvent(g, e)),
-        mediaDay: (e) => run((g) => runMediaDay(g, e)),
-        startFightNight: (e) => run((g) => startFightNight(g, e)),
+        mediaDay: async (eventId) => {
+          const g = get().game;
+          const event = g?.upcomingEvents.find((x) => x.id === eventId);
+          if (!g || !event || get().mediaDraft) return;
+          if (!get().aiActive()) return run((st) => runMediaDay(st, eventId));
+          set({ mediaDraft: { eventId, draft: { headline: '', pressConference: [], socialPosts: [] } } });
+          const { result, error } = await generateMediaDay(buildMediaDayRequest(g, event), (draft) => set({ mediaDraft: { eventId, draft } }));
+          set({ mediaDraft: null });
+          if (result) run((st) => runMediaDay(st, eventId, result), 'AI 미디어데이 완료');
+          else {
+            pushToast('error', `AI 생성 실패 (${error}). 기본 템플릿으로 진행합니다`);
+            run((st) => runMediaDay(st, eventId));
+          }
+        },
+        startFightNight: (eventId) => {
+          run((g) => startFightNight(g, eventId));
+          const g = get().game;
+          const event = g?.upcomingEvents.find((x) => x.id === eventId);
+          if (!g || !event || event.status !== 'LIVE' || !get().aiActive()) return;
+          // 재생 순서(언더카드 → 메인)대로 2개씩 병렬 생성. 끝나는 대로 템플릿 중계를 교체
+          const queue = event.bouts.filter((b) => b.result).sort((a, b) => b.order - a.order);
+          set({ commentaryJobs: Object.fromEntries(queue.map((b) => [b.id, 'pending' as AiJobStatus])) });
+          let failures = 0;
+          const worker = async () => {
+            for (let b = queue.shift(); b; b = queue.shift()) {
+              const req = buildCommentaryRequest(g, b);
+              const { result } = req ? await generateCommentary(req, b.commentary) : { result: null };
+              if (result) run((st) => setBoutCommentary(st, eventId, b.id, result));
+              else failures++;
+              set((st) => ({ commentaryJobs: { ...st.commentaryJobs, [b.id]: result ? 'done' : 'failed' } }));
+            }
+          };
+          void Promise.all([worker(), worker()]).then(() => {
+            if (failures) pushToast('error', `AI 중계 ${failures}경기 생성 실패, 해당 경기는 기본 템플릿 중계를 씁니다`);
+          });
+        },
         finalizeFightNight: (e) => run((g) => finalizeFightNight(g, e), '대회 정산이 완료되었습니다'),
         setSpeed: (ms) => run((g) => ({ ...g, settings: { ...g.settings, simulationSpeedMs: ms } })),
       };

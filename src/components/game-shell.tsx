@@ -1,7 +1,7 @@
 'use client';
 
-import { useRef, useState, useSyncExternalStore } from 'react';
-import { CalendarDays, ChevronRight, Download, Inbox, RotateCcw, Search, Swords, Upload, Users } from 'lucide-react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { CalendarDays, ChevronRight, Download, Inbox, RotateCcw, Search, Sparkles, Swords, Upload, Users } from 'lucide-react';
 import { useGameStore, type Screen } from '@/store/gameStore';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -32,6 +32,10 @@ export function GameShell() {
     () => false,
   );
   const game = useGameStore((s) => s.game);
+  const checkAi = useGameStore((s) => s.checkAi);
+  useEffect(() => {
+    void checkAi();
+  }, [checkAi]);
 
   if (!mounted) return <div className="grid h-full place-items-center text-muted-foreground">불러오는 중…</div>;
   if (!game) return <NewGameScreen />;
@@ -106,7 +110,8 @@ function TopBar() {
           className={ev.week === game.currentWeek ? 'text-primary' : ''}
         />
       )}
-      <div className="ml-auto">
+      <div className="ml-auto flex items-center gap-3">
+        <AiChip />
         {game.gameOver ? (
           <span className="rounded bg-destructive/20 px-3 py-2 text-sm font-bold text-red-300">{game.gameOver === 'BANKRUPT' ? '파산 · 게임 오버' : 'OTT 계약 달성!'}</span>
         ) : today ? (
@@ -120,6 +125,35 @@ function TopBar() {
         )}
       </div>
     </header>
+  );
+}
+
+/** AI 연결 상태 표시 + 켜기/끄기 (키가 있는 서버에서만 켤 수 있음) */
+function AiChip() {
+  const status = useGameStore((s) => s.aiStatus);
+  const enabled = useGameStore((s) => s.game!.settings.aiEnabled);
+  const setAiEnabled = useGameStore((s) => s.setAiEnabled);
+  const on = Boolean(status?.available && enabled);
+  const title = !status
+    ? 'AI 연결 확인 중'
+    : !status.available
+      ? `템플릿 모드: ${status.reason ?? 'AI 사용 불가'}. 로컬에서 ANTHROPIC_API_KEY를 설정하면 Claude가 기자회견과 중계를 씁니다.`
+      : `Claude (${status.model}) 연결됨. 클릭해서 ${enabled ? '템플릿 모드로 전환' : 'AI 생성 켜기'}`;
+  return (
+    <button
+      type="button"
+      title={title}
+      disabled={!status?.available}
+      onClick={() => setAiEnabled(!enabled)}
+      className={cn(
+        'flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors',
+        on ? 'border-violet-400/50 bg-violet-500/15 text-violet-200 hover:bg-violet-500/25' : 'border-border text-muted-foreground',
+        status?.available && !on && 'hover:bg-secondary',
+      )}
+    >
+      <Sparkles className="size-3.5" />
+      {on ? 'AI 생성' : '템플릿 모드'}
+    </button>
   );
 }
 

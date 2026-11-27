@@ -1,8 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Brain, Lock, Megaphone, Trash2, X } from 'lucide-react';
-import type { Bout, FightEvent, Fighter, GameState, MatchmakerBriefing } from '@/types/game';
+import { Brain, Loader2, Lock, Megaphone, Sparkles, Trash2, X } from 'lucide-react';
+import type { Bout, FightEvent, Fighter, GameState, MatchmakerBriefing, MediaDayResult } from '@/types/game';
 import { useGameStore } from '@/store/gameStore';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -98,6 +98,8 @@ function EventPlanner({ game, event }: { game: GameState; event: FightEvent }) {
   const announce = useGameStore((s) => s.announce);
   const cancel = useGameStore((s) => s.cancelEvent);
   const mediaDay = useGameStore((s) => s.mediaDay);
+  const mediaDraft = useGameStore((s) => (s.mediaDraft?.eventId === event.id ? s.mediaDraft.draft : null));
+  const aiOn = useGameStore((s) => Boolean(s.aiStatus?.available && s.game?.settings.aiEnabled));
   const setPrices = useGameStore((s) => s.setPrices);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const venue = game.venues.find((v) => v.id === event.venueId)!;
@@ -121,8 +123,9 @@ function EventPlanner({ game, event }: { game: GameState; event: FightEvent }) {
             </Button>
           )}
           {canMedia && (
-            <Button onClick={() => mediaDay(event.id)}>
-              <Megaphone /> 미디어데이 진행
+            <Button disabled={Boolean(mediaDraft)} onClick={() => void mediaDay(event.id)}>
+              {mediaDraft ? <Loader2 className="animate-spin" /> : <Megaphone />}
+              {mediaDraft ? 'AI가 기자회견 작성 중…' : aiOn ? '미디어데이 진행 (AI)' : '미디어데이 진행'}
             </Button>
           )}
           {event.status !== 'LIVE' && (
@@ -139,7 +142,11 @@ function EventPlanner({ game, event }: { game: GameState; event: FightEvent }) {
             <BoutSlotCard key={order} game={game} event={event} order={order} bout={event.bouts.find((b) => b.order === order)} />
           ))}
           {planning && errors.length > 0 && <p className="text-xs text-warning">{errors[0]}</p>}
-          {event.mediaDay && <MediaDayPanel game={game} event={event} />}
+          {event.mediaDay ? (
+            <MediaDayPanel game={game} media={event.mediaDay} />
+          ) : (
+            mediaDraft && <MediaDayPanel game={game} media={{ ...mediaDraft, hypeBonus: 0, source: 'AI' }} streaming />
+          )}
         </div>
 
         <div className="space-y-4">
@@ -337,19 +344,32 @@ function BoutSlotCard({ game, event, order, bout }: { game: GameState; event: Fi
   );
 }
 
-function MediaDayPanel({ game, event }: { game: GameState; event: FightEvent }) {
-  const m = event.mediaDay!;
+function MediaDayPanel({ game, media: m, streaming = false }: { game: GameState; media: MediaDayResult; streaming?: boolean }) {
   const speaker = (id: string) => (id === 'HOST' ? '사회자' : id === 'PROMOTER' ? '대표' : (game.fighters[id]?.nameKo ?? id));
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Megaphone className="size-4" /> 미디어데이: {m.headline}
-          <Badge variant="success" className="ml-auto">
-            Hype +{m.hypeBonus}
-          </Badge>
+          <Megaphone className="size-4" /> 미디어데이: {m.headline || '기자회견 진행 중…'}
+          {streaming ? (
+            <Badge variant="secondary" className="ml-auto">
+              <Loader2 className="size-3 animate-spin" /> 생성 중
+            </Badge>
+          ) : (
+            <Badge variant="success" className="ml-auto">
+              Hype +{m.hypeBonus}
+            </Badge>
+          )}
         </CardTitle>
-        <CardDescription>{m.source === 'AI' ? 'AI 생성' : '기본 템플릿 (AI 연동은 4단계)'}</CardDescription>
+        <CardDescription className="flex items-center gap-1">
+          {m.source === 'AI' ? (
+            <>
+              <Sparkles className="size-3 text-violet-300" /> Claude가 쓴 기자회견 · Hype 보너스는 선수 성격과 라이벌 관계로 엔진이 계산
+            </>
+          ) : (
+            '기본 템플릿 (AI 키가 없는 환경)'
+          )}
+        </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4 md:grid-cols-2">
         <div className="space-y-2 text-sm">

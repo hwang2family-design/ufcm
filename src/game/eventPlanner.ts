@@ -170,7 +170,9 @@ export function runMediaDay(state: GameState, eventId: ID, result?: MediaDayResu
   if (event.mediaDay) throw new Error('이미 미디어데이를 진행했습니다');
   const s = clone(state);
   const e = findEvent(s, eventId)!;
-  const media = result ?? templateMediaDay(e.bouts, s.fighters, deriveSeed(s.rngSeed, `media:${e.id}`));
+  // Hype 보너스는 항상 엔진(템플릿 계산: 성격·라이벌 기반)이 정함. AI는 대사와 반응 텍스트만 담당
+  const engine = templateMediaDay(e.bouts, s.fighters, deriveSeed(s.rngSeed, `media:${e.id}`));
+  const media = result ? { ...result, hypeBonus: engine.hypeBonus } : engine;
   e.mediaDay = { ...media, hypeBonus: Math.max(5, Math.min(25, Math.round(media.hypeBonus))) };
   if (e.status === 'ANNOUNCED') e.status = 'MEDIA_DONE';
   recalcEvent(s, e);

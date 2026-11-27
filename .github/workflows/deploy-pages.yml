@@ -28,8 +28,9 @@ jobs:
       - run: npm run lint
       - run: npm run check:roster
       - run: npm run check:engine
-      - name: Build (static export)
-        run: npm run build
+      - run: npm run check:ai
+      - name: Build (static export, AI 라우트 제외 · 템플릿 모드)
+        run: npm run build:pages
         env:
           BASE_PATH: /${{ github.event.repository.name }}
       - run: touch out/.nojekyll
