@@ -9,7 +9,12 @@ import { clone, pushInbox, rankLabel, usd } from './core';
 import { findEvent, recalcEvent } from './eventPlanner';
 import { templateCommentary, resultLabel } from './narrativeTemplates';
 
-export function startFightNight(state: GameState, eventId: ID): GameState {
+/**
+ * 대회 시작: 전 경기 시뮬레이션.
+ * withTemplateCommentary=false(AI 모드)면 중계를 비워두고 AI가 채움
+ */
+export function startFightNight(state: GameState, eventId: ID, opts: { withTemplateCommentary?: boolean } = {}): GameState {
+  const withTemplate = opts.withTemplateCommentary ?? true;
   const event = findEvent(state, eventId);
   if (!event) throw new Error('대회를 찾을 수 없습니다');
   if (event.week !== state.currentWeek) throw new Error('아직 대회 주차가 아닙니다');
@@ -31,12 +36,22 @@ export function startFightNight(state: GameState, eventId: ID): GameState {
   recalcEvent(s, e);
 
   const sim = simulateEvent(e, s.fighters, deriveSeed(s.rngSeed, `event:${e.id}`), { keepTurnLogs: true });
-  e.bouts = sim.bouts.map((b) => (b.result ? { ...b, commentary: templateCommentary(b, b.result, s.fighters) } : b));
+  e.bouts = sim.bouts.map((b) => (b.result && withTemplate ? { ...b, commentary: templateCommentary(b, b.result, s.fighters) } : b));
   e.status = 'LIVE';
   return s;
 }
 
-/** AI 중계 결과(템플릿 대체)로 교체. 이미 정산된 대회면 무시 */
+/** 템플릿 모드로 바꿨을 때, 중계가 비어 있는 경기에 템플릿 중계를 채움 */
+export function fillTemplateCommentary(state: GameState, eventId: ID): GameState {
+  const e = findEvent(state, eventId);
+  if (!e || e.status !== 'LIVE' || e.bouts.every((b) => !b.result || b.commentary)) return state;
+  const s = clone(state);
+  const ev = findEvent(s, eventId)!;
+  for (const b of ev.bouts) if (b.result && !b.commentary) b.commentary = templateCommentary(b, b.result, s.fighters);
+  return s;
+}
+
+/** 경기 중계를 AI 결과로 설정. 이미 정산된 대회면 무시 */
 export function setBoutCommentary(state: GameState, eventId: ID, boutId: ID, commentary: CommentaryResult): GameState {
   const s = clone(state);
   const e = findEvent(s, eventId);

@@ -14,7 +14,7 @@ import { announceEvent, cancelEvent, clearBout, createEvent, runMediaDay, setBou
 import { advanceWeek } from '../game/weekly';
 import { chooseInboxOption, markAllRead, markRead } from '../game/inbox';
 import { scoutFighter, signFighter } from '../game/signing';
-import { finalizeFightNight, setBoutCommentary, startFightNight } from '../game/fightNight';
+import { fillTemplateCommentary, finalizeFightNight, setBoutCommentary, startFightNight } from '../game/fightNight';
 import { parseRoster } from '../data/roster';
 import type { AiStatus } from '../ai/protocol';
 import { buildCommentaryRequest, buildMediaDayRequest, fetchAiStatus, generateCommentary, generateMediaDay, type MediaDayDraft } from '../ai/client';
@@ -39,12 +39,20 @@ interface GameStore {
   aiStatus: AiStatus | null;
   /** 미디어데이 생성 중일 때 지금까지 받은 내용 */
   mediaDraft: { eventId: ID; draft: MediaDayDraft } | null;
-  /** 경기별 AI 중계 생성 상태 */
+  /** AI 모드에서 미디어데이 생성 실패 (템플릿으로 대체하지 않고 다시 시도하게 함) */
+  mediaError: { eventId: ID; message: string } | null;
+  /** 경기별 AI 중계 생성 상태와 실패 사유 */
   commentaryJobs: Record<ID, AiJobStatus>;
+  commentaryErrors: Record<ID, string>;
   checkAi(): Promise<void>;
   setAiEnabled(on: boolean): void;
-  /** 지금 AI를 쓸 수 있는지 (서버에 키가 있고 설정에서 켜져 있음) */
+  /** AI 모드인지 (서버에 키가 있고 설정에서 AI를 선택). AI 모드면 AI 결과만 사용 */
   aiActive(): boolean;
+  /** LIVE 대회에서 AI 중계가 없는 경기의 생성을 시작 (이미 진행 중이면 무시) */
+  ensureCommentary(eventId: ID): void;
+  retryCommentary(eventId: ID, boutId: ID): void;
+  /** 템플릿 모드에서 중계가 비어 있는 경기를 템플릿으로 채움 */
+  fillTemplate(eventId: ID): void;
 
   setScreen(screen: Screen): void;
   selectFighter(id: ID | null): void;
@@ -107,14 +115,67 @@ export const useGameStore = create<GameStore>()(
         toasts: [],
         aiStatus: null,
         mediaDraft: null,
+        mediaError: null,
         commentaryJobs: {},
+        commentaryErrors: {},
 
         checkAi: async () => {
           const aiStatus = await fetchAiStatus();
           set({ aiStatus });
         },
-        setAiEnabled: (on) => run((g) => ({ ...g, settings: { ...g.settings, aiEnabled: on } }), on ? 'AI 생성을 켰습니다' : '템플릿 모드로 전환했습니다'),
+        setAiEnabled: (on) => {
+          run((g) => ({ ...g, settings: { ...g.settings, aiEnabled: on } }), on ? 'AI 모드: AI가 쓴 내용만 사용합니다' : '템플릿 모드로 전환했습니다');
+          const live = get().game?.upcomingEvents.find((e) => e.status === 'LIVE');
+          set({ mediaError: null, ...(on ? {} : { commentaryJobs: {}, commentaryErrors: {} }) });
+          if (!live) return;
+          if (on) get().ensureCommentary(live.id);
+          else run((g) => fillTemplateCommentary(g, live.id)); // 템플릿 모드에선 비어 있는 중계를 템플릿으로 채움
+        },
         aiActive: () => Boolean(get().aiStatus?.available && get().game?.settings.aiEnabled),
+
+        ensureCommentary: (eventId) => {
+          const g = get().game;
+          const event = g?.upcomingEvents.find((x) => x.id === eventId);
+          if (!g || !event || event.status !== 'LIVE' || !get().aiActive()) return;
+          // 재생 순서(언더카드 → 메인)대로 생성. AI 모드에서는 AI 중계가 준비된 경기부터 재생
+          const jobs = get().commentaryJobs;
+          const queue = event.bouts
+            .filter((b) => b.result && b.commentary?.source !== 'AI' && jobs[b.id] !== 'pending')
+            .sort((a, b) => b.order - a.order);
+          if (!queue.length) return;
+          set((st) => ({
+            commentaryJobs: { ...st.commentaryJobs, ...Object.fromEntries(queue.map((b) => [b.id, 'pending' as AiJobStatus])) },
+            commentaryErrors: Object.fromEntries(Object.entries(st.commentaryErrors).filter(([id]) => !queue.some((b) => b.id === id))),
+          }));
+          const worker = async () => {
+            for (let b = queue.shift(); b; b = queue.shift()) {
+              const req = buildCommentaryRequest(get().game!, b);
+              let result = null;
+              let error = '중계 요청을 만들 수 없습니다';
+              // 무료 등급 요청 한도(429) 등을 고려해 잠깐 쉬었다가 최대 3번 시도. 템플릿으로 대체하지 않음
+              for (let attempt = 0; req && attempt < 3 && !result; attempt++) {
+                if (attempt) await new Promise((r) => setTimeout(r, attempt * 10_000));
+                if (!get().aiActive()) return;
+                const r = await generateCommentary(req, undefined);
+                result = r.result;
+                error = r.error ?? error;
+              }
+              if (result) run((st) => setBoutCommentary(st, eventId, b.id, result));
+              set((st) => ({
+                commentaryJobs: { ...st.commentaryJobs, [b.id]: result ? 'done' : 'failed' },
+                commentaryErrors: result ? st.commentaryErrors : { ...st.commentaryErrors, [b.id]: error },
+              }));
+            }
+          };
+          // Gemini 무료 등급은 분당 요청 수가 적어 한 번에 하나씩, Claude는 2개씩 병렬
+          const parallel = get().aiStatus?.provider === 'gemini' ? 1 : 2;
+          void Promise.all(Array.from({ length: parallel }, worker));
+        },
+        fillTemplate: (eventId) => run((g) => fillTemplateCommentary(g, eventId)),
+        retryCommentary: (eventId, boutId) => {
+          set((st) => ({ commentaryJobs: { ...st.commentaryJobs, [boutId]: 'failed' } }));
+          get().ensureCommentary(eventId);
+        },
 
         setScreen: (screen) => set({ screen }),
         selectFighter: (id) => set({ selectedFighterId: id }),
@@ -162,39 +223,28 @@ export const useGameStore = create<GameStore>()(
           const g = get().game;
           const event = g?.upcomingEvents.find((x) => x.id === eventId);
           if (!g || !event || get().mediaDraft) return;
+          if (!get().aiStatus) await get().checkAi();
           if (!get().aiActive()) return run((st) => runMediaDay(st, eventId));
-          set({ mediaDraft: { eventId, draft: { headline: '', pressConference: [], socialPosts: [] } } });
-          const { result, error } = await generateMediaDay(buildMediaDayRequest(g, event), (draft) => set({ mediaDraft: { eventId, draft } }));
-          set({ mediaDraft: null });
-          if (result) run((st) => runMediaDay(st, eventId, result), 'AI 미디어데이 완료');
-          else {
-            pushToast('error', `AI 생성 실패 (${error}). 기본 템플릿으로 진행합니다`);
-            run((st) => runMediaDay(st, eventId));
+          // AI 모드: AI가 쓴 기자회견만 사용. 실패하면 한 번 더 시도하고, 그래도 안 되면 오류와 재시도 버튼
+          set({ mediaError: null });
+          let result: Awaited<ReturnType<typeof generateMediaDay>>['result'] = null;
+          let error: string | undefined;
+          for (let attempt = 0; attempt < 2 && !result; attempt++) {
+            if (attempt) await new Promise((r) => setTimeout(r, 10_000));
+            set({ mediaDraft: { eventId, draft: { headline: '', pressConference: [], socialPosts: [] } } });
+            ({ result, error } = await generateMediaDay(buildMediaDayRequest(g, event), (draft) => set({ mediaDraft: { eventId, draft } })));
           }
+          set({ mediaDraft: null });
+          if (result) {
+            const final = result;
+            run((st) => runMediaDay(st, eventId, final), 'AI 미디어데이 완료');
+          } else set({ mediaError: { eventId, message: error ?? '알 수 없는 오류' } });
         },
         startFightNight: (eventId) => {
-          run((g) => startFightNight(g, eventId));
-          const g = get().game;
-          const event = g?.upcomingEvents.find((x) => x.id === eventId);
-          if (!g || !event || event.status !== 'LIVE' || !get().aiActive()) return;
-          // 재생 순서(언더카드 → 메인)대로 생성. 끝나는 대로 템플릿 중계를 교체
-          // Gemini 무료 등급은 분당 요청 수가 적어 한 번에 하나씩, Claude는 2개씩 병렬
-          const queue = event.bouts.filter((b) => b.result).sort((a, b) => b.order - a.order);
-          set({ commentaryJobs: Object.fromEntries(queue.map((b) => [b.id, 'pending' as AiJobStatus])) });
-          let failures = 0;
-          const worker = async () => {
-            for (let b = queue.shift(); b; b = queue.shift()) {
-              const req = buildCommentaryRequest(g, b);
-              const { result } = req ? await generateCommentary(req, b.commentary) : { result: null };
-              if (result) run((st) => setBoutCommentary(st, eventId, b.id, result));
-              else failures++;
-              set((st) => ({ commentaryJobs: { ...st.commentaryJobs, [b.id]: result ? 'done' : 'failed' } }));
-            }
-          };
-          const parallel = get().aiStatus?.provider === 'gemini' ? 1 : 2;
-          void Promise.all(Array.from({ length: parallel }, worker)).then(() => {
-            if (failures) pushToast('error', `AI 중계 ${failures}경기 생성 실패, 해당 경기는 기본 템플릿 중계를 씁니다`);
-          });
+          const ai = get().aiActive();
+          // AI 모드에서는 템플릿 중계를 만들지 않음. 경기별 AI 중계가 준비되면 재생
+          run((g) => startFightNight(g, eventId, { withTemplateCommentary: !ai }));
+          if (ai) get().ensureCommentary(eventId);
         },
         finalizeFightNight: (e) => run((g) => finalizeFightNight(g, e), '대회 정산이 완료되었습니다'),
         setSpeed: (ms) => run((g) => ({ ...g, settings: { ...g.settings, simulationSpeedMs: ms } })),

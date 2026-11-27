@@ -167,6 +167,7 @@ function describeError(e: unknown): string {
     if (status === 400 || status === 401 || status === 403) return `Gemini 요청 거부 (${status}): API 키나 모델 이름을 확인하세요`;
     return `Gemini API 오류 ${status ?? ''}`.trim();
   }
+  if (e instanceof Anthropic.APIConnectionError) return 'AI 서버에 연결할 수 없습니다 (네트워크 확인)';
   if (e instanceof Anthropic.AuthenticationError) return 'API 키가 올바르지 않습니다';
   if (e instanceof Anthropic.RateLimitError) return '요청 한도 초과 (잠시 후 다시 시도)';
   if (e instanceof Anthropic.APIError) return `Claude API 오류 ${e.status ?? ''}`.trim();

@@ -152,7 +152,7 @@ function PreFight({ game, event }: { game: GameState; event: FightEvent }) {
         <Button size="lg" onClick={() => start(event.id)}>
           <Play /> 대회 시작
         </Button>
-        {aiOn && <p className="mt-2 text-xs text-violet-300">시작하면 AI가 경기별 중계를 씁니다. 준비되기 전까지는 기본 중계가 나옵니다.</p>}
+        {aiOn && <p className="mt-2 text-xs text-violet-300">AI 모드: 경기마다 AI가 중계를 쓰고, 준비된 경기부터 시작합니다.</p>}
       </div>
     </div>
   );
@@ -171,11 +171,23 @@ function LiveEvent({ game, event, onFinalized }: { game: GameState; event: Fight
   const done = logIdx >= logs.length;
   const allDone = done && boutIdx === bouts.length - 1;
 
+  // AI 모드: AI 중계가 준비된 경기만 재생 (템플릿 중계를 먼저 보여주지 않음)
+  const aiKnown = useGameStore((s) => s.aiStatus !== null);
+  const aiMode = useGameStore((s) => Boolean(s.aiStatus?.available && s.game?.settings.aiEnabled));
+  const ensureCommentary = useGameStore((s) => s.ensureCommentary);
+  const fillTemplate = useGameStore((s) => s.fillTemplate);
+  const ready = !bout || (aiMode ? bout.commentary?.source === 'AI' : Boolean(bout.commentary));
   useEffect(() => {
-    if (!playing || done) return;
+    if (!aiKnown) return;
+    if (aiMode) ensureCommentary(event.id);
+    else fillTemplate(event.id);
+  }, [aiKnown, aiMode, event.id, ensureCommentary, fillTemplate]);
+
+  useEffect(() => {
+    if (!playing || done || !ready) return;
     const t = setInterval(() => setLogIdx((i) => Math.min(logs.length, i + 1)), speed);
     return () => clearInterval(t);
-  }, [playing, done, speed, logs.length]);
+  }, [playing, done, ready, speed, logs.length]);
 
   if (!bout) {
     return (
@@ -214,11 +226,13 @@ function LiveEvent({ game, event, onFinalized }: { game: GameState; event: Fight
               {s.label}
             </Button>
           ))}
-          <Button size="sm" variant="outline" disabled={done} onClick={() => setLogIdx(logs.length)}>
+          <Button size="sm" variant="outline" disabled={done || !ready} onClick={() => setLogIdx(logs.length)}>
             <FastForward /> 결과 보기
           </Button>
         </div>
       </div>
+
+      {!ready && <AiWait event={event} bout={bout} bouts={bouts} />}
 
       <Card className={cn(bout.slot === 'MAIN_EVENT' && 'border-primary/40')}>
         <CardContent className="pt-4">
@@ -341,6 +355,44 @@ function PlayByPlay({ bout, shown }: { bout: Bout; shown: TurnLog[] }) {
   );
 }
 
+/** AI 모드에서 이 경기의 AI 중계를 기다리는 동안 표시 */
+function AiWait({ event, bout, bouts }: { event: FightEvent; bout: Bout; bouts: Bout[] }) {
+  const job = useGameStore((s) => s.commentaryJobs[bout.id]);
+  const error = useGameStore((s) => s.commentaryErrors[bout.id]);
+  const retry = useGameStore((s) => s.retryCommentary);
+  const setAiEnabled = useGameStore((s) => s.setAiEnabled);
+  const readyCount = bouts.filter((b) => b.commentary?.source === 'AI').length;
+  const failed = job === 'failed';
+  return (
+    <Card className={cn(failed ? 'border-destructive/40' : 'border-violet-400/40 bg-violet-500/5')}>
+      <CardContent className="flex flex-wrap items-center gap-3 pt-4 text-sm">
+        {failed ? (
+          <>
+            <span className="text-red-300">AI 중계 작성 실패{error ? `: ${error}` : ''}</span>
+            <span className="text-xs text-muted-foreground">AI 모드에서는 템플릿 중계로 바꾸지 않습니다.</span>
+            <div className="ml-auto flex gap-2">
+              <Button size="sm" onClick={() => retry(event.id, bout.id)}>
+                다시 시도
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setAiEnabled(false)}>
+                템플릿 모드로 전환
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <Loader2 className="size-4 animate-spin text-violet-300" />
+            <span>AI가 이 경기 중계를 쓰는 중입니다. 준비되면 바로 시작합니다.</span>
+            <span className="ml-auto text-xs text-muted-foreground tabular">
+              준비된 경기 {readyCount}/{bouts.length}
+            </span>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function CommentarySource({ bout }: { bout: Bout }) {
   const job = useGameStore((s) => s.commentaryJobs[bout.id]);
   if (bout.commentary?.source === 'AI')
@@ -352,10 +404,11 @@ function CommentarySource({ bout }: { bout: Bout }) {
   if (job === 'pending')
     return (
       <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
-        <Loader2 className="size-3 animate-spin" /> AI 중계 작성 중… 완성되면 바로 바뀝니다 (지금은 기본 중계)
+        <Loader2 className="size-3 animate-spin" /> AI 중계 작성 중…
       </p>
     );
-  return <p className="text-[11px] text-muted-foreground">기본 템플릿 중계{job === 'failed' ? ' (AI 생성 실패)' : ''}</p>;
+  if (!bout.commentary) return null;
+  return <p className="text-[11px] text-muted-foreground">기본 템플릿 중계</p>;
 }
 
 function SocialFeed({ bout, done }: { bout: Bout; done: boolean }) {

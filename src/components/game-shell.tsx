@@ -128,32 +128,44 @@ function TopBar() {
   );
 }
 
-/** AI 연결 상태 표시 + 켜기/끄기 (키가 있는 서버에서만 켤 수 있음) */
+/** AI / 템플릿 모드 선택. AI 모드면 AI가 쓰는 곳은 AI 결과만 사용 (템플릿 대체 없음) */
 function AiChip() {
   const status = useGameStore((s) => s.aiStatus);
   const enabled = useGameStore((s) => s.game!.settings.aiEnabled);
   const setAiEnabled = useGameStore((s) => s.setAiEnabled);
-  const on = Boolean(status?.available && enabled);
-  const title = !status
+  const available = Boolean(status?.available);
+  const aiMode = available && enabled;
+  const providerName = status?.provider === 'gemini' ? 'Gemini' : 'Claude';
+  const aiTitle = !status
     ? 'AI 연결 확인 중'
-    : !status.available
-      ? `템플릿 모드: ${status.reason ?? 'AI 사용 불가'}. 로컬에서 .env.local에 GEMINI_API_KEY(무료)를 넣으면 AI가 기자회견과 중계를 씁니다.`
-      : `${status.provider === 'gemini' ? 'Gemini' : 'Claude'} (${status.model}) 연결됨. 클릭해서 ${enabled ? '템플릿 모드로 전환' : 'AI 생성 켜기'}`;
+    : available
+      ? `${providerName} (${status.model}) 연결됨. AI 모드에서는 기자회견·중계·인터뷰·SNS·콜아웃을 AI만 씁니다.`
+      : `AI 사용 불가: ${status.reason ?? '연결 안 됨'}. 로컬에서 .env.local에 GEMINI_API_KEY(무료)를 넣으면 선택할 수 있습니다.`;
+  const seg = 'flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40';
   return (
-    <button
-      type="button"
-      title={title}
-      disabled={!status?.available}
-      onClick={() => setAiEnabled(!enabled)}
-      className={cn(
-        'flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors',
-        on ? 'border-violet-400/50 bg-violet-500/15 text-violet-200 hover:bg-violet-500/25' : 'border-border text-muted-foreground',
-        status?.available && !on && 'hover:bg-secondary',
-      )}
-    >
-      <Sparkles className="size-3.5" />
-      {on ? 'AI 생성' : '템플릿 모드'}
-    </button>
+    <div className="flex overflow-hidden rounded-full border" role="radiogroup" aria-label="서사 생성 방식">
+      <button
+        type="button"
+        role="radio"
+        aria-checked={aiMode}
+        title={aiTitle}
+        disabled={!available}
+        onClick={() => !aiMode && setAiEnabled(true)}
+        className={cn(seg, aiMode ? 'bg-violet-500/25 text-violet-100' : 'text-muted-foreground hover:bg-secondary')}
+      >
+        <Sparkles className="size-3.5" /> AI
+      </button>
+      <button
+        type="button"
+        role="radio"
+        aria-checked={!aiMode}
+        title="기본 템플릿으로 기자회견과 중계를 만듭니다"
+        onClick={() => aiMode && setAiEnabled(false)}
+        className={cn(seg, 'border-l', !aiMode ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:bg-secondary')}
+      >
+        템플릿
+      </button>
+    </div>
   );
 }
 

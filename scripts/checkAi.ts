@@ -6,7 +6,7 @@
  */
 import { createNewGame } from '../src/game/newGame';
 import { announceEvent, createEvent, runMediaDay, setBout } from '../src/game/eventPlanner';
-import { startFightNight } from '../src/game/fightNight';
+import { fillTemplateCommentary, startFightNight } from '../src/game/fightNight';
 import { buildCommentaryRequest, buildMediaDayRequest } from '../src/ai/client';
 import { commentaryPrompt, mediaDayPrompt } from '../src/ai/prompts';
 import { LineBuffer, parseCommentaryLine, parseMediaDayLine } from '../src/ai/protocol';
@@ -72,6 +72,14 @@ for (const b of live.bouts.filter((x) => x.result)) {
   ok(parseCommentaryLine('CO|lw-999|나와라', ctx, 0) === null, '후보 아닌 콜아웃 버림');
   if (req.calloutCandidates?.length) ok(parseCommentaryLine(`CO|${req.calloutCandidates[0].id}|나와라`, ctx, 0)?.t === 'callout', '후보 콜아웃 허용');
 }
+
+// 4b. AI 모드: 템플릿 중계 없이 시작 → 템플릿 모드로 바꾸면 빈 중계만 채움
+const gAiLive = startFightNight({ ...gTpl, currentWeek: gTpl.upcomingEvents[0].week }, eventId, { withTemplateCommentary: false });
+const aiBouts = gAiLive.upcomingEvents[0].bouts.filter((b) => b.result);
+ok(aiBouts.length > 0 && aiBouts.every((b) => !b.commentary), 'AI 모드 시작 시 템플릿 중계 없음');
+ok(aiBouts.every((b, i) => JSON.stringify(b.result) === JSON.stringify(live.bouts.filter((x) => x.result)[i].result)), 'AI/템플릿 모드의 경기 결과 동일 (엔진 결정)');
+const filled = fillTemplateCommentary(gAiLive, eventId).upcomingEvents[0].bouts.filter((b) => b.result);
+ok(filled.every((b) => b.commentary?.source === 'TEMPLATE'), '템플릿 모드 전환 시 빈 중계 채움');
 
 // 5. 스트리밍 줄 버퍼 (청크가 줄 중간에서 끊겨도 정확히 조립)
 const got: string[] = [];

@@ -100,6 +100,8 @@ function EventPlanner({ game, event }: { game: GameState; event: FightEvent }) {
   const mediaDay = useGameStore((s) => s.mediaDay);
   const mediaDraft = useGameStore((s) => (s.mediaDraft?.eventId === event.id ? s.mediaDraft.draft : null));
   const aiOn = useGameStore((s) => Boolean(s.aiStatus?.available && s.game?.settings.aiEnabled));
+  const mediaError = useGameStore((s) => (s.mediaError?.eventId === event.id ? s.mediaError.message : null));
+  const setAiEnabled = useGameStore((s) => s.setAiEnabled);
   const setPrices = useGameStore((s) => s.setPrices);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const venue = game.venues.find((v) => v.id === event.venueId)!;
@@ -125,7 +127,7 @@ function EventPlanner({ game, event }: { game: GameState; event: FightEvent }) {
           {canMedia && (
             <Button disabled={Boolean(mediaDraft)} onClick={() => void mediaDay(event.id)}>
               {mediaDraft ? <Loader2 className="animate-spin" /> : <Megaphone />}
-              {mediaDraft ? 'AI가 기자회견 작성 중…' : aiOn ? '미디어데이 진행 (AI)' : '미디어데이 진행'}
+              {mediaDraft ? 'AI가 기자회견 작성 중…' : mediaError ? '미디어데이 다시 시도 (AI)' : aiOn ? '미디어데이 진행 (AI)' : '미디어데이 진행'}
             </Button>
           )}
           {event.status !== 'LIVE' && (
@@ -142,6 +144,22 @@ function EventPlanner({ game, event }: { game: GameState; event: FightEvent }) {
             <BoutSlotCard key={order} game={game} event={event} order={order} bout={event.bouts.find((b) => b.order === order)} />
           ))}
           {planning && errors.length > 0 && <p className="text-xs text-warning">{errors[0]}</p>}
+          {mediaError && !mediaDraft && !event.mediaDay && (
+            <Card className="border-destructive/40">
+              <CardContent className="flex flex-wrap items-center gap-3 pt-4 text-sm">
+                <span className="text-red-300">AI 기자회견 작성 실패: {mediaError}</span>
+                <span className="text-xs text-muted-foreground">AI 모드에서는 템플릿으로 바꾸지 않습니다.</span>
+                <div className="ml-auto flex gap-2">
+                  <Button size="sm" onClick={() => void mediaDay(event.id)}>
+                    다시 시도
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setAiEnabled(false)}>
+                    템플릿 모드로 전환
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
           {event.mediaDay ? (
             <MediaDayPanel game={game} media={event.mediaDay} />
           ) : (
