@@ -2,12 +2,26 @@
 
 풋볼매니저 스타일의 격투기 단체 운영 시뮬레이션. 가상 단체 UFA의 라이트급 웹 프로토타입입니다.
 
+## 진행 현황
+
+| 단계 | 내용 | 상태 |
+| --- | --- | --- |
+| 1 | 데이터 스키마(`src/types/game.ts`) + 라이트급 로스터 20명 | 완료 |
+| 2 | 매치 엔진(15초 턴제) + 재무/랭킹 엔진 | 완료 |
+| 3 | Zustand 스토어 + FM 스타일 대시보드 5개 화면 | 완료 |
+| 4 | AI 연동 (`/api/ai/media-day`, `/api/ai/commentary`) | 예정 |
+
+로드맵: 웹 라이트급 프로토타입 → 유니티 프로토타입 → 전체 체급.
+
 ## 실행
 
 ```bash
 npm install
 npm run dev      # http://localhost:3000
+npm run build    # out/ 폴더에 정적 사이트 생성 (GitHub Pages 배포용)
 ```
+
+`main` 브랜치에 push하면 GitHub Actions가 검사(타입·린트·로스터·엔진) 후 GitHub Pages로 배포합니다.
 
 ## 구조
 
