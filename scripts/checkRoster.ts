@@ -3,9 +3,9 @@
  * 실행: npm run check:roster
  */
 import { BUILTIN_ROSTERS } from '../src/data/roster';
-import { getStat, overallRating } from '../src/engine/stats';
+import { areaAverage, getStat, overallRating, STAT_AREAS } from '../src/engine/stats';
 import type { Fighter, StatKey } from '../src/types/game';
-import { ROSTER_SPEC_CHECKS } from './rosterSpec';
+import { AREA_RANGE_CHECKS, RIVALRY_CHECKS, ROSTER_SPEC_CHECKS } from './rosterSpec';
 
 const assert = (cond: boolean, msg: string) => {
   if (!cond) throw new Error(msg);
@@ -30,6 +30,18 @@ for (const def of BUILTIN_ROSTERS) {
       for (const [k, v] of Object.entries(want.hidden ?? {})) assert(f!.hiddenStats[k as keyof Fighter['hiddenStats']] === v, `${name}: ${k} ${v}이어야 함`);
       for (const t of want.traits ?? []) assert(f!.traits.includes(t), `${name}: trait ${t} 없음`);
       if (want.record) assert(`${f!.record.wins}-${f!.record.losses}${f!.record.draws ? `-${f!.record.draws}` : ''}` === want.record, `${name}: 전적 ${want.record}이어야 함`);
+    }
+    for (const [name, [lo, hi]] of Object.entries(AREA_RANGE_CHECKS[def.id] ?? {})) {
+      const f = byName.get(name)!;
+      for (const a of STAT_AREAS) {
+        const avg = areaAverage(f.stats, a);
+        assert(avg >= lo && avg <= hi, `${name}: ${a} 평균 ${avg.toFixed(1)} (${lo}~${hi}이어야 함)`);
+      }
+    }
+    for (const [a, b, v] of RIVALRY_CHECKS[def.id] ?? []) {
+      const fa = byName.get(a)!;
+      const fb = byName.get(b)!;
+      assert(fa.rivalries[fb.id] === v && fb.rivalries[fa.id] === v, `${a}–${b} 원한 ${v}이어야 함`);
     }
   }
 

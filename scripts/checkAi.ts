@@ -4,6 +4,7 @@
  * - 모델 출력 파서가 올바른 줄은 받고, 잘못된 줄(가짜 ID, 경기 종료 뒤 시각 등)은 버리는지
  * 실행: npm run check:ai
  */
+import { loadBuiltinRoster } from '../src/data/roster';
 import { createNewGame } from '../src/game/newGame';
 import { announceEvent, createEvent, runMediaDay, setBout } from '../src/game/eventPlanner';
 import { fillTemplateCommentary, startFightNight } from '../src/game/fightNight';
@@ -22,7 +23,7 @@ const ok = (cond: unknown, msg: string) => {
 };
 
 // 1. 실제 게임으로 대회 편성
-let g = createNewGame(7);
+let g = createNewGame(7, loadBuiltinRoster('ufa-fictional')); // 고정 테스트 데이터: 가상 로스터
 g = createEvent(g, { venueId: 'venue-02', week: g.currentWeek + 3 });
 const eventId = g.upcomingEvents[0].id;
 const pairs = [['lw-001', 'lw-002'], ['lw-003', 'lw-014'], ['lw-005', 'lw-006'], ['lw-004', 'lw-008']];

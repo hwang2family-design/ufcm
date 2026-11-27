@@ -1,6 +1,7 @@
 import type { Fighter, RosterFile } from '../types/game';
 import { ALL_STAT_KEYS, getStat, HIDDEN_KEYS, isHiddenShape, isStatsShape, TRAITS } from '../engine/stats';
 import { isLegacyStats, upgradeLegacyFighter } from './legacyRoster';
+import ufcRosterJson from './lightweightRoster.json';
 import fictionalRosterJson from './fictionalLightweightRoster.json';
 
 export const ROSTER_SCHEMA_VERSION = 2;
@@ -105,6 +106,12 @@ export interface BuiltinRoster {
 
 /** 내장 로스터 목록 (첫 번째가 기본값) */
 export const BUILTIN_ROSTERS: BuiltinRoster[] = [
+  {
+    id: 'ufc-lw',
+    name: 'UFC 라이트급 (2026년 11월)',
+    description: '실제 선수 55명 · 챔피언 저스틴 게이치 · FA 5명',
+    load: () => parseRoster(ufcRosterJson as unknown),
+  },
   {
     id: 'ufa-fictional',
     name: 'UFA 가상 라이트급',

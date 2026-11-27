@@ -53,9 +53,9 @@ export const SIM_CONFIG = {
  * 타격가 < 레슬러 < 주짓떼로 < 타격가 의 가위바위보 구조, 올라운더는 중립
  */
 export const STYLE_MATCHUP: StyleMatchupTable = {
-  STRIKER: { STRIKER: 0, WRESTLER: -5, BJJ_SPECIALIST: 5, ALL_ROUNDER: 0 },
-  WRESTLER: { STRIKER: 5, WRESTLER: 0, BJJ_SPECIALIST: -5, ALL_ROUNDER: 0 },
-  BJJ_SPECIALIST: { STRIKER: -5, WRESTLER: 5, BJJ_SPECIALIST: 0, ALL_ROUNDER: 0 },
+  STRIKER: { STRIKER: 0, WRESTLER: -1, BJJ_SPECIALIST: 1, ALL_ROUNDER: 0 },
+  WRESTLER: { STRIKER: 1, WRESTLER: 0, BJJ_SPECIALIST: -1, ALL_ROUNDER: 0 },
+  BJJ_SPECIALIST: { STRIKER: -1, WRESTLER: 1, BJJ_SPECIALIST: 0, ALL_ROUNDER: 0 },
   ALL_ROUNDER: { STRIKER: 0, WRESTLER: 0, BJJ_SPECIALIST: 0, ALL_ROUNDER: 0 },
 };
 
@@ -147,7 +147,7 @@ function newCombatant(
   const h = f.hiddenStats;
   const shortNotice = bout.shortNoticeFighterId === f.id;
   // 경기 당일 컨디션: 기복(consistency)이 낮을수록 크게 흔들림, 큰 경기에서는 importantMatches 보정
-  let form = 1 + clamp(rng.gaussian(0, 0.006 * (21 - h.consistency)), -0.12, 0.12);
+  let form = 1 + clamp(rng.gaussian(0, 0.009 * (21 - h.consistency)), -0.15, 0.15);
   if (bout.isTitleFight || bout.slot === 'MAIN_EVENT') form += (h.importantMatches - 10) * 0.006;
   return {
     f,
@@ -223,7 +223,7 @@ const wrestleOff = (c: Combatant) => c.st.takedownOffense * 0.5 + v(c, 'explosiv
 const wrestleDef = (c: Combatant) => v(c, 'takedownDefense') * 0.6 + c.st.strength * 0.25 + v(c, 'footwork') * 0.15;
 
 /** TKO가 선언되는 누적 안면 데미지 */
-const tkoThreshold = (c: Combatant) => 80 + c.st.chin * 0.7 + c.st.heart * 0.1;
+const tkoThreshold = (c: Combatant) => 95 + c.st.chin * 0.8 + c.st.heart * 0.2;
 
 /** 체력 소모: cardio가 낮을수록, paceControl이 낮을수록(특히 5라운드) 많이 소모 */
 function drain(ctx: Ctx, c: Combatant, amount: number) {
@@ -363,7 +363,7 @@ function resolveStrike(ctx: Ctx, x: Combatant, kind: StrikeKind) {
   const { offense, defense, power } = strikeProfile(ctx, x, y, kind);
 
   const baseLand = kind === 'POWER_STRIKE' ? 0.3 : kind === 'KICK' ? 0.4 : kind === 'GNP' ? 0.5 : kind === 'COUNTER' ? 0.42 : 0.4;
-  let land = baseLand + (offense - defense) / 140 + x.feintEdge;
+  let land = baseLand + (offense - defense) / 170 + x.feintEdge;
   if (kind === 'GNP' && ctx.passed) land += 0.08;
   if (kind === 'COUNTER' && x.traits.has('COUNTER_SNIPER')) land += 0.08;
   land = clamp(land, 0.08, 0.82);
@@ -378,7 +378,7 @@ function resolveStrike(ctx: Ctx, x: Combatant, kind: StrikeKind) {
         : kind === 'CLINCH'
           ? rng.int(1, x.traits.has('CLINCH_MAULER') ? 4 : 3)
           : 1;
-  const powerMult = 0.45 + power / 95;
+  const powerMult = 0.4 + power / 115;
   const [dMin, dMax] =
     kind === 'POWER_STRIKE' || kind === 'COUNTER' ? [6, 12] : kind === 'KICK' ? [4, 9] : kind === 'GNP' ? [2, 4.5] : kind === 'CLINCH' ? [2, 5] : [1.5, 3.5];
 
@@ -399,6 +399,7 @@ function resolveStrike(ctx: Ctx, x: Combatant, kind: StrikeKind) {
   const action = actionOf(kind);
   let totalDmg = 0;
   let headDmg = 0;
+  let maxHit = 0;
   let landed = 0;
   let mainTarget: BodyTarget = 'HEAD';
   let usedCalf = false;
@@ -424,7 +425,10 @@ function resolveStrike(ctx: Ctx, x: Combatant, kind: StrikeKind) {
       // 바디 공략: 체력 상한 자체를 깎음
       y.staminaCap = Math.max(45, y.staminaCap - dmg * (0.12 + bw / 350));
     }
-    if (target === 'HEAD') headDmg += dmg;
+    if (target === 'HEAD') {
+      headDmg += dmg;
+      maxHit = Math.max(maxHit, dmg);
+    }
     totalDmg += dmg;
     landed++;
     mainTarget = target;
@@ -458,10 +462,11 @@ function resolveStrike(ctx: Ctx, x: Combatant, kind: StrikeKind) {
     moment(ctx, 'BIG_STRIKE', x, `누적된 카프킥에 ${y.name}의 다리가 무너지기 시작`);
   }
 
-  if (headDmg > 0) checkKnockdown(ctx, x, y, headDmg, name, kind);
+  if (headDmg > 0) checkKnockdown(ctx, x, y, maxHit, name, kind);
 }
 
-function checkKnockdown(ctx: Ctx, x: Combatant, y: Combatant, headDmg: number, name: string, kind: StrikeKind) {
+/** maxHit: 이번 공격에서 가장 강하게 들어간 안면 타격 한 방 (연타 총합이 아니라 한 방의 위력으로 다운 판정) */
+function checkKnockdown(ctx: Ctx, x: Combatant, y: Combatant, maxHit: number, name: string, kind: StrikeKind) {
   if (ctx.finish) return;
   const { rng } = ctx;
   const chin = y.st.chin;
@@ -474,8 +479,8 @@ function checkKnockdown(ctx: Ctx, x: Combatant, y: Combatant, headDmg: number, n
     return;
   }
 
-  const chinFactor = Math.pow(100 / (chin + 20), 1.6);
-  const pKD = clamp((headDmg / 20) * (0.03 + hd / 300) * chinFactor, 0, 0.6);
+  const chinFactor = Math.pow(100 / (chin + 20), 1.3);
+  const pKD = clamp(Math.pow(maxHit / 10, 2) * (0.03 + hd / 320) * chinFactor, 0, 0.5);
   if (!rng.chance(pKD)) return;
 
   if (ctx.position === 'GROUND') {
@@ -532,13 +537,23 @@ function resolveTakedown(ctx: Ctx, x: Combatant, fromClinch: boolean, chain = fa
   x.line.takedownsAttempted++;
   const off = (fromClinch ? x.st.clinchControl * 0.3 + wrestleOff(x) * 0.7 : wrestleOff(x)) * mod(ctx, x);
   const def = (fromClinch ? y.st.cageEscape * 0.3 + wrestleDef(y) * 0.7 : wrestleDef(y)) * mod(ctx, y, 'def');
-  let p = 0.2 + (off - def) / 120 + (x.state.stamina - y.state.stamina) / 300 + (fromClinch ? 0.05 : 0);
+  let p = 0.18 + (off - def) / 130 + (x.state.stamina - y.state.stamina) / 300 + (fromClinch ? 0.05 : 0);
   // 오버핸드로 시선을 올린 직후 레벨 체인지
   if (x.traits.has('LEVEL_CHANGE_OVERHAND') && x.lastAction === 'POWER_STRIKE') p += 0.14;
   if (chain) p *= 0.85;
   p = clamp(p, 0.04, 0.85);
   drain(ctx, x, chain ? 1.8 : 2.6);
   drain(ctx, y, 1.4);
+
+  // 태클 순간 목을 내준 경우: 서브미션 능력자의 길로틴·다스 초크 반격
+  const counterSub = clamp((y.st.submissionOffense - x.st.submissionDefense) / 220 + (y.st.guardPlay - 60) / 600, 0, 0.16);
+  if (!chain && counterSub > 0 && rng.chance(counterSub)) {
+    ctx.position = 'GROUND';
+    ctx.top = x;
+    ctx.passed = false;
+    log(ctx, y, 'SUBMISSION_ATTEMPT', `${josa(y.name, '이/가')} 들어오는 ${x.name}의 목을 감아 길로틴을 노림`);
+    return resolveSubmission(ctx, y, true, '길로틴 초크');
+  }
 
   if (rng.chance(p)) {
     x.line.takedownsLanded++;
@@ -574,17 +589,17 @@ const SUBS_TOP = ['리어네이키드 초크', '암트라이앵글 초크', '기
 const SUBS_BOTTOM = ['트라이앵글 초크', '암바', '길로틴 초크', '오모플라타'] as const;
 const LEG_LOCKS = ['힐훅', '니바', '토홀드', '카프 슬라이서'] as const;
 
-function resolveSubmission(ctx: Ctx, x: Combatant, fromBottom: boolean) {
+function resolveSubmission(ctx: Ctx, x: Combatant, fromBottom: boolean, forced?: string) {
   const { rng } = ctx;
   const y = opp(ctx, x);
   x.line.submissionAttempts++;
-  const legLock = x.traits.has('LEG_LOCK_HUNTER') && rng.chance(fromBottom ? 0.6 : 0.35);
-  const name = legLock ? rng.pick(LEG_LOCKS) : rng.pick(fromBottom ? SUBS_BOTTOM : SUBS_TOP);
+  const legLock = !forced && x.traits.has('LEG_LOCK_HUNTER') && rng.chance(fromBottom ? 0.6 : 0.35);
+  const name = forced ?? (legLock ? rng.pick(LEG_LOCKS) : rng.pick(fromBottom ? SUBS_BOTTOM : SUBS_TOP));
   const offense = x.st.submissionOffense * mod(ctx, x);
   // 레그락은 유연성 비중이 큼
   const defense = (y.st.submissionDefense * (legLock ? 0.55 : 0.7) + y.st.flexibility * (legLock ? 0.3 : 0.15) + y.st.composure * 0.15) * mod(ctx, y, 'def');
-  let p = 0.01 + (offense - defense * 1.15) / 230 + (100 - y.state.stamina) / 1100 + y.state.damage.HEAD / 900;
-  if (fromBottom) p *= 0.7;
+  let p = 0.02 + (offense - defense * 1.1) / 190 + (100 - y.state.stamina) / 1000 + y.state.damage.HEAD / 900;
+  if (fromBottom) p *= 0.85;
   if (ctx.passed && !fromBottom) p *= 1.25;
   p = clamp(p, 0.004, 0.45);
   drain(ctx, x, 2.4);
@@ -631,7 +646,7 @@ function groundTurn(ctx: Ctx) {
 
   // 위 포지션 선수의 컨트롤 시간
   top.line.controlTimeSec += SIM_CONFIG.turnSeconds;
-  top.roundPts += ctx.passed ? 0.8 : 0.5;
+  top.roundPts += ctx.passed ? 0.65 : 0.4;
   drain(ctx, bottom, 1.3);
   drain(ctx, top, 0.8);
 
@@ -641,17 +656,27 @@ function groundTurn(ctx: Ctx) {
 
   if (rng.chance(pTopActs)) {
     const gnp = 40 * (top.st.groundAndPound / 70) * (ctx.passed ? 1.2 : 0.9) * (0.8 + top.st.aggression / 250);
-    const sub = 14 * Math.pow(top.st.submissionOffense / 80, 3) * (bottom.st.submissionDefense < top.st.submissionOffense ? 1.3 : 0.7);
+    const sub = 18 * Math.pow(top.st.submissionOffense / 80, 3) * (bottom.st.submissionDefense < top.st.submissionOffense ? 1.3 : 0.7);
     // 판정 우세 시 규율 있는 선수는 안전하게 눌러둠
     const leading = top.roundsWon > bottom.roundsWon || top.roundPts > bottom.roundPts + 8;
     const hold = 26 * (top.st.topControl / 70) * (leading ? 0.7 + top.st.discipline / 120 : 1);
     const pass = ctx.passed ? 0 : 22 * (top.st.guardPassing / 70);
+    // 하위 포지션이 위험한 주짓떼로이고 서서 유리하면 일어나서 타격전으로 되돌림
+    const danger = bottom.st.submissionOffense + bottom.st.guardPlay - (top.st.submissionDefense + top.st.guardPassing);
+    const up = danger > 20 && standRating(top) > standRating(bottom) ? 30 * smartness(top) * (danger / 40) : 0;
     const choice = rng.weighted([
       ['GNP', gnp],
       ['SUB', sub],
       ['HOLD', hold],
       ['PASS', pass],
+      ['UP', up],
     ] as const);
+    if (choice === 'UP') {
+      ctx.position = 'STANDING';
+      ctx.top = null;
+      ctx.passed = false;
+      return log(ctx, top, 'STAND_UP', `${josa(top.name, '이/가')} 가드 안에 머물지 않고 일어나 ${josa(bottom.name, '을/를')} 세움`);
+    }
     if (choice === 'GNP') return resolveStrike(ctx, top, 'GNP');
     if (choice === 'SUB') return resolveSubmission(ctx, top, false);
     if (choice === 'PASS') {
@@ -672,7 +697,7 @@ function groundTurn(ctx: Ctx) {
   const choice = rng.weighted([
     ['STAND', 34 * ((v(bottom, 'scrambling') + bottom.st.cageEscape) / 140) * wantsUp],
     ['SWEEP', 20 * (bottom.st.guardPlay / 70) * (ctx.passed ? 0.5 : 1)],
-    ['SUB', 13 * Math.pow(bottom.st.submissionOffense / 80, 3) * (bottom.traits.has('LEG_LOCK_HUNTER') ? 1.8 : 1) * (ctx.passed ? 0.4 : 1)],
+    ['SUB', 17 * Math.pow(bottom.st.submissionOffense / 80, 3) * (bottom.traits.has('LEG_LOCK_HUNTER') ? 1.8 : 1) * (ctx.passed ? 0.4 : 1)],
   ] as const);
 
   if (choice === 'SUB') return resolveSubmission(ctx, bottom, true);
@@ -689,7 +714,7 @@ function groundTurn(ctx: Ctx) {
   }
   const escape = (v(bottom, 'scrambling') * 0.45 + bottom.st.cageEscape * 0.35 + v(bottom, 'explosiveness') * 0.2) * mod(ctx, bottom);
   const hold = (top.st.topControl * 0.7 + top.st.strength * 0.3) * mod(ctx, top, 'def');
-  const p = clamp(0.3 + (escape - hold) / 100 + (bottom.state.stamina - top.state.stamina) / 300 - (ctx.passed ? 0.06 : 0), 0.06, 0.75);
+  const p = clamp(0.34 + (escape - hold) / 90 + (bottom.state.stamina - top.state.stamina) / 300 - (ctx.passed ? 0.06 : 0), 0.08, 0.75);
   drain(ctx, bottom, 2.0);
   if (rng.chance(p)) {
     ctx.position = 'STANDING';
@@ -735,6 +760,11 @@ function standingTurn(ctx: Ctx, x: Combatant) {
   const kickW = isBoxer && s.kicking < 30 ? 0 : 12 * (s.kicking / 70) * (x.traits.has('CALF_KICK_SPECIALIST') ? 1.6 : 1);
   const clinchW = 8 * ((s.clinchControl + s.clinchStriking) / 140) * (x.traits.has('CLINCH_MAULER') ? 2 : 1) * (x.traits.has('PHONE_BOOTH_BRAWLER') ? 1.3 : 1);
   const feintW = 5 * (s.feinting / 60);
+  // 가드 풀: 서서 불리한 주짓떼로가 스스로 하위 포지션으로 끌어들임
+  const pullW =
+    s.guardPlay >= 75 && s.guardPlay + s.submissionOffense > (y.st.submissionDefense + y.st.guardPassing) * 1.15
+      ? 6 * Math.pow(s.guardPlay / 80, 3) * (standEdge < 0 ? 1 + -standEdge * 5 : 0.3) * (0.5 + smart)
+      : 0;
 
   // 규율이 낮으면 게임 플랜에서 벗어남 (가중치가 흔들림)
   const jitter = () => 1 + rng.gaussian(0, (1 - s.discipline / 100) * 0.45);
@@ -745,6 +775,7 @@ function standingTurn(ctx: Ctx, x: Combatant) {
     ['TD', brawling ? tdWeight * 0.3 : tdWeight * Math.max(0.2, jitter())],
     ['CLINCH', clinchW * jitter()],
     ['FEINT', feintW],
+    ['PULL', pullW],
   ] as const);
 
   switch (choice) {
@@ -756,6 +787,14 @@ function standingTurn(ctx: Ctx, x: Combatant) {
       return resolveStrike(ctx, x, 'KICK');
     case 'TD':
       return resolveTakedown(ctx, x, false);
+    case 'PULL': {
+      drain(ctx, x, 0.6);
+      ctx.position = 'GROUND';
+      ctx.top = y;
+      ctx.passed = false;
+      y.roundPts += 0.5;
+      return log(ctx, x, 'IDLE', `${josa(x.name, '이/가')} 가드를 당기며 ${josa(y.name, '을/를')} 그라운드로 끌어들임`);
+    }
     case 'CLINCH': {
       const p = clamp(0.55 + (s.clinchControl - y.st.distanceControl) / 150, 0.2, 0.9);
       drain(ctx, x, 1);
@@ -841,7 +880,7 @@ function runTurn(ctx: Ctx) {
 
   const iA = initiative(ctx, a);
   const iB = initiative(ctx, b);
-  const pA = clamp(0.5 + (iA / (iA + iB) - 0.5) * 1.5, 0.2, 0.8);
+  const pA = clamp(0.5 + (iA / (iA + iB) - 0.5) * 1.25, 0.25, 0.75);
   const x = rng.chance(pA) ? a : b;
   maybeFoul(ctx, x);
 

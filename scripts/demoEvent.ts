@@ -2,14 +2,14 @@
  * 엔진 동작 확인용: 대회 하나를 편성 → 예측 → 시뮬레이션 → 정산 → 랭킹 갱신
  * 실행: npm run demo:event [시드]
  */
-import { loadDefaultRoster } from '../src/data/roster';
+import { loadBuiltinRoster } from '../src/data/roster';
 import { DEFAULT_VENUES } from '../src/data/venues';
 import { simulateEvent, fmtTime } from '../src/engine/matchSimulator';
 import { calculateEventHype, concludeEvent, projectEventFinancials } from '../src/engine/financeEngine';
 import type { Bout, Fighter, FightEvent, Promotion } from '../src/types/game';
 
 const seed = Number(process.argv[2] ?? 2026);
-const fighters: Record<string, Fighter> = Object.fromEntries(loadDefaultRoster().fighters.map((f) => [f.id, f]));
+const fighters: Record<string, Fighter> = Object.fromEntries(loadBuiltinRoster('ufa-fictional').fighters.map((f) => [f.id, f]));
 // 복싱 챔피언을 영입했다고 가정
 fighters['fa-003'] = { ...fighters['fa-003'], status: 'ACTIVE' };
 

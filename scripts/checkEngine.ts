@@ -2,7 +2,7 @@
  * 엔진 불변 조건 검사 (테스트 프레임워크 없이 실행)
  * 실행: npm run check:engine
  */
-import { loadDefaultRoster } from '../src/data/roster';
+import { loadBuiltinRoster } from '../src/data/roster';
 import { DEFAULT_VENUES } from '../src/data/venues';
 import { simulateEvent, simulateFight } from '../src/engine/matchSimulator';
 import { calculateEventHype, concludeEvent } from '../src/engine/financeEngine';
@@ -15,7 +15,7 @@ const assert = (cond: unknown, msg: string) => {
   if (!cond) throw new Error(`검사 실패: ${msg}`);
 };
 
-const base: Record<string, Fighter> = Object.fromEntries(loadDefaultRoster().fighters.map((f) => [f.id, f]));
+const base: Record<string, Fighter> = Object.fromEntries(loadBuiltinRoster('ufa-fictional').fighters.map((f) => [f.id, f]));
 const ids = Object.keys(base);
 
 // 1. 같은 시드 = 같은 결과
