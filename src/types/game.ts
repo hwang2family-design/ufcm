@@ -1,0 +1,726 @@
+/**
+ * MMA Promoter AI — 핵심 데이터 스키마
+ *
+ * 이 파일은 게임 전체(로스터, 매치 엔진, 재무, 미디어/AI, 스토어, 세이브)가
+ * 공유하는 타입을 정의합니다. 수치 계산은 순수 TS 엔진이, 서사는 LLM이 담당한다는
+ * 원칙에 따라 "엔진 입력/출력"과 "AI 요청/응답" 타입을 분리해 두었습니다.
+ */
+
+// ─────────────────────────────────────────────────────────────
+// 0. 공통 유틸 타입
+// ─────────────────────────────────────────────────────────────
+
+/** 고유 ID (예: "lw-001", "evt-0007") */
+export type ID = string;
+
+/** 게임 내 주차. 1주차부터 시작 */
+export type Week = number;
+
+/** 달러 단위 금액 (정수) */
+export type Money = number;
+
+/** 1~100 범위 수치 (스탯, 인기도, 평판 등) */
+export type Rating = number;
+
+// ─────────────────────────────────────────────────────────────
+// 1. 파이터 & 로스터
+// ─────────────────────────────────────────────────────────────
+
+export type WeightClass =
+  | 'FLYWEIGHT'
+  | 'BANTAMWEIGHT'
+  | 'FEATHERWEIGHT'
+  | 'LIGHTWEIGHT'
+  | 'WELTERWEIGHT'
+  | 'MIDDLEWEIGHT'
+  | 'LIGHT_HEAVYWEIGHT'
+  | 'HEAVYWEIGHT';
+
+export type FightingStyle = 'STRIKER' | 'WRESTLER' | 'BJJ_SPECIALIST' | 'ALL_ROUNDER';
+
+export type Personality = 'TRASH_TALKER' | 'GENTLEMAN' | 'VILLAIN' | 'VETERAN';
+
+/** 선수 출신 구분 */
+export type FighterOrigin =
+  | 'HOMEGROWN'
+  | 'RIVAL_MMA'
+  | 'CROSSOVER_BOXING'
+  | 'CROSSOVER_WRESTLING';
+
+export type FighterStatus =
+  | 'ACTIVE' // 소속, 출전 가능
+  | 'INJURED' // 부상으로 이탈
+  | 'SUSPENDED' // 징계 (계체 실패 반복, 약물 등)
+  | 'FREE_AGENT' // FA 시장 (미계약)
+  | 'RETIRED';
+
+/** 전투 스탯 (1~100) */
+export interface FighterStats {
+  striking: Rating; // 타격
+  wrestling: Rating; // 레슬링 (테이크다운 공격/방어)
+  grappling: Rating; // 주짓수/서브미션
+  cardio: Rating; // 체력
+  chin: Rating; // 맷집
+  fightIQ: Rating; // 경기 운영
+}
+
+export type StatKey = keyof FighterStats;
+
+export interface FighterPhysical {
+  heightCm: number;
+  reachCm: number;
+  stance: 'ORTHODOX' | 'SOUTHPAW' | 'SWITCH';
+}
+
+/** MMA 전적 */
+export interface FightRecord {
+  wins: number;
+  losses: number;
+  draws: number;
+  koWins: number;
+  submissionWins: number;
+  decisionWins: number;
+  /** 양수 = 연승, 음수 = 연패, 0 = 없음 */
+  streak: number;
+}
+
+/** 타 종목/타 단체 경력 (크로스오버, 타 단체 챔피언용) */
+export interface ExternalCareer {
+  sport: 'MMA' | 'BOXING' | 'WRESTLING';
+  organization: string; // 가상 단체명
+  title: string; // 예: "ECF 라이트급 챔피언", "올림픽 금메달"
+  wins: number;
+  losses: number;
+  draws: number;
+  note?: string;
+}
+
+/** 계약 조건. FA 선수의 경우 "요구 조건"으로 사용 */
+export interface FighterContract {
+  /** 기본 파이트머니 (출전 시 지급) */
+  fightMoney: Money;
+  /** 승리 수당 */
+  winBonus: Money;
+  /** PPV 러닝개런티 (PPV 순매출 대비 %, 0이면 없음) */
+  ppvSharePercent: number;
+  /** 계약 잔여 경기 수 */
+  fightsRemaining: number;
+  /** 서명 보너스 (영입 시 1회 지급) */
+  signingBonus: Money;
+}
+
+export interface InjuryInfo {
+  description: string;
+  weeksOut: number;
+  /** 부상 발생 주차 */
+  sinceWeek: Week;
+}
+
+/** 스카우팅 안개 정보 */
+export interface ScoutingInfo {
+  /** true면 모든 스탯이 공개된 상태 */
+  isScouted: boolean;
+  /** 미공개 상태일 때 가려지는 스탯 */
+  hiddenStats: StatKey[];
+  /** 스카우팅 비용 */
+  scoutingCost: Money;
+  /** 가려진 스탯 대신 UI에 보여줄 추정 범위 (예: chin: [40, 80]) */
+  estimatedRanges?: Partial<Record<StatKey, [number, number]>>;
+}
+
+export interface Fighter {
+  id: ID;
+  name: string; // 영문/로마자 표기
+  nameKo: string; // 한글 표기
+  nickname: string;
+  nationality: string; // ISO 3166-1 alpha-3 (예: "KOR")
+  age: number;
+  weightClass: WeightClass;
+  style: FightingStyle;
+  personality: Personality;
+  origin: FighterOrigin;
+
+  /** 실제 스탯 (엔진은 항상 이 값을 사용, UI는 scouting에 따라 가림) */
+  stats: FighterStats;
+  /** 성장 한계 (1~100, 전체 스탯 평균 기준 잠재력) */
+  potential: Rating;
+  physical: FighterPhysical;
+
+  popularity: Rating; // 대중적 인지도
+  morale: Rating; // 사기 (불만 이벤트, 협상 태도에 영향)
+
+  /** 0 = 챔피언, 1~15 = 랭킹, null = 랭킹 외(또는 FA) */
+  rank: number | null;
+  record: FightRecord;
+  externalCareer?: ExternalCareer;
+
+  /** 다른 선수 ID → 원한 수치(0~100). 높을수록 대진 시 기본 Hype 상승 */
+  rivalries: Record<ID, number>;
+
+  contract: FighterContract;
+  status: FighterStatus;
+  injury: InjuryInfo | null;
+  scouting: ScoutingInfo;
+
+  /** 마지막 경기 주차 (휴식 기간 계산용) */
+  lastFightWeek: Week | null;
+
+  /** 모드용 이미지 경로 (public/ 기준 상대 경로 또는 URL) */
+  imagePath?: string;
+  /** AI 페르소나 프롬프트에 들어갈 짧은 소개 */
+  bio: string;
+  /** 트래시토크/인터뷰 생성용 말버릇·특징 키워드 */
+  personaTags?: string[];
+}
+
+/** 로스터 JSON 파일(기본 데이터 및 커스텀 모드)의 최상위 구조 */
+export interface RosterFile {
+  schemaVersion: number;
+  name: string; // 예: "UFA 라이트급 기본 로스터"
+  author?: string;
+  organization: OrganizationInfo;
+  weightClass: WeightClass;
+  fighters: Fighter[];
+  /** 외부 이미지 리소스 베이스 경로 (모드용) */
+  imageBasePath?: string;
+}
+
+export interface OrganizationInfo {
+  name: string; // 예: "Ultimate Fighting Alliance"
+  shortName: string; // 예: "UFA"
+}
+
+// ─────────────────────────────────────────────────────────────
+// 2. 매치메이킹 & 대회 편성
+// ─────────────────────────────────────────────────────────────
+
+export type BoutSlot = 'MAIN_EVENT' | 'CO_MAIN_EVENT' | 'UNDERCARD';
+
+export interface Bout {
+  id: ID;
+  slot: BoutSlot;
+  /** 카드 내 순서 (0 = 메인 이벤트) */
+  order: number;
+  fighterAId: ID;
+  fighterBId: ID;
+  isTitleFight: boolean;
+  /** 메인/타이틀전 = 5, 그 외 = 3 */
+  rounds: 3 | 5;
+  /** 긴급 대체 선수가 투입된 경기 */
+  isShortNotice: boolean;
+  /** 경기 개별 기본 Hype (라이벌, 인기도, 랭킹 기반) */
+  baseHype: number;
+  briefing?: MatchmakerBriefing;
+  result?: FightResult;
+  status: 'SCHEDULED' | 'CANCELLED' | 'COMPLETED';
+}
+
+/** AI 수석 매치메이커 브리핑 (상성 분석은 엔진, 문장은 AI/템플릿) */
+export interface MatchmakerBriefing {
+  /** -100(A 극불리) ~ +100(A 극유리) */
+  styleEdge: number;
+  /** 엔진 기준 A 승리 확률 (0~1) */
+  winProbabilityA: number;
+  /** 졸전 위험도 (0~100) */
+  boringRisk: number;
+  /** 피니시 가능성 (0~100) */
+  finishChance: number;
+  /** 보호 육성 관점의 위험 경고 (예: "복서 vs 레슬러: 데뷔전 대참사 위험") */
+  warnings: string[];
+  advice: string;
+  source: 'AI' | 'TEMPLATE';
+}
+
+export type EventStatus =
+  | 'PLANNING' // 대진 편성 중
+  | 'ANNOUNCED' // 대진 확정
+  | 'MEDIA_DONE' // 미디어데이 종료
+  | 'FIGHT_WEEK' // 대회 주간 (돌발 변수 발생 구간)
+  | 'LIVE' // 대회 진행 중
+  | 'COMPLETED';
+
+export interface Venue {
+  id: ID;
+  name: string;
+  city: string;
+  capacity: number;
+  rentalCost: Money;
+  /** 기본 티켓 평균 단가 */
+  baseTicketPrice: Money;
+  prestigeRequired: Rating;
+}
+
+export interface FightEvent {
+  id: ID;
+  name: string; // 예: "UFA 12: Steppe Wolf vs Showtime"
+  week: Week; // 대회 개최 주차
+  venueId: ID;
+  status: EventStatus;
+  /** 정확히 4경기: 메인 1, 코메인 1, 언더카드 2 */
+  bouts: Bout[];
+  ppvPrice: Money;
+  ticketPrice: Money;
+  hype: HypeBreakdown;
+  mediaDay?: MediaDayResult;
+  incidents: FightWeekIncident[];
+  financials?: EventFinancials;
+}
+
+/** 대회 사전 흥행도 구성 */
+export interface HypeBreakdown {
+  /** 경기별 baseHype 합산 기반 */
+  matchups: number;
+  /** 라이벌리 보너스 */
+  rivalry: number;
+  /** 타이틀전/슈퍼스타 데뷔 보너스 */
+  starPower: number;
+  /** 미디어데이 보너스 (+5 ~ +25) */
+  mediaDay: number;
+  /** 대진 변경, 부상 등으로 인한 감소 */
+  penalties: number;
+  /** 최종 Hype (0~100) */
+  total: number;
+}
+
+// ─────────────────────────────────────────────────────────────
+// 3. 돌발 변수 (대회 1주 전)
+// ─────────────────────────────────────────────────────────────
+
+export type IncidentType = 'INJURY' | 'MISSED_WEIGHT';
+
+export type IncidentResolution =
+  | 'PENDING'
+  | 'SHORT_NOTICE_REPLACEMENT'
+  | 'CATCHWEIGHT' // 계체 실패 시 벌금 부과 후 강행
+  | 'BOUT_CANCELLED';
+
+export interface FightWeekIncident {
+  id: ID;
+  type: IncidentType;
+  boutId: ID;
+  fighterId: ID;
+  description: string;
+  resolution: IncidentResolution;
+  replacementFighterId?: ID;
+  /** 계체 실패 벌금 (파이트머니 % 몰수) */
+  finePercent?: number;
+  hypePenalty: number;
+}
+
+// ─────────────────────────────────────────────────────────────
+// 4. 매치 시뮬레이션 엔진 (15초 턴제)
+// ─────────────────────────────────────────────────────────────
+
+export type FightPosition = 'STANDING' | 'CLINCH' | 'GROUND';
+
+export type BodyTarget = 'HEAD' | 'BODY' | 'LEG';
+
+export type FinishMethod = 'KO_TKO' | 'SUBMISSION' | 'DECISION' | 'DRAW' | 'NO_CONTEST';
+
+export type DecisionType = 'UNANIMOUS' | 'SPLIT' | 'MAJORITY';
+
+export type TurnActionType =
+  | 'STRIKE'
+  | 'POWER_STRIKE'
+  | 'KICK'
+  | 'TAKEDOWN_ATTEMPT'
+  | 'TAKEDOWN_DEFENDED'
+  | 'CLINCH_ENTRY'
+  | 'CLINCH_BREAK'
+  | 'GROUND_AND_POUND'
+  | 'SUBMISSION_ATTEMPT'
+  | 'SUBMISSION_ESCAPE'
+  | 'SWEEP'
+  | 'STAND_UP'
+  | 'KNOCKDOWN'
+  | 'FEINT'
+  | 'IDLE';
+
+/** 경기 중 선수 상태 (엔진 내부 + 리플레이용) */
+export interface FighterFightState {
+  fighterId: ID;
+  /** 부위별 누적 데미지 (0~100, 높을수록 위험) */
+  damage: Record<BodyTarget, number>;
+  /** 현재 체력 (0~100) */
+  stamina: number;
+  knockdowns: number;
+}
+
+/** 15초 턴 하나의 기록 */
+export interface TurnLog {
+  round: number;
+  /** 라운드 내 턴 (1~20) */
+  turn: number;
+  /** 라운드 내 경과 시간(초) */
+  elapsedSec: number;
+  position: FightPosition;
+  attackerId: ID | null;
+  action: TurnActionType;
+  target?: BodyTarget;
+  landed: boolean;
+  damageDealt: number;
+  /** 엔진이 생성한 짧은 사실 서술 (LLM 입력용) */
+  description: string;
+  /** 하이라이트로 LLM에 넘길 핵심 순간 여부 */
+  isKeyMoment: boolean;
+}
+
+export interface FightStatLine {
+  fighterId: ID;
+  significantStrikesLanded: number;
+  significantStrikesAttempted: number;
+  strikesByTarget: Record<BodyTarget, number>;
+  takedownsLanded: number;
+  takedownsAttempted: number;
+  submissionAttempts: number;
+  knockdowns: number;
+  controlTimeSec: number;
+}
+
+/** 심판 1인의 라운드 채점 (10-9 시스템) */
+export interface RoundScore {
+  round: number;
+  judge: 1 | 2 | 3;
+  scoreA: number;
+  scoreB: number;
+}
+
+export type KeyMomentType =
+  | 'KNOCKDOWN'
+  | 'BIG_STRIKE'
+  | 'SUBMISSION_DANGER'
+  | 'TAKEDOWN'
+  | 'COMEBACK'
+  | 'FINISH'
+  | 'ROUND_END';
+
+export interface KeyMoment {
+  round: number;
+  elapsedSec: number;
+  type: KeyMomentType;
+  fighterId: ID;
+  description: string;
+}
+
+export interface FightResult {
+  boutId: ID;
+  winnerId: ID | null; // 무승부/노콘테스트 시 null
+  loserId: ID | null;
+  method: FinishMethod;
+  decisionType?: DecisionType;
+  /** 예: "Rear-Naked Choke", "Punches", "Head Kick" */
+  methodDetail?: string;
+  endRound: number;
+  /** 종료 라운드 내 경과 시간(초) */
+  endTimeSec: number;
+  scorecards: RoundScore[];
+  stats: [FightStatLine, FightStatLine];
+  /** 경기 퀄리티 (1~100). 80↑ 명경기, 40↓ 졸전 */
+  qualityScore: number;
+  isFightOfTheNight: boolean;
+  isPerformanceOfTheNight: boolean;
+  keyMoments: KeyMoment[];
+  /** 전체 턴 로그 (리플레이/실시간 연출용, 저장 시 생략 가능) */
+  turnLogs?: TurnLog[];
+  /** 엔진 재현용 시드 */
+  seed: number;
+}
+
+/** 스타일 상성 테이블: 공격 스타일 → 방어 스타일 → 보정치(-20~+20) */
+export type StyleMatchupTable = Record<FightingStyle, Record<FightingStyle, number>>;
+
+// ─────────────────────────────────────────────────────────────
+// 5. 랭킹
+// ─────────────────────────────────────────────────────────────
+
+export interface RankingChange {
+  fighterId: ID;
+  previousRank: number | null;
+  newRank: number | null;
+  reason: 'WIN' | 'LOSS' | 'TITLE_WON' | 'TITLE_LOST' | 'INACTIVITY' | 'SIGNED' | 'RELEASED';
+}
+
+// ─────────────────────────────────────────────────────────────
+// 6. 재무 & 단체 위상
+// ─────────────────────────────────────────────────────────────
+
+export interface EventRevenue {
+  ppv: Money;
+  ppvBuys: number;
+  tickets: Money;
+  ticketsSold: number;
+  sponsorship: Money;
+}
+
+export interface EventExpenses {
+  fightPurses: Money; // 기본 파이트머니
+  winBonuses: Money;
+  ppvRoyalties: Money; // PPV 러닝개런티
+  performanceBonuses: Money; // FOTN, POTN 보너스
+  venueRental: Money; // 대관료
+  production: Money; // 중계/운영비
+}
+
+export interface EventFinancials {
+  eventId: ID;
+  revenue: EventRevenue;
+  expenses: EventExpenses;
+  totalRevenue: Money;
+  totalExpenses: Money;
+  netProfit: Money;
+  prestigeChange: number;
+  /** 정산 영수증용 메모 */
+  notes: string[];
+}
+
+export type LedgerCategory =
+  | 'EVENT_REVENUE'
+  | 'EVENT_EXPENSE'
+  | 'SIGNING_BONUS'
+  | 'SCOUTING'
+  | 'SPONSORSHIP'
+  | 'WEEKLY_OVERHEAD'
+  | 'FINE_INCOME'
+  | 'OTHER';
+
+export interface LedgerEntry {
+  id: ID;
+  week: Week;
+  category: LedgerCategory;
+  /** 양수 = 수입, 음수 = 지출 */
+  amount: Money;
+  description: string;
+  relatedId?: ID;
+}
+
+export interface Sponsor {
+  id: ID;
+  name: string;
+  perEventPayment: Money;
+  minPrestige: Rating;
+  contractWeeksRemaining: number;
+}
+
+/** 우리 단체 (플레이어) */
+export interface Promotion {
+  name: string;
+  shortName: string;
+  funds: Money;
+  /** 단체 평판 (0~100, 목표 100) */
+  prestige: Rating;
+  /** OTT 독점 중계권 협상 진척도 (0~100) */
+  ottDealProgress: number;
+  sponsors: Sponsor[];
+  /** 주간 고정비 (사무실, 스태프 등) */
+  weeklyOverhead: Money;
+  eventsHeld: number;
+}
+
+// ─────────────────────────────────────────────────────────────
+// 7. 받은편지함 (Inbox) & 의사결정
+// ─────────────────────────────────────────────────────────────
+
+export type InboxCategory =
+  | 'INJURY' // 부상 속보
+  | 'CALLOUT' // 선수 콜아웃
+  | 'AGENT_DEMAND' // 에이전트 요구 (재계약, 연봉 인상)
+  | 'FA_NEWS' // FA 시장 속보
+  | 'ROSTER_UNREST' // 외부 영입에 대한 기존 랭커 불만
+  | 'FIGHT_WEEK' // 부상 이탈/계체 실패 등 긴급 결정
+  | 'FINANCE' // 정산, 자금 경고
+  | 'MEDIA' // 미디어/SNS 화제
+  | 'SYSTEM';
+
+/** 선택지가 게임 상태에 미치는 효과 (스토어가 해석) */
+export type InboxEffect =
+  | { type: 'FUNDS'; amount: Money }
+  | { type: 'PRESTIGE'; amount: number }
+  | { type: 'MORALE'; fighterId: ID; amount: number }
+  | { type: 'POPULARITY'; fighterId: ID; amount: number }
+  | { type: 'RIVALRY'; fighterId: ID; targetId: ID; amount: number }
+  | { type: 'CONTRACT'; fighterId: ID; changes: Partial<FighterContract> }
+  | { type: 'RELEASE_FIGHTER'; fighterId: ID }
+  | { type: 'RESOLVE_INCIDENT'; incidentId: ID; resolution: IncidentResolution; replacementFighterId?: ID }
+  | { type: 'EVENT_HYPE'; eventId: ID; amount: number };
+
+export interface InboxChoice {
+  id: ID;
+  label: string;
+  description?: string;
+  effects: InboxEffect[];
+}
+
+export interface InboxMessage {
+  id: ID;
+  week: Week;
+  category: InboxCategory;
+  title: string;
+  body: string;
+  sender: string; // 예: "에이전트 마이크", "UFA 메디컬팀"
+  isRead: boolean;
+  priority: 'LOW' | 'NORMAL' | 'URGENT';
+  relatedFighterIds: ID[];
+  relatedEventId?: ID;
+  choices?: InboxChoice[];
+  /** 선택지가 있는 메시지에서 선택한 choice id */
+  resolvedChoiceId?: ID;
+  /** 이 주차까지 결정하지 않으면 기본 처리 */
+  expiresWeek?: Week;
+}
+
+// ─────────────────────────────────────────────────────────────
+// 8. AI 미디어 & 중계 (LLM 요청/응답)
+// ─────────────────────────────────────────────────────────────
+
+export type ContentSource = 'AI' | 'TEMPLATE';
+
+/** LLM 프롬프트에 넘길 선수 요약 (전체 Fighter 대신 최소 정보) */
+export interface FighterPersona {
+  id: ID;
+  name: string;
+  nickname: string;
+  personality: Personality;
+  style: FightingStyle;
+  origin: FighterOrigin;
+  rank: number | null;
+  record: string; // 예: "21-3-0"
+  popularity: Rating;
+  bio: string;
+  personaTags?: string[];
+}
+
+export interface PressConferenceLine {
+  speakerId: ID | 'HOST' | 'PROMOTER';
+  text: string;
+  /** 화제성 기여도 (엔진이 Hype 보너스 계산에 사용) */
+  heat?: number;
+}
+
+export type SocialPlatform = 'X' | 'INSTAGRAM' | 'FORUM';
+
+export interface SocialPost {
+  id: ID;
+  platform: SocialPlatform;
+  authorHandle: string; // 가상 계정명
+  authorType: 'FAN' | 'FIGHTER' | 'JOURNALIST' | 'PUNDIT';
+  text: string;
+  likes: number;
+  sentiment: 'POSITIVE' | 'NEGATIVE' | 'NEUTRAL';
+}
+
+export interface MediaDayRequest {
+  eventId: ID;
+  bouts: Array<{
+    boutId: ID;
+    slot: BoutSlot;
+    isTitleFight: boolean;
+    fighterA: FighterPersona;
+    fighterB: FighterPersona;
+    rivalryLevel: number;
+  }>;
+  promotionName: string;
+  language: GameLanguage;
+}
+
+export interface MediaDayResult {
+  pressConference: PressConferenceLine[];
+  socialPosts: SocialPost[];
+  /** +5 ~ +25 */
+  hypeBonus: number;
+  headline: string;
+  source: ContentSource;
+}
+
+export interface CommentaryRequest {
+  boutId: ID;
+  fighterA: FighterPersona;
+  fighterB: FighterPersona;
+  rounds: 3 | 5;
+  isTitleFight: boolean;
+  keyMoments: KeyMoment[];
+  result: Pick<
+    FightResult,
+    'winnerId' | 'method' | 'methodDetail' | 'endRound' | 'endTimeSec' | 'qualityScore' | 'decisionType'
+  >;
+  language: GameLanguage;
+}
+
+export interface CommentaryLine {
+  round: number;
+  elapsedSec: number;
+  speaker: 'PLAY_BY_PLAY' | 'COLOR' | 'OCTAGON_INTERVIEW';
+  text: string;
+}
+
+export interface CommentaryResult {
+  lines: CommentaryLine[];
+  socialPosts: SocialPost[];
+  /** 승자 옥타곤 콜아웃 (다음 라이벌리 생성에 사용) */
+  callout?: { fighterId: ID; targetId: ID; text: string };
+  source: ContentSource;
+}
+
+// ─────────────────────────────────────────────────────────────
+// 9. 게임 상태 & 세이브
+// ─────────────────────────────────────────────────────────────
+
+export type GameLanguage = 'ko' | 'en';
+
+export interface GameSettings {
+  language: GameLanguage;
+  /** false면 API 키가 있어도 템플릿만 사용 */
+  aiEnabled: boolean;
+  /** 턴 로그를 세이브에 포함할지 (용량 절약용) */
+  keepTurnLogs: boolean;
+  /** 실시간 중계 속도 (ms/턴) */
+  simulationSpeedMs: number;
+  difficulty: 'EASY' | 'NORMAL' | 'HARD';
+}
+
+/** 파이터별 경기 이력 (전적 상세 표시, 휴식 기간, 라이벌리 판정용) */
+export interface FightHistoryEntry {
+  eventId: ID;
+  boutId: ID;
+  week: Week;
+  fighterAId: ID;
+  fighterBId: ID;
+  winnerId: ID | null;
+  method: FinishMethod;
+  endRound: number;
+  isTitleFight: boolean;
+  qualityScore: number;
+}
+
+export type GameOverReason = 'BANKRUPT' | 'OTT_DEAL_SIGNED';
+
+export interface GameState {
+  saveVersion: number;
+  currentWeek: Week;
+  promotion: Promotion;
+  /** 전체 선수 (소속 + FA) — ID로 조회 */
+  fighters: Record<ID, Fighter>;
+  /** FA 시장에 올라온 선수 ID */
+  freeAgentIds: ID[];
+  venues: Venue[];
+  /** 편성 중이거나 예정된 대회 */
+  upcomingEvents: FightEvent[];
+  /** 종료된 대회 (financials 포함) */
+  pastEvents: FightEvent[];
+  fightHistory: FightHistoryEntry[];
+  inbox: InboxMessage[];
+  ledger: LedgerEntry[];
+  rankingChanges: RankingChange[];
+  settings: GameSettings;
+  /** 결정론적 시뮬레이션용 마스터 시드 */
+  rngSeed: number;
+  gameOver: GameOverReason | null;
+}
+
+/** 세이브/로드 JSON 파일 구조 */
+export interface SaveFile {
+  format: 'mma-promoter-save';
+  saveVersion: number;
+  savedAt: string; // ISO 8601
+  label?: string;
+  state: GameState;
+}

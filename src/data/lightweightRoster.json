@@ -1,0 +1,1344 @@
+{
+  "schemaVersion": 1,
+  "name": "UFA 라이트급 기본 로스터",
+  "author": "MMA Promoter AI",
+  "organization": {
+    "name": "Ultimate Fighting Alliance",
+    "shortName": "UFA"
+  },
+  "weightClass": "LIGHTWEIGHT",
+  "imageBasePath": "/images/",
+  "fighters": [
+    {
+      "id": "lw-001",
+      "name": "Kairat Dzhunusov",
+      "nameKo": "카이라트 주누소프",
+      "nickname": "Steppe Wolf",
+      "nationality": "KAZ",
+      "age": 30,
+      "weightClass": "LIGHTWEIGHT",
+      "style": "ALL_ROUNDER",
+      "personality": "VETERAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": 86,
+        "wrestling": 88,
+        "grappling": 82,
+        "cardio": 90,
+        "chin": 84,
+        "fightIQ": 91
+      },
+      "potential": 92,
+      "physical": {
+        "heightCm": 178,
+        "reachCm": 183,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 78,
+      "morale": 80,
+      "rank": 0,
+      "record": {
+        "wins": 24,
+        "losses": 1,
+        "draws": 0,
+        "koWins": 9,
+        "submissionWins": 7,
+        "decisionWins": 8,
+        "streak": 11
+      },
+      "rivalries": {
+        "lw-002": 70,
+        "fa-001": 65
+      },
+      "contract": {
+        "fightMoney": 500000,
+        "winBonus": 500000,
+        "ppvSharePercent": 5,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "hiddenStats": [],
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "imagePath": "fighters/lw-001.png",
+      "bio": "초원의 늑대. 압박 레슬링과 정교한 타격을 겸비한 현 UFA 라이트급 챔피언. 말수는 적지만 한 마디 한 마디가 무겁다.",
+      "personaTags": [
+        "과묵함",
+        "가족 중시",
+        "\"케이지에서 증명한다\""
+      ]
+    },
+    {
+      "id": "lw-002",
+      "name": "Tyrell Brooks",
+      "nameKo": "타이렐 브룩스",
+      "nickname": "Showtime",
+      "nationality": "USA",
+      "age": 28,
+      "weightClass": "LIGHTWEIGHT",
+      "style": "STRIKER",
+      "personality": "TRASH_TALKER",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": 90,
+        "wrestling": 62,
+        "grappling": 58,
+        "cardio": 80,
+        "chin": 80,
+        "fightIQ": 78
+      },
+      "potential": 90,
+      "physical": {
+        "heightCm": 180,
+        "reachCm": 188,
+        "stance": "SOUTHPAW"
+      },
+      "popularity": 85,
+      "morale": 85,
+      "rank": 1,
+      "record": {
+        "wins": 21,
+        "losses": 3,
+        "draws": 0,
+        "koWins": 15,
+        "submissionWins": 1,
+        "decisionWins": 5,
+        "streak": 5
+      },
+      "rivalries": {
+        "lw-001": 70,
+        "lw-005": 85,
+        "fa-003": 75
+      },
+      "contract": {
+        "fightMoney": 250000,
+        "winBonus": 250000,
+        "ppvSharePercent": 1,
+        "fightsRemaining": 4,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "hiddenStats": [],
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "imagePath": "fighters/lw-002.png",
+      "bio": "번개 같은 사우스포 카운터. 마이크를 잡으면 멈추지 않는 단체 최고의 쇼맨.",
+      "personaTags": [
+        "자기애",
+        "SNS 중독",
+        "상대 별명 조롱"
+      ]
+    },
+    {
+      "id": "lw-003",
+      "name": "Bruno Saldanha",
+      "nameKo": "브루노 살다냐",
+      "nickname": "Anaconda",
+      "nationality": "BRA",
+      "age": 31,
+      "weightClass": "LIGHTWEIGHT",
+      "style": "BJJ_SPECIALIST",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": 70,
+        "wrestling": 72,
+        "grappling": 93,
+        "cardio": 82,
+        "chin": 76,
+        "fightIQ": 84
+      },
+      "potential": 88,
+      "physical": {
+        "heightCm": 177,
+        "reachCm": 180,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 64,
+      "morale": 75,
+      "rank": 2,
+      "record": {
+        "wins": 19,
+        "losses": 4,
+        "draws": 0,
+        "koWins": 2,
+        "submissionWins": 13,
+        "decisionWins": 4,
+        "streak": 3
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 180000,
+        "winBonus": 180000,
+        "ppvSharePercent": 1,
+        "fightsRemaining": 5,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "hiddenStats": [],
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "imagePath": "fighters/lw-003.png",
+      "bio": "주짓수 블랙벨트 4단. 등을 잡히면 끝이라는 공포의 초크 아티스트.",
+      "personaTags": [
+        "존중",
+        "기술 예찬",
+        "\"매트 위에서 보자\""
+      ]
+    },
+    {
+      "id": "lw-004",
+      "name": "Rustam Gadzhiev",
+      "nameKo": "루스탐 가지예프",
+      "nickname": "The Vise",
+      "nationality": "RUS",
+      "age": 29,
+      "weightClass": "LIGHTWEIGHT",
+      "style": "WRESTLER",
+      "personality": "VETERAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": 68,
+        "wrestling": 92,
+        "grappling": 80,
+        "cardio": 88,
+        "chin": 79,
+        "fightIQ": 83
+      },
+      "potential": 89,
+      "physical": {
+        "heightCm": 175,
+        "reachCm": 178,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 58,
+      "morale": 70,
+      "rank": 3,
+      "record": {
+        "wins": 20,
+        "losses": 2,
+        "draws": 0,
+        "koWins": 4,
+        "submissionWins": 6,
+        "decisionWins": 10,
+        "streak": 6
+      },
+      "rivalries": {
+        "lw-008": 50
+      },
+      "contract": {
+        "fightMoney": 150000,
+        "winBonus": 150000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "hiddenStats": [],
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "imagePath": "fighters/lw-004.png",
+      "bio": "한 번 잡으면 놓지 않는 바이스 그립. 상대를 5라운드 내내 깔아뭉개는 체인 레슬러.",
+      "personaTags": [
+        "무뚝뚝",
+        "훈련 광",
+        "\"쇼는 관심 없다\""
+      ]
+    },
+    {
+      "id": "lw-005",
+      "name": "Liam Kavanagh",
+      "nameKo": "리암 캐버너",
+      "nickname": "Glasgow Grit",
+      "nationality": "SCO",
+      "age": 27,
+      "weightClass": "LIGHTWEIGHT",
+      "style": "STRIKER",
+      "personality": "VILLAIN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": 88,
+        "wrestling": 58,
+        "grappling": 55,
+        "cardio": 75,
+        "chin": 72,
+        "fightIQ": 76
+      },
+      "potential": 87,
+      "physical": {
+        "heightCm": 176,
+        "reachCm": 181,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 82,
+      "morale": 65,
+      "rank": 4,
+      "record": {
+        "wins": 17,
+        "losses": 3,
+        "draws": 0,
+        "koWins": 13,
+        "submissionWins": 0,
+        "decisionWins": 4,
+        "streak": 2
+      },
+      "rivalries": {
+        "lw-002": 85
+      },
+      "contract": {
+        "fightMoney": 140000,
+        "winBonus": 140000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 4,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "hiddenStats": [],
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "imagePath": "fighters/lw-005.png",
+      "bio": "글래스고 뒷골목 출신 악동. 기자회견장 난동 전력이 있는 하드펀처.",
+      "personaTags": [
+        "도발",
+        "기자회견 난동",
+        "관중에게 야유 유도"
+      ]
+    },
+    {
+      "id": "lw-006",
+      "name": "Han Jae-won",
+      "nameKo": "한재원",
+      "nickname": "Silent Tiger",
+      "nationality": "KOR",
+      "age": 26,
+      "weightClass": "LIGHTWEIGHT",
+      "style": "ALL_ROUNDER",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": 80,
+        "wrestling": 76,
+        "grappling": 78,
+        "cardio": 84,
+        "chin": 75,
+        "fightIQ": 86
+      },
+      "potential": 94,
+      "physical": {
+        "heightCm": 177,
+        "reachCm": 182,
+        "stance": "SWITCH"
+      },
+      "popularity": 66,
+      "morale": 85,
+      "rank": 5,
+      "record": {
+        "wins": 15,
+        "losses": 2,
+        "draws": 0,
+        "koWins": 6,
+        "submissionWins": 4,
+        "decisionWins": 5,
+        "streak": 4
+      },
+      "rivalries": {
+        "lw-009": 40
+      },
+      "contract": {
+        "fightMoney": 120000,
+        "winBonus": 120000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 5,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "hiddenStats": [],
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "imagePath": "fighters/lw-006.png",
+      "bio": "한국이 낳은 라이트급 최고 유망주. 스위치 스탠스와 침착한 경기 운영이 강점.",
+      "personaTags": [
+        "겸손",
+        "조용한 자신감",
+        "\"준비한 대로 하겠다\""
+      ]
+    },
+    {
+      "id": "lw-007",
+      "name": "Diego Montano",
+      "nameKo": "디에고 몬타뇨",
+      "nickname": "Cobra",
+      "nationality": "MEX",
+      "age": 30,
+      "weightClass": "LIGHTWEIGHT",
+      "style": "STRIKER",
+      "personality": "VETERAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": 84,
+        "wrestling": 60,
+        "grappling": 62,
+        "cardio": 90,
+        "chin": 88,
+        "fightIQ": 80
+      },
+      "potential": 85,
+      "physical": {
+        "heightCm": 174,
+        "reachCm": 179,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 60,
+      "morale": 72,
+      "rank": 6,
+      "record": {
+        "wins": 23,
+        "losses": 6,
+        "draws": 0,
+        "koWins": 14,
+        "submissionWins": 2,
+        "decisionWins": 7,
+        "streak": 1
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 100000,
+        "winBonus": 100000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "hiddenStats": [],
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "imagePath": "fighters/lw-007.png",
+      "bio": "맞으면서 전진하는 멕시칸 브롤러. 무한 체력과 강철 턱으로 난타전을 즐긴다.",
+      "personaTags": [
+        "투혼",
+        "고향 자부심",
+        "\"난타전 환영\""
+      ]
+    },
+    {
+      "id": "lw-008",
+      "name": "Nikolai Petkanov",
+      "nameKo": "니콜라이 페트카노프",
+      "nickname": "The Butcher",
+      "nationality": "BUL",
+      "age": 32,
+      "weightClass": "LIGHTWEIGHT",
+      "style": "WRESTLER",
+      "personality": "VILLAIN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": 65,
+        "wrestling": 86,
+        "grappling": 70,
+        "cardio": 78,
+        "chin": 82,
+        "fightIQ": 74
+      },
+      "potential": 80,
+      "physical": {
+        "heightCm": 179,
+        "reachCm": 180,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 55,
+      "morale": 60,
+      "rank": 7,
+      "record": {
+        "wins": 22,
+        "losses": 5,
+        "draws": 0,
+        "koWins": 8,
+        "submissionWins": 3,
+        "decisionWins": 11,
+        "streak": -1
+      },
+      "rivalries": {
+        "lw-004": 50
+      },
+      "contract": {
+        "fightMoney": 90000,
+        "winBonus": 90000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 4,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "hiddenStats": [],
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "imagePath": "fighters/lw-008.png",
+      "bio": "거친 그라운드 앤 파운드로 악명 높은 불가리아 레슬러. 반칙 논란이 끊이지 않는다.",
+      "personaTags": [
+        "냉소",
+        "반칙 논란",
+        "\"피를 보고 싶다\""
+      ]
+    },
+    {
+      "id": "lw-009",
+      "name": "Kenji Maruyama",
+      "nameKo": "마루야마 켄지",
+      "nickname": "Origami",
+      "nationality": "JPN",
+      "age": 29,
+      "weightClass": "LIGHTWEIGHT",
+      "style": "BJJ_SPECIALIST",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": 66,
+        "wrestling": 68,
+        "grappling": 90,
+        "cardio": 80,
+        "chin": 70,
+        "fightIQ": 85
+      },
+      "potential": 84,
+      "physical": {
+        "heightCm": 173,
+        "reachCm": 175,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 52,
+      "morale": 78,
+      "rank": 8,
+      "record": {
+        "wins": 18,
+        "losses": 5,
+        "draws": 0,
+        "koWins": 2,
+        "submissionWins": 12,
+        "decisionWins": 4,
+        "streak": 2
+      },
+      "rivalries": {
+        "lw-006": 40
+      },
+      "contract": {
+        "fightMoney": 80000,
+        "winBonus": 80000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 5,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "hiddenStats": [],
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "imagePath": "fighters/lw-009.png",
+      "bio": "상대를 종이처럼 접어버리는 관절기 장인. 하체 관절기(힐훅) 스페셜리스트.",
+      "personaTags": [
+        "예의",
+        "장인 정신",
+        "\"기술이 모든 걸 말한다\""
+      ]
+    },
+    {
+      "id": "lw-010",
+      "name": "Marcus Delacroix",
+      "nameKo": "마르쿠스 들라크루아",
+      "nickname": "Mayhem",
+      "nationality": "FRA",
+      "age": 27,
+      "weightClass": "LIGHTWEIGHT",
+      "style": "STRIKER",
+      "personality": "TRASH_TALKER",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": 85,
+        "wrestling": 55,
+        "grappling": 60,
+        "cardio": 72,
+        "chin": 68,
+        "fightIQ": 70
+      },
+      "potential": 86,
+      "physical": {
+        "heightCm": 181,
+        "reachCm": 186,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 70,
+      "morale": 82,
+      "rank": 9,
+      "record": {
+        "wins": 14,
+        "losses": 2,
+        "draws": 0,
+        "koWins": 11,
+        "submissionWins": 0,
+        "decisionWins": 3,
+        "streak": 6
+      },
+      "rivalries": {
+        "lw-013": 60
+      },
+      "contract": {
+        "fightMoney": 70000,
+        "winBonus": 70000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "hiddenStats": [],
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "imagePath": "fighters/lw-010.png",
+      "bio": "파리 출신 킥복서. 화려한 발차기와 더 화려한 입담으로 SNS 팔로워가 급증 중.",
+      "personaTags": [
+        "허세",
+        "패션",
+        "\"내가 다음 챔피언\""
+      ]
+    },
+    {
+      "id": "lw-011",
+      "name": "Omar Haddad",
+      "nameKo": "오마르 하다드",
+      "nickname": "The Falcon",
+      "nationality": "LBN",
+      "age": 28,
+      "weightClass": "LIGHTWEIGHT",
+      "style": "ALL_ROUNDER",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": 76,
+        "wrestling": 74,
+        "grappling": 74,
+        "cardio": 82,
+        "chin": 76,
+        "fightIQ": 78
+      },
+      "potential": 82,
+      "physical": {
+        "heightCm": 178,
+        "reachCm": 181,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 48,
+      "morale": 74,
+      "rank": 10,
+      "record": {
+        "wins": 16,
+        "losses": 3,
+        "draws": 0,
+        "koWins": 5,
+        "submissionWins": 4,
+        "decisionWins": 7,
+        "streak": 3
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 60000,
+        "winBonus": 60000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 4,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "hiddenStats": [],
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "imagePath": "fighters/lw-011.png",
+      "bio": "빈틈없는 올라운더. 화려함은 없지만 누구에게도 쉽게 지지 않는다.",
+      "personaTags": [
+        "성실",
+        "신앙심",
+        "\"한 경기씩\""
+      ]
+    },
+    {
+      "id": "lw-012",
+      "name": "Travis McAllister",
+      "nameKo": "트래비스 매캘리스터",
+      "nickname": "Bulldozer",
+      "nationality": "USA",
+      "age": 33,
+      "weightClass": "LIGHTWEIGHT",
+      "style": "WRESTLER",
+      "personality": "VETERAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": 62,
+        "wrestling": 85,
+        "grappling": 72,
+        "cardio": 84,
+        "chin": 80,
+        "fightIQ": 77
+      },
+      "potential": 76,
+      "physical": {
+        "heightCm": 175,
+        "reachCm": 177,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 50,
+      "morale": 62,
+      "rank": 11,
+      "record": {
+        "wins": 25,
+        "losses": 8,
+        "draws": 0,
+        "koWins": 5,
+        "submissionWins": 4,
+        "decisionWins": 16,
+        "streak": -2
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 55000,
+        "winBonus": 55000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 5,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "hiddenStats": [],
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "imagePath": "fighters/lw-012.png",
+      "bio": "대학 레슬링 올아메리칸 출신 베테랑. 하락세지만 여전히 신인들의 관문.",
+      "personaTags": [
+        "노련함",
+        "멘토",
+        "\"아직 끝나지 않았다\""
+      ]
+    },
+    {
+      "id": "lw-013",
+      "name": "Thiago Arruda",
+      "nameKo": "치아구 아후다",
+      "nickname": "Pequeno Diabo",
+      "nationality": "BRA",
+      "age": 24,
+      "weightClass": "LIGHTWEIGHT",
+      "style": "BJJ_SPECIALIST",
+      "personality": "TRASH_TALKER",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": 64,
+        "wrestling": 66,
+        "grappling": 88,
+        "cardio": 76,
+        "chin": 66,
+        "fightIQ": 72
+      },
+      "potential": 91,
+      "physical": {
+        "heightCm": 176,
+        "reachCm": 179,
+        "stance": "SOUTHPAW"
+      },
+      "popularity": 45,
+      "morale": 88,
+      "rank": 12,
+      "record": {
+        "wins": 12,
+        "losses": 1,
+        "draws": 0,
+        "koWins": 1,
+        "submissionWins": 9,
+        "decisionWins": 2,
+        "streak": 7
+      },
+      "rivalries": {
+        "lw-010": 60
+      },
+      "contract": {
+        "fightMoney": 50000,
+        "winBonus": 50000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "hiddenStats": [],
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "imagePath": "fighters/lw-013.png",
+      "bio": "리우 빈민가 출신 24세 주짓떼로. 실력만큼 입도 빠른 꼬마 악마.",
+      "personaTags": [
+        "건방짐",
+        "댄스 세리머니",
+        "\"누구든 탭 시킨다\""
+      ]
+    },
+    {
+      "id": "lw-014",
+      "name": "Viktor Lindqvist",
+      "nameKo": "빅토르 린드크비스트",
+      "nickname": "Ice Pick",
+      "nationality": "SWE",
+      "age": 30,
+      "weightClass": "LIGHTWEIGHT",
+      "style": "STRIKER",
+      "personality": "VILLAIN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": 82,
+        "wrestling": 60,
+        "grappling": 58,
+        "cardio": 78,
+        "chin": 74,
+        "fightIQ": 73
+      },
+      "potential": 80,
+      "physical": {
+        "heightCm": 183,
+        "reachCm": 190,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 47,
+      "morale": 58,
+      "rank": 13,
+      "record": {
+        "wins": 15,
+        "losses": 4,
+        "draws": 0,
+        "koWins": 10,
+        "submissionWins": 1,
+        "decisionWins": 4,
+        "streak": -1
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 40000,
+        "winBonus": 40000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 4,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "hiddenStats": [],
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "imagePath": "fighters/lw-014.png",
+      "bio": "무표정한 얼굴로 팔꿈치를 꽂아 넣는 북유럽 무에타이 파이터.",
+      "personaTags": [
+        "무표정",
+        "차가운 조롱",
+        "\"감정은 사치\""
+      ]
+    },
+    {
+      "id": "lw-015",
+      "name": "Darnell Okafor",
+      "nameKo": "대넬 오카포",
+      "nickname": "Swift",
+      "nationality": "NGA",
+      "age": 26,
+      "weightClass": "LIGHTWEIGHT",
+      "style": "ALL_ROUNDER",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": 78,
+        "wrestling": 72,
+        "grappling": 68,
+        "cardio": 86,
+        "chin": 72,
+        "fightIQ": 74
+      },
+      "potential": 90,
+      "physical": {
+        "heightCm": 180,
+        "reachCm": 187,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 40,
+      "morale": 86,
+      "rank": 14,
+      "record": {
+        "wins": 11,
+        "losses": 1,
+        "draws": 0,
+        "koWins": 6,
+        "submissionWins": 2,
+        "decisionWins": 3,
+        "streak": 5
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 35000,
+        "winBonus": 35000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 5,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "hiddenStats": [],
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "imagePath": "fighters/lw-015.png",
+      "bio": "육상 단거리 선수 출신의 폭발적인 운동능력. 빠르게 성장 중인 다크호스.",
+      "personaTags": [
+        "긍정적",
+        "운동능력",
+        "\"속도로 압도\""
+      ]
+    },
+    {
+      "id": "lw-016",
+      "name": "Sergio Alban",
+      "nameKo": "세르히오 알반",
+      "nickname": "The Professor",
+      "nationality": "ESP",
+      "age": 35,
+      "weightClass": "LIGHTWEIGHT",
+      "style": "BJJ_SPECIALIST",
+      "personality": "VETERAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": 60,
+        "wrestling": 64,
+        "grappling": 86,
+        "cardio": 70,
+        "chin": 68,
+        "fightIQ": 88
+      },
+      "potential": 70,
+      "physical": {
+        "heightCm": 176,
+        "reachCm": 178,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 42,
+      "morale": 70,
+      "rank": 15,
+      "record": {
+        "wins": 27,
+        "losses": 10,
+        "draws": 1,
+        "koWins": 3,
+        "submissionWins": 18,
+        "decisionWins": 6,
+        "streak": 1
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 30000,
+        "winBonus": 30000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "hiddenStats": [],
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "imagePath": "fighters/lw-016.png",
+      "bio": "은퇴를 앞둔 노장. 경기 운영과 서브미션 지식만큼은 단체 최고 수준.",
+      "personaTags": [
+        "학구적",
+        "유머",
+        "\"나이는 숫자일 뿐\""
+      ]
+    },
+    {
+      "id": "fa-001",
+      "name": "Alexei Morozkin",
+      "nameKo": "알렉세이 모로즈킨",
+      "nickname": "Tsar",
+      "nationality": "RUS",
+      "age": 29,
+      "weightClass": "LIGHTWEIGHT",
+      "style": "ALL_ROUNDER",
+      "personality": "VILLAIN",
+      "origin": "RIVAL_MMA",
+      "stats": {
+        "striking": 85,
+        "wrestling": 86,
+        "grappling": 84,
+        "cardio": 86,
+        "chin": 82,
+        "fightIQ": 86
+      },
+      "potential": 90,
+      "physical": {
+        "heightCm": 179,
+        "reachCm": 183,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 72,
+      "morale": 70,
+      "rank": null,
+      "record": {
+        "wins": 26,
+        "losses": 1,
+        "draws": 0,
+        "koWins": 10,
+        "submissionWins": 8,
+        "decisionWins": 8,
+        "streak": 14
+      },
+      "externalCareer": {
+        "sport": "MMA",
+        "organization": "Eastern Combat Federation (ECF)",
+        "title": "ECF 라이트급 챔피언 (6차 방어)",
+        "wins": 26,
+        "losses": 1,
+        "draws": 0
+      },
+      "rivalries": {
+        "lw-001": 65
+      },
+      "contract": {
+        "fightMoney": 450000,
+        "winBonus": 300000,
+        "ppvSharePercent": 3,
+        "fightsRemaining": 4,
+        "signingBonus": 1200000
+      },
+      "status": "FREE_AGENT",
+      "injury": null,
+      "scouting": {
+        "isScouted": false,
+        "hiddenStats": [
+          "cardio",
+          "chin"
+        ],
+        "scoutingCost": 50000,
+        "estimatedRanges": {
+          "cardio": [
+            70,
+            95
+          ],
+          "chin": [
+            65,
+            95
+          ]
+        }
+      },
+      "lastFightWeek": null,
+      "imagePath": "fighters/fa-001.png",
+      "bio": "라이벌 단체 ECF의 장기 집권 챔피언. \"UFA 챔피언은 가짜\"라며 도발 중.",
+      "personaTags": [
+        "오만",
+        "왕좌 집착",
+        "\"진짜 챔피언은 나\""
+      ]
+    },
+    {
+      "id": "fa-002",
+      "name": "Kalani Akana",
+      "nameKo": "칼라니 아카나",
+      "nickname": "Big Wave",
+      "nationality": "USA",
+      "age": 27,
+      "weightClass": "LIGHTWEIGHT",
+      "style": "STRIKER",
+      "personality": "TRASH_TALKER",
+      "origin": "RIVAL_MMA",
+      "stats": {
+        "striking": 88,
+        "wrestling": 76,
+        "grappling": 74,
+        "cardio": 82,
+        "chin": 84,
+        "fightIQ": 80
+      },
+      "potential": 89,
+      "physical": {
+        "heightCm": 182,
+        "reachCm": 188,
+        "stance": "SOUTHPAW"
+      },
+      "popularity": 75,
+      "morale": 80,
+      "rank": null,
+      "record": {
+        "wins": 19,
+        "losses": 2,
+        "draws": 0,
+        "koWins": 14,
+        "submissionWins": 1,
+        "decisionWins": 4,
+        "streak": 8
+      },
+      "externalCareer": {
+        "sport": "MMA",
+        "organization": "Global Cage Series (GCS)",
+        "title": "GCS 라이트급 챔피언",
+        "wins": 19,
+        "losses": 2,
+        "draws": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 350000,
+        "winBonus": 250000,
+        "ppvSharePercent": 2,
+        "fightsRemaining": 4,
+        "signingBonus": 900000
+      },
+      "status": "FREE_AGENT",
+      "injury": null,
+      "scouting": {
+        "isScouted": false,
+        "hiddenStats": [
+          "cardio",
+          "chin"
+        ],
+        "scoutingCost": 50000,
+        "estimatedRanges": {
+          "cardio": [
+            70,
+            95
+          ],
+          "chin": [
+            65,
+            95
+          ]
+        }
+      },
+      "lastFightWeek": null,
+      "imagePath": "fighters/fa-002.png",
+      "bio": "하와이 출신 GCS 라이트급 챔피언. 서핑과 넉아웃을 사랑하는 자유로운 영혼.",
+      "personaTags": [
+        "자유분방",
+        "하와이 자부심",
+        "\"파도처럼 덮친다\""
+      ]
+    },
+    {
+      "id": "fa-003",
+      "name": "Isaiah Whitlock",
+      "nameKo": "아이제아 휘트록",
+      "nickname": "Golden Hands",
+      "nationality": "USA",
+      "age": 29,
+      "weightClass": "LIGHTWEIGHT",
+      "style": "STRIKER",
+      "personality": "TRASH_TALKER",
+      "origin": "CROSSOVER_BOXING",
+      "stats": {
+        "striking": 95,
+        "wrestling": 18,
+        "grappling": 15,
+        "cardio": 85,
+        "chin": 82,
+        "fightIQ": 80
+      },
+      "potential": 85,
+      "physical": {
+        "heightCm": 178,
+        "reachCm": 185,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 88,
+      "morale": 90,
+      "rank": null,
+      "record": {
+        "wins": 0,
+        "losses": 0,
+        "draws": 0,
+        "koWins": 0,
+        "submissionWins": 0,
+        "decisionWins": 0,
+        "streak": 0
+      },
+      "externalCareer": {
+        "sport": "BOXING",
+        "organization": "World Pugilism Council (WPC)",
+        "title": "WPC 라이트급 통합 세계 챔피언",
+        "wins": 31,
+        "losses": 0,
+        "draws": 0,
+        "note": "24 KO"
+      },
+      "rivalries": {
+        "lw-002": 75
+      },
+      "contract": {
+        "fightMoney": 1500000,
+        "winBonus": 500000,
+        "ppvSharePercent": 10,
+        "fightsRemaining": 3,
+        "signingBonus": 3000000
+      },
+      "status": "FREE_AGENT",
+      "injury": null,
+      "scouting": {
+        "isScouted": false,
+        "hiddenStats": [
+          "wrestling",
+          "grappling"
+        ],
+        "scoutingCost": 80000,
+        "estimatedRanges": {
+          "wrestling": [
+            10,
+            60
+          ],
+          "grappling": [
+            10,
+            55
+          ]
+        }
+      },
+      "lastFightWeek": null,
+      "imagePath": "fighters/fa-003.png",
+      "bio": "무패의 WPC 복싱 라이트급 통합 챔피언. 거액의 PPV를 노리고 MMA 전향을 선언했다. 그라운드 경험은 전무.",
+      "personaTags": [
+        "황금 벨트 자랑",
+        "돈 이야기",
+        "\"MMA 파이터는 펀치를 모른다\""
+      ]
+    },
+    {
+      "id": "fa-004",
+      "name": "Emre Yildirak",
+      "nameKo": "엠레 이을드락",
+      "nickname": "Anatolian Bull",
+      "nationality": "TUR",
+      "age": 27,
+      "weightClass": "LIGHTWEIGHT",
+      "style": "WRESTLER",
+      "personality": "GENTLEMAN",
+      "origin": "CROSSOVER_WRESTLING",
+      "stats": {
+        "striking": 24,
+        "wrestling": 96,
+        "grappling": 70,
+        "cardio": 90,
+        "chin": 74,
+        "fightIQ": 78
+      },
+      "potential": 88,
+      "physical": {
+        "heightCm": 176,
+        "reachCm": 179,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 82,
+      "morale": 85,
+      "rank": null,
+      "record": {
+        "wins": 0,
+        "losses": 0,
+        "draws": 0,
+        "koWins": 0,
+        "submissionWins": 0,
+        "decisionWins": 0,
+        "streak": 0
+      },
+      "externalCareer": {
+        "sport": "WRESTLING",
+        "organization": "올림픽 자유형 레슬링",
+        "title": "올림픽 금메달 · 세계선수권 2회 우승",
+        "wins": 142,
+        "losses": 9,
+        "draws": 0,
+        "note": "아마추어 통산"
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 500000,
+        "winBonus": 250000,
+        "ppvSharePercent": 4,
+        "fightsRemaining": 4,
+        "signingBonus": 1000000
+      },
+      "status": "FREE_AGENT",
+      "injury": null,
+      "scouting": {
+        "isScouted": false,
+        "hiddenStats": [
+          "striking",
+          "chin"
+        ],
+        "scoutingCost": 80000,
+        "estimatedRanges": {
+          "striking": [
+            15,
+            60
+          ],
+          "chin": [
+            50,
+            90
+          ]
+        }
+      },
+      "lastFightWeek": null,
+      "imagePath": "fighters/fa-004.png",
+      "bio": "올림픽 자유형 레슬링 금메달리스트. 국민 영웅 대우를 받으며 MMA 도전을 선언했다. 타격은 아직 걸음마 단계.",
+      "personaTags": [
+        "국민 영웅",
+        "성실",
+        "\"태클은 막을 수 없다\""
+      ]
+    }
+  ]
+}
