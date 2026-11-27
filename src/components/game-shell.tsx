@@ -12,6 +12,7 @@ import { eventToday, OTT_GOAL } from '@/game/weekly';
 import { FighterDialog } from './fighter-dialog';
 import { InboxScreen } from './screens/inbox-screen';
 import { RosterScreen } from './screens/roster-screen';
+import { BUILTIN_ROSTERS } from '@/data/roster';
 import { ScoutingScreen } from './screens/scouting-screen';
 import { EventScreen } from './screens/event-screen';
 import { FightNightScreen } from './screens/fight-night-screen';
@@ -270,9 +271,12 @@ function NewGameScreen() {
         <h1 className="mt-4 text-2xl font-bold">MMA Promoter AI</h1>
         <p className="mt-2 text-sm text-muted-foreground">가상 격투기 단체 UFA의 대표가 되어 대진을 짜고, 스타를 영입하고, 흥행으로 OTT 중계권을 따내세요.</p>
         <div className="mt-6 flex flex-col gap-2">
-          <Button size="lg" onClick={() => newGame()}>
-            새 게임 시작 (라이트급 기본 로스터)
-          </Button>
+          {BUILTIN_ROSTERS.map((r, i) => (
+            <Button key={r.id} size="lg" variant={i === 0 ? 'default' : 'secondary'} className="h-auto flex-col gap-0 py-2" onClick={() => newGame(r.load())}>
+              <span>새 게임 · {r.name}</span>
+              <span className="text-xs font-normal opacity-75">{r.description}</span>
+            </Button>
+          ))}
           <Button variant="outline" onClick={() => saveRef.current?.click()}>
             <Upload /> 세이브 파일 불러오기
           </Button>

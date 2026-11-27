@@ -6,7 +6,7 @@
 import type { Fighter, FighterPersona, GameState, ID, InboxMessage, LedgerCategory, Money, Week } from '../types/game';
 import { createRng, deriveSeed, type Rng } from '../engine/rng';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export function clone<T>(v: T): T {
   return structuredClone(v);

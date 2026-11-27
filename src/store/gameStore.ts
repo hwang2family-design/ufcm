@@ -16,6 +16,7 @@ import { chooseInboxOption, markAllRead, markRead } from '../game/inbox';
 import { scoutFighter, signFighter } from '../game/signing';
 import { fillTemplateCommentary, finalizeFightNight, setBoutCommentary, startFightNight } from '../game/fightNight';
 import { parseRoster } from '../data/roster';
+import { migrateGameState } from '../game/migrate';
 import type { AiStatus } from '../ai/protocol';
 import { buildCommentaryRequest, buildMediaDayRequest, fetchAiStatus, generateCommentary, generateMediaDay, type MediaDayDraft } from '../ai/client';
 
@@ -199,7 +200,7 @@ export const useGameStore = create<GameStore>()(
             const data = JSON.parse(json) as SaveFile;
             if (data.format !== 'mma-promoter-save' || !data.state) throw new Error('세이브 파일 형식이 아닙니다');
             if (data.saveVersion > SAVE_VERSION) throw new Error('더 새로운 버전의 세이브입니다');
-            set({ game: data.state, screen: 'inbox' });
+            set({ game: migrateGameState(data.state, data.saveVersion ?? 1), screen: 'inbox' });
             pushToast('info', `${data.state.currentWeek}주차 세이브를 불러왔습니다`);
           } catch (e) {
             pushToast('error', e instanceof Error ? e.message : '세이브를 읽을 수 없습니다');
@@ -255,6 +256,14 @@ export const useGameStore = create<GameStore>()(
       version: SAVE_VERSION,
       storage: createJSONStorage(() => localStorage),
       partialize: (st) => ({ game: st.game, screen: st.screen }),
+      migrate: (persisted, version) => {
+        const p = (persisted ?? {}) as { game?: GameState | null; screen?: Screen };
+        try {
+          return { ...p, game: p.game ? migrateGameState(p.game, version) : null };
+        } catch {
+          return { ...p, game: null };
+        }
+      },
     },
   ),
 );

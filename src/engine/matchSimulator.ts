@@ -3,6 +3,7 @@
  *
  * 1라운드(5분) = 20턴. 매 턴 STANDING / CLINCH / GROUND 상태에서 한 선수가 행동하고,
  * 유효타·테이크다운·서브미션·부위별 데미지·체력 소모를 계산합니다.
+ * 능력치는 FM 스타일 1~20(44개 가시 + 6개 히든 + Traits)이며 엔진 내부에서 ×5 해서 5~100으로 계산합니다.
  * 결과(FightResult)의 keyMoments는 4단계에서 LLM 중계 입력으로 사용됩니다.
  */
 import type {
@@ -12,20 +13,24 @@ import type {
   FightEvent,
   Fighter,
   FighterFightState,
+  FighterTrait,
   FightPosition,
   FightResult,
   FightStatLine,
   FinishMethod,
+  HiddenStats,
   ID,
   KeyMoment,
   KeyMomentType,
   MatchmakerBriefing,
   RoundScore,
+  StatKey,
   StyleMatchupTable,
   TurnActionType,
   TurnLog,
 } from '../types/game';
 import { clamp, createRng, deriveSeed, type Rng } from './rng';
+import { ALL_STAT_KEYS, getStat } from './stats';
 
 // ─────────────────────────────────────────────────────────────
 // 설정값 (밸런스 조정은 여기서)
@@ -58,13 +63,30 @@ export const STYLE_MATCHUP: StyleMatchupTable = {
 // 내부 상태
 // ─────────────────────────────────────────────────────────────
 
+/** 1~20 스탯을 엔진 내부 5~100 스케일로 환산한 값 */
+type Stat100 = Record<StatKey, number>;
+
 interface Combatant {
   f: Fighter;
   name: string;
+  /** 44개 스탯 ×5 */
+  st: Stat100;
+  /** 히든 스탯 (1~20 원본) */
+  h: HiddenStats;
+  traits: Set<FighterTrait>;
   state: FighterFightState;
   line: FightStatLine;
   styleMod: number;
   cardio: number;
+  /** 경기 당일 컨디션 배율 (consistency, importantMatches) */
+  form: number;
+  /** 바디 데미지로 깎이는 체력 상한 */
+  staminaCap: number;
+  /** 페인트 성공으로 얻은 다음 공격 정확도 보너스 */
+  feintEdge: number;
+  /** 이번 라운드 감점 (반칙) */
+  roundDeduction: number;
+  fouls: number;
   /** 현재 라운드 채점용 점수 */
   roundPts: number;
   roundKnockdowns: number;
@@ -72,6 +94,8 @@ interface Combatant {
   roundsWon: number;
   wasKnockedDown: boolean;
   wasBehind: boolean;
+  /** 직전 행동 (트레이트 연계용) */
+  lastAction: TurnActionType | null;
 }
 
 interface Finish {
@@ -86,8 +110,13 @@ interface Ctx {
   rng: Rng;
   a: Combatant;
   b: Combatant;
+  rounds: number;
   position: FightPosition;
   top: Combatant | null; // GROUND일 때 위 포지션
+  /** 위 포지션 선수가 가드를 패스한 상태 */
+  passed: boolean;
+  /** 클린치를 주도하는 선수 */
+  clinchHolder: Combatant | null;
   round: number;
   turn: number;
   clinchTurns: number;
@@ -102,10 +131,30 @@ interface Ctx {
 
 const opp = (ctx: Ctx, c: Combatant) => (c === ctx.a ? ctx.b : ctx.a);
 
-function newCombatant(f: Fighter, opponent: Fighter, shortNotice: boolean): Combatant {
+function toStat100(f: Fighter): Stat100 {
+  const out = {} as Stat100;
+  for (const k of ALL_STAT_KEYS) out[k] = getStat(f.stats, k) * 5;
+  return out;
+}
+
+function newCombatant(
+  rng: Rng,
+  f: Fighter,
+  opponent: Fighter,
+  bout: Pick<Bout, 'isTitleFight' | 'shortNoticeFighterId'> & { slot?: Bout['slot'] },
+): Combatant {
+  const st = toStat100(f);
+  const h = f.hiddenStats;
+  const shortNotice = bout.shortNoticeFighterId === f.id;
+  // 경기 당일 컨디션: 기복(consistency)이 낮을수록 크게 흔들림, 큰 경기에서는 importantMatches 보정
+  let form = 1 + clamp(rng.gaussian(0, 0.006 * (21 - h.consistency)), -0.12, 0.12);
+  if (bout.isTitleFight || bout.slot === 'MAIN_EVENT') form += (h.importantMatches - 10) * 0.006;
   return {
     f,
     name: f.nameKo || f.name,
+    st,
+    h,
+    traits: new Set(f.traits),
     state: { fighterId: f.id, damage: { HEAD: 0, BODY: 0, LEG: 0 }, stamina: 100, knockdowns: 0 },
     line: {
       fighterId: f.id,
@@ -119,13 +168,19 @@ function newCombatant(f: Fighter, opponent: Fighter, shortNotice: boolean): Comb
       controlTimeSec: 0,
     },
     styleMod: STYLE_MATCHUP[f.style][opponent.style],
-    cardio: f.stats.cardio * (shortNotice ? SIM_CONFIG.shortNoticeCardio : 1),
+    cardio: st.cardio * (shortNotice ? SIM_CONFIG.shortNoticeCardio : 1),
+    form,
+    staminaCap: 100,
+    feintEdge: 0,
+    roundDeduction: 0,
+    fouls: 0,
     roundPts: 0,
     roundKnockdowns: 0,
     roundTakedowns: 0,
     roundsWon: 0,
     wasKnockedDown: false,
     wasBehind: false,
+    lastAction: null,
   };
 }
 
@@ -136,33 +191,58 @@ function newCombatant(f: Fighter, opponent: Fighter, shortNotice: boolean): Comb
 /** 체력 저하에 따른 효율 (0.55 ~ 1.0) */
 const fatigue = (c: Combatant) => 0.55 + 0.45 * (c.state.stamina / 100);
 
-/** 피로·부상·상성이 반영된 실전 스탯 */
-function eff(c: Combatant, key: 'striking' | 'wrestling' | 'grappling'): number {
-  let v = c.f.stats[key] * fatigue(c) * (1 + c.styleMod / 100);
-  if (key === 'striking') {
-    v *= 1 - Math.min(0.25, c.state.damage.LEG / 300) - Math.min(0.15, c.state.damage.HEAD / 600);
-  }
-  if (key === 'wrestling') v *= 1 - Math.min(0.2, c.state.damage.LEG / 400);
-  return v;
+/** 다리 데미지(카프킥 누적)로 인한 하체 스탯 저하 비율 */
+const legPenalty = (c: Combatant) => Math.min(0.4, c.state.damage.LEG / 230);
+
+const LEG_KEYS = new Set<StatKey>(['footwork', 'takedownDefense', 'explosiveness', 'kicking', 'kickPower', 'scrambling']);
+
+/** 경기 중 실전 스탯 (5~100 스케일): 다리 부상, 헤드 데미지 반영 */
+function v(c: Combatant, k: StatKey): number {
+  let x = c.st[k];
+  if (LEG_KEYS.has(k)) x *= 1 - legPenalty(c);
+  return x;
 }
 
-const iq = (c: Combatant) => c.f.stats.fightIQ;
+const tired = (c: Combatant) => c.state.stamina < 40;
+
+/** 공통 배율: 피로, 컨디션, 상성, 라운드별 트레이트·적응력 */
+function mod(ctx: Ctx, c: Combatant, side: 'off' | 'def' = 'off'): number {
+  let m = fatigue(c) * c.form * (1 + c.styleMod / 100);
+  if (c.traits.has('FIRST_ROUND_BLITZ')) m *= ctx.round === 1 ? (side === 'off' ? 1.12 : 1.04) : ctx.round >= 3 ? 0.97 : 1;
+  if (ctx.round >= 2) m *= 1 + ((c.st.adaptability - 50) / 100) * 0.04 * Math.min(ctx.round - 1, 2);
+  if (c.traits.has('BRAWL_WHEN_TIRED') && tired(c)) m *= side === 'off' ? 1.06 : 0.88;
+  return m;
+}
+
+/** 서서 싸울 때의 종합 타격력 (전술 판단용, 0~100) */
+const standRating = (c: Combatant) =>
+  v(c, 'boxing') * 0.25 + c.st.punchPower * 0.15 + v(c, 'kicking') * 0.1 + c.st.headMovement * 0.15 + c.st.blocking * 0.1 + v(c, 'footwork') * 0.1 + c.st.handSpeed * 0.1 + c.st.chin * 0.05;
+
+/** 테이크다운 위협 (전술 판단용) */
+const wrestleOff = (c: Combatant) => c.st.takedownOffense * 0.5 + v(c, 'explosiveness') * 0.2 + c.st.chainWrestling * 0.3;
+const wrestleDef = (c: Combatant) => v(c, 'takedownDefense') * 0.6 + c.st.strength * 0.25 + v(c, 'footwork') * 0.15;
 
 /** TKO가 선언되는 누적 안면 데미지 */
-const tkoThreshold = (c: Combatant) => 85 + c.f.stats.chin * 0.7;
+const tkoThreshold = (c: Combatant) => 80 + c.st.chin * 0.7 + c.st.heart * 0.1;
 
-function drain(c: Combatant, amount: number) {
-  const mult = 1.7 - c.cardio / 100;
-  c.state.stamina = clamp(c.state.stamina - amount * mult - c.state.damage.BODY / 500, 0, 100);
+/** 체력 소모: cardio가 낮을수록, paceControl이 낮을수록(특히 5라운드) 많이 소모 */
+function drain(ctx: Ctx, c: Combatant, amount: number) {
+  let mult = 1.7 - c.cardio / 100;
+  mult *= 1 - ((c.st.paceControl - 50) / 100) * (ctx.rounds === 5 ? 0.3 : 0.15);
+  if (c.traits.has('FIRST_ROUND_BLITZ') && ctx.round === 1) mult *= 1.15;
+  c.state.stamina = clamp(c.state.stamina - amount * mult - c.state.damage.BODY / 500, 0, c.staminaCap);
 }
 
-function aggression(c: Combatant): number {
-  let a = 0;
-  if (c.f.personality === 'TRASH_TALKER' || c.f.personality === 'VILLAIN') a += 5;
-  if (c.f.style === 'STRIKER') a += 4;
-  if (c.f.personality === 'VETERAN') a -= 2;
+/** 주도권 성향: aggression 스탯 + 성격 */
+function aggressionBias(c: Combatant): number {
+  let a = (c.st.aggression - 50) / 6;
+  if (c.f.personality === 'TRASH_TALKER' || c.f.personality === 'VILLAIN') a += 2;
+  if (c.traits.has('BRAWL_WHEN_TIRED') && tired(c)) a += 4;
   return a;
 }
+
+/** 전술 판단력 (fightIQ, discipline) 0~1 */
+const smartness = (c: Combatant) => (c.st.fightIQ * 0.6 + c.st.discipline * 0.4) / 100;
 
 // ─────────────────────────────────────────────────────────────
 // 기록 헬퍼
@@ -187,6 +267,7 @@ function log(
   description: string,
   opts: { target?: BodyTarget; landed?: boolean; damage?: number; key?: boolean } = {},
 ) {
+  if (attacker) attacker.lastAction = action;
   ctx.logs.push({
     round: ctx.round,
     turn: ctx.turn,
@@ -224,84 +305,157 @@ export function fmtTime(sec: number): string {
 // ─────────────────────────────────────────────────────────────
 
 const STRIKE_NAMES = {
-  STRIKE: ['원투 콤비네이션', '잽과 훅 연타', '바디-헤드 연타', '카운터 펀치'],
+  STRIKE: ['원투 콤비네이션', '잽과 훅 연타', '바디-헤드 연타', '쓰리 펀치 콤비네이션'],
   POWER_STRIKE: ['오른손 스트레이트', '레프트 훅', '어퍼컷', '오버핸드 라이트'],
   KICK: ['헤드킥', '미들킥', '로우킥', '카프킥'],
   CLINCH: ['니킥', '팔꿈치', '더티 복싱'],
   GNP: ['파운딩', '엘보 파운딩', '해머피스트'],
+  COUNTER: ['카운터 훅', '카운터 스트레이트', '체크 훅'],
 } as const;
 
-type StrikeKind = 'STRIKE' | 'POWER_STRIKE' | 'KICK' | 'CLINCH' | 'GNP';
+type StrikeKind = 'STRIKE' | 'POWER_STRIKE' | 'KICK' | 'CLINCH' | 'GNP' | 'COUNTER';
+
+const actionOf = (kind: StrikeKind): TurnActionType =>
+  kind === 'GNP' ? 'GROUND_AND_POUND' : kind === 'KICK' ? 'KICK' : kind === 'POWER_STRIKE' ? 'POWER_STRIKE' : 'STRIKE';
+
+/** 공격 종류별 공격·방어 수치, 정확도, 파워 */
+function strikeProfile(ctx: Ctx, x: Combatant, y: Combatant, kind: StrikeKind) {
+  const mx = mod(ctx, x, 'off');
+  const my = mod(ctx, y, 'def');
+  const headPenalty = 1 - Math.min(0.15, x.state.damage.HEAD / 600);
+  let offense: number;
+  let defense: number;
+  let power: number;
+  switch (kind) {
+    case 'STRIKE':
+      offense = v(x, 'boxing') * 0.55 + x.st.handSpeed * 0.25 + x.st.fightIQ * 0.1 + x.st.distanceControl * 0.1;
+      defense = y.st.headMovement * 0.4 + y.st.blocking * 0.35 + v(y, 'footwork') * 0.15 + y.st.distanceControl * 0.1;
+      power = x.st.punchPower * 0.6 + x.st.boxing * 0.4;
+      break;
+    case 'POWER_STRIKE':
+    case 'COUNTER':
+      offense = v(x, 'boxing') * 0.45 + x.st.handSpeed * 0.25 + x.st.punchPower * 0.15 + (kind === 'COUNTER' ? x.st.counterStriking * 0.15 : x.st.feinting * 0.15);
+      defense = y.st.headMovement * 0.5 + y.st.blocking * 0.25 + y.st.distanceControl * 0.15 + v(y, 'footwork') * 0.1;
+      power = x.st.punchPower;
+      break;
+    case 'KICK':
+      offense = v(x, 'kicking') * 0.7 + x.st.distanceControl * 0.2 + x.st.feinting * 0.1;
+      defense = y.st.blocking * 0.45 + v(y, 'footwork') * 0.3 + y.st.distanceControl * 0.25;
+      power = v(x, 'kickPower');
+      break;
+    case 'CLINCH':
+      offense = x.st.clinchStriking * 0.7 + x.st.clinchControl * 0.3;
+      defense = y.st.clinchControl * 0.4 + y.st.blocking * 0.35 + y.st.cageEscape * 0.25;
+      power = x.st.clinchStriking * 0.5 + x.st.strength * 0.5;
+      break;
+    case 'GNP':
+      offense = x.st.groundAndPound * 0.6 + x.st.topControl * 0.25 + x.st.guardPassing * 0.15;
+      defense = y.st.guardPlay * 0.45 + y.st.blocking * 0.3 + v(y, 'scrambling') * 0.25;
+      power = x.st.groundAndPound * 0.5 + x.st.punchPower * 0.3 + x.st.strength * 0.2;
+      break;
+  }
+  return { offense: offense * mx * headPenalty, defense: defense * my, power };
+}
 
 function resolveStrike(ctx: Ctx, x: Combatant, kind: StrikeKind) {
   const { rng } = ctx;
   const y = opp(ctx, x);
+  const { offense, defense, power } = strikeProfile(ctx, x, y, kind);
 
-  const offense = eff(x, 'striking') * 0.75 + iq(x) * 0.25;
-  let defense: number;
-  if (kind === 'GNP') defense = eff(y, 'grappling') * 0.5 + eff(y, 'wrestling') * 0.2 + iq(y) * 0.3;
-  else if (kind === 'CLINCH') defense = eff(y, 'wrestling') * 0.4 + eff(y, 'striking') * 0.3 + iq(y) * 0.3;
-  else defense = eff(y, 'striking') * 0.55 + iq(y) * 0.25 + y.state.stamina * 0.2;
+  const baseLand = kind === 'POWER_STRIKE' ? 0.3 : kind === 'KICK' ? 0.4 : kind === 'GNP' ? 0.5 : kind === 'COUNTER' ? 0.42 : 0.4;
+  let land = baseLand + (offense - defense) / 140 + x.feintEdge;
+  if (kind === 'GNP' && ctx.passed) land += 0.08;
+  if (kind === 'COUNTER' && x.traits.has('COUNTER_SNIPER')) land += 0.08;
+  land = clamp(land, 0.08, 0.82);
+  x.feintEdge = 0;
 
-  const baseLand = kind === 'POWER_STRIKE' ? 0.32 : kind === 'KICK' ? 0.4 : kind === 'GNP' ? 0.5 : 0.42;
-  const land = clamp(baseLand + (offense - defense) / 150, 0.1, 0.8);
-
-  const attempts = kind === 'STRIKE' ? rng.int(3, 5) : kind === 'GNP' ? rng.int(2, 4) : kind === 'CLINCH' ? rng.int(1, 3) : 1;
-  const power = 0.5 + eff(x, 'striking') / 100;
+  // 연타 수: combinations (5~100) → STRIKE 2~6발
+  const attempts =
+    kind === 'STRIKE'
+      ? clamp(Math.round(1.5 + x.st.combinations / 25 + rng.float(-0.6, 0.6)), 2, 6)
+      : kind === 'GNP'
+        ? rng.int(2, 4)
+        : kind === 'CLINCH'
+          ? rng.int(1, x.traits.has('CLINCH_MAULER') ? 4 : 3)
+          : 1;
+  const powerMult = 0.45 + power / 95;
   const [dMin, dMax] =
-    kind === 'POWER_STRIKE' ? [6, 12] : kind === 'KICK' ? [4, 9] : kind === 'GNP' ? [2, 4.5] : kind === 'CLINCH' ? [2, 5] : [1.5, 3.5];
+    kind === 'POWER_STRIKE' || kind === 'COUNTER' ? [6, 12] : kind === 'KICK' ? [4, 9] : kind === 'GNP' ? [2, 4.5] : kind === 'CLINCH' ? [2, 5] : [1.5, 3.5];
 
+  // 공격 부위: bodyWork가 높을수록 몸통, 카프킥 장인은 다리 집중
+  const bw = x.st.bodyWork;
+  const calf = x.traits.has('CALF_KICK_SPECIALIST');
   const targetTable: ReadonlyArray<readonly [BodyTarget, number]> =
     kind === 'KICK'
-      ? [['HEAD', 25], ['BODY', 30], ['LEG', 45]]
+      ? [['HEAD', 25 * (x.st.kicking / 70)], ['BODY', 25 + bw * 0.1], ['LEG', calf ? 80 : 40]]
       : kind === 'GNP'
         ? [['HEAD', 85], ['BODY', 15], ['LEG', 0]]
         : kind === 'CLINCH'
-          ? [['HEAD', 50], ['BODY', 45], ['LEG', 5]]
-          : [['HEAD', 65], ['BODY', 25], ['LEG', 10]];
+          ? [['HEAD', 55], ['BODY', 30 + bw * 0.15], ['LEG', 5]]
+          : kind === 'COUNTER' || kind === 'POWER_STRIKE'
+            ? [['HEAD', 85], ['BODY', 10 + bw * 0.1], ['LEG', 0]]
+            : [['HEAD', 70 - bw * 0.15], ['BODY', 12 + bw * 0.25], ['LEG', 5]];
 
-  const name =
-    kind === 'CLINCH' && x.f.origin === 'CROSSOVER_BOXING' ? rng.pick(['더티 복싱', '숏 어퍼컷'] as const) : rng.pick(STRIKE_NAMES[kind]);
-  const action: TurnActionType = kind === 'GNP' ? 'GROUND_AND_POUND' : kind === 'KICK' ? 'KICK' : kind === 'POWER_STRIKE' ? 'POWER_STRIKE' : 'STRIKE';
-
+  const action = actionOf(kind);
   let totalDmg = 0;
   let headDmg = 0;
   let landed = 0;
   let mainTarget: BodyTarget = 'HEAD';
+  let usedCalf = false;
 
   for (let i = 0; i < attempts; i++) {
     x.line.significantStrikesAttempted++;
     if (!rng.chance(land)) continue;
     const target = rng.weighted(targetTable);
-    const dmg = rng.float(dMin, dMax) * power * (target === 'HEAD' ? 1 : 0.8);
+    let dmg = rng.float(dMin, dMax) * powerMult;
+    if (target === 'BODY') dmg *= 1.2 - y.st.bodyDurability / 250;
+    if (target === 'LEG') {
+      dmg *= 1.25 - y.st.legDurability / 200;
+      if (kind === 'KICK' && calf) {
+        dmg *= 1.3;
+        usedCalf = true;
+      }
+    }
     y.state.damage[target] = clamp(y.state.damage[target] + dmg, 0, 200);
     x.line.significantStrikesLanded++;
     x.line.strikesByTarget[target]++;
-    if (target === 'BODY') drain(y, dmg * 0.4);
+    if (target === 'BODY') {
+      drain(ctx, y, dmg * 0.4);
+      // 바디 공략: 체력 상한 자체를 깎음
+      y.staminaCap = Math.max(45, y.staminaCap - dmg * (0.12 + bw / 350));
+    }
     if (target === 'HEAD') headDmg += dmg;
     totalDmg += dmg;
     landed++;
     mainTarget = target;
   }
 
-  drain(x, kind === 'POWER_STRIKE' || kind === 'KICK' ? 1.6 : 1.1);
+  drain(ctx, x, kind === 'POWER_STRIKE' || kind === 'KICK' ? 1.6 : 1.1);
   x.roundPts += totalDmg + (headDmg > 0 ? headDmg * 0.2 : 0);
+
+  let name: string =
+    kind === 'CLINCH' && x.f.origin === 'CROSSOVER_BOXING' ? rng.pick(['더티 복싱', '숏 어퍼컷'] as const) : rng.pick(STRIKE_NAMES[kind]);
+  if (kind === 'KICK' && usedCalf) name = '카프킥';
+  if (kind === 'POWER_STRIKE' && x.traits.has('LEVEL_CHANGE_OVERHAND') && rng.chance(0.5)) name = '오버핸드 라이트';
 
   if (landed === 0) {
     log(ctx, x, action, `${x.name}의 ${name}, ${josa(y.name, '이/가')} 피해냄`, { landed: false });
+    // 회피 직후 반격 (counterStriking)
+    if (kind !== 'GNP' && kind !== 'COUNTER' && ctx.position !== 'GROUND' && !ctx.finish) {
+      const pCounter = clamp((y.st.counterStriking - 35) / 160 + (y.traits.has('COUNTER_SNIPER') ? 0.12 : 0), 0.02, 0.55) * mod(ctx, y);
+      if (rng.chance(pCounter)) resolveStrike(ctx, y, 'COUNTER');
+    }
     return;
   }
 
   const big = headDmg >= 9;
-  log(ctx, x, action, `${x.name}의 ${josa(name, '이/가')} ${y.name}에게 적중 (${landed}회)`, {
-    target: mainTarget,
-    landed: true,
-    damage: totalDmg,
-    key: big,
-  });
+  log(ctx, x, action, `${x.name}의 ${josa(name, '이/가')} ${y.name}에게 적중 (${landed}회)`, { target: mainTarget, landed: true, damage: totalDmg, key: big });
   if (big) {
     ctx.bigStrikes++;
     moment(ctx, 'BIG_STRIKE', x, `${x.name}의 묵직한 ${josa(name, '이/가')} ${josa(y.name, '을/를')} 흔듦`);
+  }
+  if (usedCalf && y.state.damage.LEG > 45 && y.state.damage.LEG - totalDmg <= 45) {
+    moment(ctx, 'BIG_STRIKE', x, `누적된 카프킥에 ${y.name}의 다리가 무너지기 시작`);
   }
 
   if (headDmg > 0) checkKnockdown(ctx, x, y, headDmg, name, kind);
@@ -310,13 +464,13 @@ function resolveStrike(ctx: Ctx, x: Combatant, kind: StrikeKind) {
 function checkKnockdown(ctx: Ctx, x: Combatant, y: Combatant, headDmg: number, name: string, kind: StrikeKind) {
   if (ctx.finish) return;
   const { rng } = ctx;
-  const chin = y.f.stats.chin;
+  const chin = y.st.chin;
   const hd = y.state.damage.HEAD;
 
   // 누적 데미지 TKO (주로 파운딩·난타전)
   if (hd >= tkoThreshold(y)) {
     setFinish(ctx, x, 'KO_TKO', kind === 'GNP' ? '파운딩' : `${name} 연타`);
-    log(ctx, x, action(kind), `레퍼리 스톱! ${josa(y.name, '이/가')} 더 이상 방어하지 못함`, { landed: true, key: true });
+    log(ctx, x, actionOf(kind), `레퍼리 스톱! ${josa(y.name, '이/가')} 더 이상 방어하지 못함`, { landed: true, key: true });
     return;
   }
 
@@ -325,8 +479,8 @@ function checkKnockdown(ctx: Ctx, x: Combatant, y: Combatant, headDmg: number, n
   if (!rng.chance(pKD)) return;
 
   if (ctx.position === 'GROUND') {
-    // 그라운드에서는 넉다운 대신 위기 → 레퍼리 판단
-    const pStop = clamp(0.25 + hd / 250 - (chin - 70) / 200, 0.05, 0.85);
+    // 그라운드에서는 넉다운 대신 위기 → 레퍼리 판단 (결정력 vs 침착함)
+    const pStop = clamp(0.22 + hd / 250 - (chin - 70) / 200 + (x.st.killerInstinct - 50) / 300 - (y.st.composure - 50) / 400, 0.05, 0.85);
     if (rng.chance(pStop)) {
       setFinish(ctx, x, 'KO_TKO', '파운딩');
       log(ctx, x, 'GROUND_AND_POUND', `${josa(y.name, '이/가')} 무방비로 맞자 레퍼리가 경기를 중단`, { landed: true, key: true });
@@ -340,45 +494,51 @@ function checkKnockdown(ctx: Ctx, x: Combatant, y: Combatant, headDmg: number, n
   y.wasKnockedDown = true;
   x.roundPts += 14;
   y.state.damage.HEAD += 8;
-  drain(y, 5);
+  drain(ctx, y, 5);
   log(ctx, x, 'KNOCKDOWN', `${x.name}의 ${name}! ${y.name} 다운!`, { target: 'HEAD', landed: true, key: true });
   moment(ctx, 'KNOCKDOWN', x, `${x.name}의 ${name}에 ${josa(y.name, '이/가')} 쓰러짐`);
 
-  const pFinish = clamp(0.22 + y.state.damage.HEAD / 220 + (iq(x) - 60) / 250 - (chin - 70) / 180, 0.1, 0.9);
+  // 마무리: 결정력(killerInstinct) vs 맷집·침착함·투지
+  const pFinish = clamp(
+    0.24 + y.state.damage.HEAD / 220 + (x.st.killerInstinct - 55) / 220 - (chin - 70) / 180 - (y.st.composure - 50) / 350 - (y.st.heart - 50) / 400,
+    0.08,
+    0.9,
+  );
   if (rng.chance(pFinish)) {
     setFinish(ctx, x, 'KO_TKO', name);
     return;
   }
 
   // 살아남음: 덮쳐서 파운딩하거나 다시 일으켜 세움
-  const groundGame = x.f.stats.wrestling + x.f.stats.grappling;
-  if (rng.chance(groundGame > x.f.stats.striking * 1.6 ? 0.75 : 0.45)) {
+  const groundGame = (x.st.groundAndPound + x.st.topControl) / 2;
+  const pPounce = clamp(0.3 + (groundGame - 50) / 150 + (x.st.killerInstinct - 50) / 250, 0.15, 0.85);
+  if (rng.chance(pPounce)) {
     ctx.position = 'GROUND';
     ctx.top = x;
+    ctx.passed = true;
     log(ctx, x, 'GROUND_AND_POUND', `${josa(x.name, '이/가')} 쓰러진 ${josa(y.name, '을/를')} 덮침`, { key: true });
   } else {
     log(ctx, y, 'STAND_UP', `${josa(y.name, '이/가')} 간신히 일어남`);
   }
 }
 
-const action = (kind: StrikeKind): TurnActionType =>
-  kind === 'GNP' ? 'GROUND_AND_POUND' : kind === 'KICK' ? 'KICK' : kind === 'POWER_STRIKE' ? 'POWER_STRIKE' : 'STRIKE';
-
 // ─────────────────────────────────────────────────────────────
 // 레슬링 & 그라운드
 // ─────────────────────────────────────────────────────────────
 
-function resolveTakedown(ctx: Ctx, x: Combatant, fromClinch: boolean) {
+function resolveTakedown(ctx: Ctx, x: Combatant, fromClinch: boolean, chain = false) {
   const { rng } = ctx;
   const y = opp(ctx, x);
   x.line.takedownsAttempted++;
-  const p = clamp(
-    0.3 + (eff(x, 'wrestling') - eff(y, 'wrestling') * 0.9 - iq(y) * 0.1) / 100 + (x.state.stamina - y.state.stamina) / 300 + (fromClinch ? 0.06 : 0),
-    0.05,
-    0.9,
-  );
-  drain(x, 2.6);
-  drain(y, 1.4);
+  const off = (fromClinch ? x.st.clinchControl * 0.3 + wrestleOff(x) * 0.7 : wrestleOff(x)) * mod(ctx, x);
+  const def = (fromClinch ? y.st.cageEscape * 0.3 + wrestleDef(y) * 0.7 : wrestleDef(y)) * mod(ctx, y, 'def');
+  let p = 0.2 + (off - def) / 120 + (x.state.stamina - y.state.stamina) / 300 + (fromClinch ? 0.05 : 0);
+  // 오버핸드로 시선을 올린 직후 레벨 체인지
+  if (x.traits.has('LEVEL_CHANGE_OVERHAND') && x.lastAction === 'POWER_STRIKE') p += 0.14;
+  if (chain) p *= 0.85;
+  p = clamp(p, 0.04, 0.85);
+  drain(ctx, x, chain ? 1.8 : 2.6);
+  drain(ctx, y, 1.4);
 
   if (rng.chance(p)) {
     x.line.takedownsLanded++;
@@ -386,43 +546,64 @@ function resolveTakedown(ctx: Ctx, x: Combatant, fromClinch: boolean) {
     x.roundPts += 4;
     ctx.position = 'GROUND';
     ctx.top = x;
-    const name = fromClinch ? rng.pick(['바디락 테이크다운', '트립', '허리 던지기']) : rng.pick(['더블렉 태클', '싱글렉 태클', '하이크로치']);
+    ctx.passed = false;
+    const name = chain
+      ? rng.pick(['체인 레슬링으로 이어간 싱글렉', '백 테이크 후 트립', '다리 잡고 끝까지 쫓아가는 태클'])
+      : fromClinch
+        ? rng.pick(['바디락 테이크다운', '트립', '허리 던지기'])
+        : x.traits.has('LEVEL_CHANGE_OVERHAND') && x.lastAction === 'POWER_STRIKE'
+          ? '오버핸드 뒤 레벨 체인지 태클'
+          : rng.pick(['더블렉 태클', '싱글렉 태클', '하이크로치']);
     log(ctx, x, 'TAKEDOWN_ATTEMPT', `${x.name}의 ${name} 성공, ${josa(y.name, '을/를')} 눕힘`, { landed: true });
     if (x.roundTakedowns === 1) moment(ctx, 'TAKEDOWN', x, `${josa(x.name, '이/가')} ${josa(name, '으로/로')} ${josa(y.name, '을/를')} 바닥에 눕힘`);
-  } else {
-    y.roundPts += 1;
-    log(ctx, y, 'TAKEDOWN_DEFENDED', `${josa(y.name, '이/가')} ${x.name}의 태클을 방어`);
-    if (!fromClinch && rng.chance(0.35)) {
-      ctx.position = 'CLINCH';
-      ctx.clinchTurns = 0;
-    }
+    return;
+  }
+
+  y.roundPts += 1;
+  log(ctx, y, 'TAKEDOWN_DEFENDED', `${josa(y.name, '이/가')} ${x.name}의 태클을 방어`);
+  // 체인 레슬링: 실패한 태클을 이어감
+  if (!chain && rng.chance(clamp((x.st.chainWrestling - 30) / 140, 0, 0.5))) return resolveTakedown(ctx, x, fromClinch, true);
+  if (!fromClinch && rng.chance(0.35)) {
+    ctx.position = 'CLINCH';
+    ctx.clinchHolder = x;
+    ctx.clinchTurns = 0;
   }
 }
 
 const SUBS_TOP = ['리어네이키드 초크', '암트라이앵글 초크', '기무라', '다스 초크', '암바'] as const;
-const SUBS_BOTTOM = ['트라이앵글 초크', '암바', '길로틴 초크', '오모플라타', '힐훅'] as const;
+const SUBS_BOTTOM = ['트라이앵글 초크', '암바', '길로틴 초크', '오모플라타'] as const;
+const LEG_LOCKS = ['힐훅', '니바', '토홀드', '카프 슬라이서'] as const;
 
 function resolveSubmission(ctx: Ctx, x: Combatant, fromBottom: boolean) {
   const { rng } = ctx;
   const y = opp(ctx, x);
   x.line.submissionAttempts++;
-  const name = rng.pick(fromBottom ? SUBS_BOTTOM : SUBS_TOP);
-  const offense = eff(x, 'grappling');
-  const defense = eff(y, 'grappling') * 0.8 + eff(y, 'wrestling') * 0.15 + iq(y) * 0.25;
-  let p = 0.015 + (offense - defense) / 200 + (100 - y.state.stamina) / 1000 + y.state.damage.HEAD / 800;
+  const legLock = x.traits.has('LEG_LOCK_HUNTER') && rng.chance(fromBottom ? 0.6 : 0.35);
+  const name = legLock ? rng.pick(LEG_LOCKS) : rng.pick(fromBottom ? SUBS_BOTTOM : SUBS_TOP);
+  const offense = x.st.submissionOffense * mod(ctx, x);
+  // 레그락은 유연성 비중이 큼
+  const defense = (y.st.submissionDefense * (legLock ? 0.55 : 0.7) + y.st.flexibility * (legLock ? 0.3 : 0.15) + y.st.composure * 0.15) * mod(ctx, y, 'def');
+  let p = 0.01 + (offense - defense * 1.15) / 230 + (100 - y.state.stamina) / 1100 + y.state.damage.HEAD / 900;
   if (fromBottom) p *= 0.7;
-  p = clamp(p, 0.005, 0.45);
-  drain(x, 2.4);
-  drain(y, 2.0);
+  if (ctx.passed && !fromBottom) p *= 1.25;
+  p = clamp(p, 0.004, 0.45);
+  drain(ctx, x, 2.4);
+  drain(ctx, y, 2.0);
   x.roundPts += 2;
 
   if (rng.chance(p)) {
-    setFinish(ctx, x, 'SUBMISSION', name);
-    log(ctx, x, 'SUBMISSION_ATTEMPT', `${x.name}의 ${name}! ${y.name} 탭!`, { landed: true, key: true });
-    return;
-  }
-
-  if (p >= 0.08) {
+    // 투지(heart)·침착함으로 마지막 순간 버팀
+    const survive = clamp((y.st.heart - 50) / 260 + (y.st.composure - 50) / 400, 0, 0.3);
+    if (!rng.chance(survive)) {
+      setFinish(ctx, x, 'SUBMISSION', name);
+      log(ctx, x, 'SUBMISSION_ATTEMPT', `${x.name}의 ${name}! ${y.name} 탭!`, { landed: true, key: true });
+      return;
+    }
+    ctx.subDangers++;
+    x.roundPts += 4;
+    moment(ctx, 'SUBMISSION_DANGER', x, `${x.name}의 ${name}이 완전히 들어갔지만 ${josa(y.name, '이/가')} 투지로 버텨냄`);
+    log(ctx, y, 'SUBMISSION_ESCAPE', `${josa(y.name, '이/가')} 탭 직전에서 ${x.name}의 ${josa(name, '을/를')} 풀어냄`, { key: true });
+  } else if (p >= 0.08) {
     ctx.subDangers++;
     x.roundPts += 3;
     moment(ctx, 'SUBMISSION_DANGER', x, `${x.name}의 ${name}에 ${josa(y.name, '이/가')} 위기, 간신히 탈출`);
@@ -431,10 +612,15 @@ function resolveSubmission(ctx: Ctx, x: Combatant, fromBottom: boolean) {
     log(ctx, y, 'SUBMISSION_ESCAPE', `${x.name}의 ${name} 시도, ${josa(y.name, '이/가')} 어렵지 않게 빠져나옴`);
   }
 
-  // 실패한 서브미션은 포지션을 내줄 수 있음
-  if (!fromBottom && rng.chance(0.25)) {
+  // 실패한 서브미션은 포지션을 내줄 수 있음 (스크램블)
+  if (!ctx.finish && !fromBottom && rng.chance(clamp(0.15 + (y.st.scrambling - x.st.topControl) / 200, 0.05, 0.4))) {
     ctx.top = y;
+    ctx.passed = false;
     log(ctx, y, 'SWEEP', `${josa(y.name, '이/가')} 빈틈을 타 상위 포지션을 차지`);
+  } else if (!ctx.finish && legLock && rng.chance(0.4)) {
+    ctx.position = 'STANDING';
+    ctx.top = null;
+    log(ctx, y, 'STAND_UP', `레그락이 풀리며 두 선수 모두 일어섬`);
   }
 }
 
@@ -445,95 +631,120 @@ function groundTurn(ctx: Ctx) {
 
   // 위 포지션 선수의 컨트롤 시간
   top.line.controlTimeSec += SIM_CONFIG.turnSeconds;
-  top.roundPts += 0.9;
-  drain(bottom, 1.4);
-  drain(top, 0.8);
+  top.roundPts += ctx.passed ? 0.8 : 0.5;
+  drain(ctx, bottom, 1.3);
+  drain(ctx, top, 0.8);
 
-  const pTopActs = clamp(0.62 + (eff(top, 'wrestling') - eff(bottom, 'grappling')) / 300, 0.4, 0.85);
+  const control = (top.st.topControl * 0.6 + top.st.guardPassing * 0.2 + top.st.strength * 0.2) * mod(ctx, top);
+  const guard = (bottom.st.guardPlay * 0.5 + v(bottom, 'scrambling') * 0.3 + bottom.st.cageEscape * 0.2) * mod(ctx, bottom, 'def');
+  const pTopActs = clamp(0.58 + (control - guard) / 250, 0.35, 0.85);
+
   if (rng.chance(pTopActs)) {
-    const gnp = 40 * ((top.f.stats.striking + top.f.stats.wrestling) / 140);
-    const sub = 14 * Math.pow(top.f.stats.grappling / 80, 3) * (bottom.f.stats.grappling < top.f.stats.grappling ? 1.3 : 0.7);
-    const hold = 28 * (top.f.stats.wrestling / 70) * (top.f.personality === 'VETERAN' ? 1.2 : 1);
+    const gnp = 40 * (top.st.groundAndPound / 70) * (ctx.passed ? 1.2 : 0.9) * (0.8 + top.st.aggression / 250);
+    const sub = 14 * Math.pow(top.st.submissionOffense / 80, 3) * (bottom.st.submissionDefense < top.st.submissionOffense ? 1.3 : 0.7);
+    // 판정 우세 시 규율 있는 선수는 안전하게 눌러둠
+    const leading = top.roundsWon > bottom.roundsWon || top.roundPts > bottom.roundPts + 8;
+    const hold = 26 * (top.st.topControl / 70) * (leading ? 0.7 + top.st.discipline / 120 : 1);
+    const pass = ctx.passed ? 0 : 22 * (top.st.guardPassing / 70);
     const choice = rng.weighted([
       ['GNP', gnp],
       ['SUB', sub],
       ['HOLD', hold],
+      ['PASS', pass],
     ] as const);
-    if (choice === 'GNP') resolveStrike(ctx, top, 'GNP');
-    else if (choice === 'SUB') resolveSubmission(ctx, top, false);
-    else log(ctx, top, 'IDLE', `${josa(top.name, '이/가')} 상위 포지션에서 ${josa(bottom.name, '을/를')} 압박하며 컨트롤`);
-    return;
+    if (choice === 'GNP') return resolveStrike(ctx, top, 'GNP');
+    if (choice === 'SUB') return resolveSubmission(ctx, top, false);
+    if (choice === 'PASS') {
+      const p = clamp(0.3 + (top.st.guardPassing - bottom.st.guardPlay) / 120, 0.08, 0.75);
+      drain(ctx, top, 1.2);
+      if (rng.chance(p)) {
+        ctx.passed = true;
+        top.roundPts += 1.5;
+        return log(ctx, top, 'IDLE', `${josa(top.name, '이/가')} 가드를 패스하고 사이드 포지션을 잡음`, { landed: true });
+      }
+      return log(ctx, top, 'IDLE', `${top.name}의 가드 패스 시도, ${josa(bottom.name, '이/가')} 하프가드로 막음`);
+    }
+    return log(ctx, top, 'IDLE', `${josa(top.name, '이/가')} 상위 포지션에서 ${josa(bottom.name, '을/를')} 압박하며 컨트롤`);
   }
 
   // 하위 포지션 선수의 반격
-  const wantsUp = bottom.f.stats.striking > top.f.stats.striking ? 1.5 : 1;
+  const wantsUp = standRating(bottom) > standRating(top) ? 1.4 : 1;
   const choice = rng.weighted([
-    ['STAND', 35 * (bottom.f.stats.wrestling / 70) * wantsUp],
-    ['SWEEP', 22 * (bottom.f.stats.grappling / 70)],
-    ['SUB', 14 * Math.pow(bottom.f.stats.grappling / 80, 3)],
+    ['STAND', 34 * ((v(bottom, 'scrambling') + bottom.st.cageEscape) / 140) * wantsUp],
+    ['SWEEP', 20 * (bottom.st.guardPlay / 70) * (ctx.passed ? 0.5 : 1)],
+    ['SUB', 13 * Math.pow(bottom.st.submissionOffense / 80, 3) * (bottom.traits.has('LEG_LOCK_HUNTER') ? 1.8 : 1) * (ctx.passed ? 0.4 : 1)],
   ] as const);
 
-  if (choice === 'SUB') {
-    resolveSubmission(ctx, bottom, true);
-  } else if (choice === 'SWEEP') {
-    const p = clamp(0.25 + (eff(bottom, 'grappling') - eff(top, 'grappling')) / 150, 0.05, 0.7);
-    drain(bottom, 1.8);
+  if (choice === 'SUB') return resolveSubmission(ctx, bottom, true);
+  if (choice === 'SWEEP') {
+    const p = clamp(0.22 + (bottom.st.guardPlay * mod(ctx, bottom) - top.st.topControl * mod(ctx, top, 'def')) / 140, 0.05, 0.65);
+    drain(ctx, bottom, 1.8);
     if (rng.chance(p)) {
       ctx.top = bottom;
+      ctx.passed = false;
       bottom.roundPts += 2.5;
-      log(ctx, bottom, 'SWEEP', `${bottom.name}의 스윕! 포지션 역전`, { landed: true });
-    } else {
-      log(ctx, bottom, 'SWEEP', `${bottom.name}의 스윕 시도가 막힘`);
+      return log(ctx, bottom, 'SWEEP', `${bottom.name}의 스윕! 포지션 역전`, { landed: true });
     }
-  } else {
-    const p = clamp(
-      0.25 + (eff(bottom, 'wrestling') - eff(top, 'wrestling')) / 120 + (bottom.state.stamina - top.state.stamina) / 300,
-      0.05,
-      0.75,
-    );
-    drain(bottom, 2.0);
-    if (rng.chance(p)) {
-      ctx.position = 'STANDING';
-      ctx.top = null;
-      bottom.roundPts += 1;
-      log(ctx, bottom, 'STAND_UP', `${josa(bottom.name, '이/가')} 벽을 타고 일어남`, { landed: true });
-    } else {
-      log(ctx, bottom, 'STAND_UP', `${josa(bottom.name, '이/가')} 일어나려 하지만 ${josa(top.name, '이/가')} 다시 눌러놓음`);
-    }
+    return log(ctx, bottom, 'SWEEP', `${bottom.name}의 스윕 시도가 막힘`);
   }
+  const escape = (v(bottom, 'scrambling') * 0.45 + bottom.st.cageEscape * 0.35 + v(bottom, 'explosiveness') * 0.2) * mod(ctx, bottom);
+  const hold = (top.st.topControl * 0.7 + top.st.strength * 0.3) * mod(ctx, top, 'def');
+  const p = clamp(0.3 + (escape - hold) / 100 + (bottom.state.stamina - top.state.stamina) / 300 - (ctx.passed ? 0.06 : 0), 0.06, 0.75);
+  drain(ctx, bottom, 2.0);
+  if (rng.chance(p)) {
+    ctx.position = 'STANDING';
+    ctx.top = null;
+    ctx.passed = false;
+    bottom.roundPts += 1;
+    return log(ctx, bottom, 'STAND_UP', `${josa(bottom.name, '이/가')} 벽을 타고 일어남`, { landed: true });
+  }
+  log(ctx, bottom, 'STAND_UP', `${josa(bottom.name, '이/가')} 일어나려 하지만 ${josa(top.name, '이/가')} 다시 눌러놓음`);
 }
 
 // ─────────────────────────────────────────────────────────────
 // 스탠딩 & 클린치
 // ─────────────────────────────────────────────────────────────
 
-function initiative(c: Combatant): number {
-  return iq(c) * 0.4 + Math.max(eff(c, 'striking'), eff(c, 'wrestling')) * 0.4 + c.state.stamina * 0.2 + aggression(c);
+/** 선제권: 핸드 스피드, 풋워크, 거리 조절, 페인트 + 공격성 */
+function initiative(ctx: Ctx, c: Combatant): number {
+  return (c.st.handSpeed * 0.25 + v(c, 'footwork') * 0.25 + c.st.distanceControl * 0.2 + c.st.feinting * 0.1 + c.st.fightIQ * 0.2) * mod(ctx, c) * 0.85 + c.state.stamina * 0.15 + aggressionBias(c);
 }
 
 function standingTurn(ctx: Ctx, x: Combatant) {
   const { rng } = ctx;
   const y = opp(ctx, x);
-  const s = x.f.stats;
+  const s = x.st;
   const isBoxer = x.f.origin === 'CROSSOVER_BOXING';
+  const smart = smartness(x);
 
-  // 전략 판단: 서서 불리하면 레슬링으로, 그라운드가 위험하면 스탠딩 유지
-  const standDisadvantage = (y.f.stats.striking - s.striking) / 100;
-  const smart = iq(x) / 100;
-  let tdWeight = 22 * Math.pow(s.wrestling / 70, 2) * (1 + Math.max(0, standDisadvantage) * 3 * smart);
-  if (x.f.style === 'STRIKER') tdWeight *= 0.4;
-  if (x.f.style === 'WRESTLER') tdWeight *= 1.6;
-  if (y.f.stats.grappling - s.grappling > 15) tdWeight *= 1 - 0.5 * smart; // 주짓떼로 위에 올라가는 건 위험
-  if (isBoxer) tdWeight = 0.5;
+  // 전술 판단: 서서 불리하면 레슬링으로, 그라운드가 위험하면 스탠딩 유지
+  const standEdge = (standRating(x) - standRating(y)) / 100; // +면 서서 유리
+  const tdEdge = (wrestleOff(x) - wrestleDef(y)) / 100; // +면 태클이 잘 통함
+  let tdWeight = 20 * Math.pow(s.takedownOffense / 70, 2) * (1 + Math.max(0, -standEdge) * 3 * smart) * (1 + tdEdge * 2 * smart);
+  if (standEdge > 0.08) tdWeight *= 1 - 0.5 * smart; // 서서 이기고 있으면 굳이 눕히지 않음
+  if (y.st.submissionOffense - s.submissionDefense > 25) tdWeight *= 1 - 0.5 * smart; // 주짓떼로 위에 올라가는 건 위험
+  if (x.traits.has('LEVEL_CHANGE_OVERHAND') && x.lastAction === 'POWER_STRIKE') tdWeight *= 2.5;
+  if (isBoxer && s.takedownOffense < 30) tdWeight = 0.3;
 
   const hurt = y.state.damage.HEAD > tkoThreshold(y) * 0.5;
+  const killer = s.killerInstinct / 100;
+  const brawling = x.traits.has('BRAWL_WHEN_TIRED') && tired(x);
+  const strikeW = 46 * (s.boxing / 70) * (1 + Math.max(0, standEdge) * smart);
+  let powerW = 13 * (s.punchPower / 70) * (hurt ? 1 + killer * 2 : 1) * (brawling ? 1.6 : 1);
+  if (x.traits.has('LEVEL_CHANGE_OVERHAND')) powerW *= 1.2;
+  const kickW = isBoxer && s.kicking < 30 ? 0 : 12 * (s.kicking / 70) * (x.traits.has('CALF_KICK_SPECIALIST') ? 1.6 : 1);
+  const clinchW = 8 * ((s.clinchControl + s.clinchStriking) / 140) * (x.traits.has('CLINCH_MAULER') ? 2 : 1) * (x.traits.has('PHONE_BOOTH_BRAWLER') ? 1.3 : 1);
+  const feintW = 5 * (s.feinting / 60);
+
+  // 규율이 낮으면 게임 플랜에서 벗어남 (가중치가 흔들림)
+  const jitter = () => 1 + rng.gaussian(0, (1 - s.discipline / 100) * 0.45);
   const choice = rng.weighted([
-    ['STRIKE', 50 * (s.striking / 70)],
-    ['POWER', 14 * (s.striking / 70) * (hurt ? 1 + smart * 1.5 : 1)],
-    ['KICK', isBoxer ? 0 : x.f.style === 'WRESTLER' ? 5 : 12],
-    ['TD', tdWeight],
-    ['CLINCH', 9 * ((s.wrestling + s.grappling) / 140)],
-    ['FEINT', 5],
+    ['STRIKE', strikeW * jitter()],
+    ['POWER', powerW * jitter()],
+    ['KICK', kickW * jitter()],
+    ['TD', brawling ? tdWeight * 0.3 : tdWeight * Math.max(0.2, jitter())],
+    ['CLINCH', clinchW * jitter()],
+    ['FEINT', feintW],
   ] as const);
 
   switch (choice) {
@@ -545,14 +756,26 @@ function standingTurn(ctx: Ctx, x: Combatant) {
       return resolveStrike(ctx, x, 'KICK');
     case 'TD':
       return resolveTakedown(ctx, x, false);
-    case 'CLINCH':
+    case 'CLINCH': {
+      const p = clamp(0.55 + (s.clinchControl - y.st.distanceControl) / 150, 0.2, 0.9);
+      drain(ctx, x, 1);
+      if (!rng.chance(p)) return log(ctx, x, 'CLINCH_ENTRY', `${josa(x.name, '이/가')} 붙으려 하지만 ${josa(y.name, '이/가')} 거리를 벌림`);
       ctx.position = 'CLINCH';
+      ctx.clinchHolder = x;
       ctx.clinchTurns = 0;
-      drain(x, 1);
       return log(ctx, x, 'CLINCH_ENTRY', `${josa(x.name, '이/가')} ${josa(y.name, '을/를')} 케이지로 밀어붙이며 클린치`);
-    default:
-      drain(x, 0.4);
+    }
+    default: {
+      // 페인트: 성공하면 다음 공격 정확도 상승 + 상대 헛스윙 유도
+      drain(ctx, x, 0.4);
+      const p = clamp(0.35 + (s.feinting - (y.st.composure * 0.5 + y.st.fightIQ * 0.5)) / 120, 0.1, 0.75);
+      if (rng.chance(p)) {
+        x.feintEdge = 0.06 + s.feinting / 1000;
+        drain(ctx, y, 0.8);
+        return log(ctx, x, 'FEINT', `${x.name}의 페인트에 ${josa(y.name, '이/가')} 헛스윙`);
+      }
       return log(ctx, x, 'FEINT', `${x.name}의 페인트로 거리 싸움`);
+    }
   }
 }
 
@@ -560,48 +783,79 @@ function clinchTurn(ctx: Ctx, x: Combatant) {
   const { rng } = ctx;
   const y = opp(ctx, x);
   ctx.clinchTurns++;
-  if (ctx.clinchTurns >= 3) {
+  const holder = ctx.clinchHolder ?? x;
+  const limit = holder.traits.has('CLINCH_MAULER') ? 4 : 3;
+  if (ctx.clinchTurns >= limit) {
     ctx.position = 'STANDING';
+    ctx.clinchHolder = null;
     return log(ctx, null, 'CLINCH_BREAK', '레퍼리가 클린치를 떼어놓음');
   }
-  const s = x.f.stats;
+  const s = x.st;
+  const isHolder = x === holder;
   const choice = rng.weighted([
-    ['STRIKE', 30 * (s.striking / 70)],
-    ['TRIP', x.f.origin === 'CROSSOVER_BOXING' ? 0.5 : 24 * Math.pow(s.wrestling / 70, 2)],
-    ['BREAK', 18 * (s.striking > s.wrestling ? 1.6 : 0.7)],
+    ['STRIKE', 30 * (s.clinchStriking / 70) * (x.traits.has('CLINCH_MAULER') ? 1.5 : 1) * (x.traits.has('PHONE_BOOTH_BRAWLER') ? 1.2 : 1)],
+    ['TRIP', x.f.origin === 'CROSSOVER_BOXING' && s.takedownOffense < 30 ? 0.5 : 22 * Math.pow((s.takedownOffense * 0.5 + s.clinchControl * 0.5) / 70, 2)],
+    ['BREAK', (isHolder ? 8 : 18) * (s.cageEscape / 60) * (standRating(x) > standRating(y) ? 1.5 : 0.8)],
   ] as const);
   if (choice === 'STRIKE') return resolveStrike(ctx, x, 'CLINCH');
   if (choice === 'TRIP') return resolveTakedown(ctx, x, true);
-  ctx.position = 'STANDING';
-  drain(x, 0.8);
-  log(ctx, x, 'CLINCH_BREAK', `${josa(x.name, '이/가')} ${josa(y.name, '을/를')} 밀어내고 거리를 벌림`);
+  const p = isHolder ? 0.9 : clamp(0.4 + (s.cageEscape - y.st.clinchControl) / 120, 0.1, 0.85);
+  drain(ctx, x, 0.8);
+  if (rng.chance(p)) {
+    ctx.position = 'STANDING';
+    ctx.clinchHolder = null;
+    return log(ctx, x, 'CLINCH_BREAK', `${josa(x.name, '이/가')} ${josa(y.name, '을/를')} 밀어내고 거리를 벌림`, { landed: true });
+  }
+  log(ctx, x, 'CLINCH_BREAK', `${josa(x.name, '이/가')} 빠져나오려 하지만 ${josa(y.name, '이/가')} 케이지에 계속 붙여둠`);
+}
+
+/** 반칙: dirtiness가 높을수록 가끔 발생, 두 번째부터 감점 */
+function maybeFoul(ctx: Ctx, x: Combatant) {
+  const p = Math.max(0, x.h.dirtiness - 8) * 0.0012;
+  if (!p || !ctx.rng.chance(p)) return;
+  const y = opp(ctx, x);
+  x.fouls++;
+  const name = ctx.rng.pick(['로블로', '아이포크', '케이지 잡기', '뒤통수 가격'] as const);
+  if (x.fouls >= 2) {
+    x.roundDeduction++;
+    log(ctx, x, 'IDLE', `${x.name}의 ${name}! 레퍼리가 1점 감점`, { key: true });
+    moment(ctx, 'BIG_STRIKE', x, `${x.name}의 반복된 반칙(${name})으로 1점 감점`);
+  } else {
+    log(ctx, x, 'IDLE', `${x.name}의 ${name}, 레퍼리 경고. ${josa(y.name, '이/가')} 잠시 회복`);
+  }
+  y.state.stamina = Math.min(y.staminaCap, y.state.stamina + 3);
 }
 
 function runTurn(ctx: Ctx) {
   const { rng, a, b } = ctx;
-  drain(a, 0.6);
-  drain(b, 0.6);
+  drain(ctx, a, 0.6);
+  drain(ctx, b, 0.6);
 
   if (ctx.position === 'GROUND') return groundTurn(ctx);
 
-  if (ctx.position === 'STANDING' && rng.chance(SIM_CONFIG.idleChance)) {
+  // 탐색전: 두 선수 모두 공격성이 낮을수록 자주
+  const idle = SIM_CONFIG.idleChance * (1.5 - (a.st.aggression + b.st.aggression) / 200);
+  if (ctx.position === 'STANDING' && rng.chance(idle)) {
     return log(ctx, null, 'IDLE', '양 선수 탐색전, 큰 교환 없음');
   }
 
-  const iA = initiative(a);
-  const iB = initiative(b);
+  const iA = initiative(ctx, a);
+  const iB = initiative(ctx, b);
   const pA = clamp(0.5 + (iA / (iA + iB) - 0.5) * 1.5, 0.2, 0.8);
   const x = rng.chance(pA) ? a : b;
+  maybeFoul(ctx, x);
 
   if (ctx.position === 'CLINCH') return clinchTurn(ctx, x);
   standingTurn(ctx, x);
 
-  // 타격 교환: 맞은 쪽이 바로 받아치는 카운터
+  // 타격 교환: 맞은 쪽이 바로 맞불 (전화부스 난타전은 더 자주)
   const last = ctx.logs[ctx.logs.length - 1];
   const y = opp(ctx, x);
-  if (!ctx.finish && ctx.position === 'STANDING' && last && (last.action === 'STRIKE' || last.action === 'POWER_STRIKE' || last.action === 'KICK')) {
-    const pCounter = clamp(0.3 + (y.f.stats.striking - 60) / 200 + (y.f.stats.fightIQ - 60) / 300, 0.1, 0.6);
-    if (rng.chance(pCounter)) resolveStrike(ctx, y, 'STRIKE');
+  if (!ctx.finish && ctx.position === 'STANDING' && last?.landed && (last.action === 'STRIKE' || last.action === 'POWER_STRIKE' || last.action === 'KICK')) {
+    let pTrade = clamp(0.18 + (y.st.boxing - 60) / 250 + (y.st.aggression - 50) / 300, 0.05, 0.5);
+    if (y.traits.has('PHONE_BOOTH_BRAWLER')) pTrade += 0.15;
+    if (y.traits.has('BRAWL_WHEN_TIRED') && tired(y)) pTrade += 0.1;
+    if (rng.chance(pTrade)) resolveStrike(ctx, y, y.traits.has('PHONE_BOOTH_BRAWLER') && rng.chance(0.4) ? 'POWER_STRIKE' : 'STRIKE');
   }
 }
 
@@ -636,7 +890,7 @@ function scoreRound(ctx: Ctx, aStrikePts: number, bStrikePts: number): RoundScor
       if (winnerA) sb = dominant ? 8 : 9;
       else sa = dominant ? 8 : 9;
     }
-    scores.push({ round, judge, scoreA: sa, scoreB: sb });
+    scores.push({ round, judge, scoreA: sa - a.roundDeduction, scoreB: sb - b.roundDeduction });
   }
   return scores;
 }
@@ -668,6 +922,9 @@ function calcQuality(ctx: Ctx, totalSec: number, isComeback: boolean): number {
     if (margin === ctx.roundWinners.length && sigPerMin < 8) q -= 6;
   }
   if (control > 0.45) q -= Math.min(25, (control - 0.45) * 70); // 눕혀놓기만 하는 경기
+  // 공격성·쇼맨십: 관중을 들썩이게 하는 선수
+  q += ((a.st.aggression + b.st.aggression) / 2 - 50) * 0.16;
+  q += ((a.st.showmanship + b.st.showmanship) / 2 - 50) * 0.1;
   return Math.round(clamp(q, 5, 100));
 }
 
@@ -683,7 +940,7 @@ export interface SimulateOptions {
 
 /** 경기 하나를 시뮬레이션합니다. bout.fighterAId / fighterBId 순서대로 a, b를 넘겨주세요 */
 export function simulateFight(
-  bout: Pick<Bout, 'id' | 'rounds' | 'isTitleFight' | 'shortNoticeFighterId'>,
+  bout: Pick<Bout, 'id' | 'rounds' | 'isTitleFight' | 'shortNoticeFighterId'> & { slot?: Bout['slot'] },
   fighterA: Fighter,
   fighterB: Fighter,
   options: SimulateOptions,
@@ -691,10 +948,13 @@ export function simulateFight(
   const rng = createRng(options.seed);
   const ctx: Ctx = {
     rng,
-    a: newCombatant(fighterA, fighterB, bout.shortNoticeFighterId === fighterA.id),
-    b: newCombatant(fighterB, fighterA, bout.shortNoticeFighterId === fighterB.id),
+    a: newCombatant(rng, fighterA, fighterB, bout),
+    b: newCombatant(rng, fighterB, fighterA, bout),
+    rounds: bout.rounds,
     position: 'STANDING',
     top: null,
+    passed: false,
+    clinchHolder: null,
     round: 1,
     turn: 0,
     clinchTurns: 0,
@@ -712,7 +972,10 @@ export function simulateFight(
   for (ctx.round = 1; ctx.round <= bout.rounds; ctx.round++) {
     ctx.position = 'STANDING';
     ctx.top = null;
+    ctx.passed = false;
+    ctx.clinchHolder = null;
     a.roundPts = b.roundPts = 0;
+    a.roundDeduction = b.roundDeduction = 0;
     a.roundKnockdowns = b.roundKnockdowns = 0;
     a.roundTakedowns = b.roundTakedowns = 0;
     const aStrikeStart = a.line.significantStrikesLanded;
@@ -756,9 +1019,10 @@ export function simulateFight(
 
     // 라운드 사이 회복
     for (const c of [a, b]) {
-      const cap = 100 - ctx.round * 4 - c.state.damage.BODY / 5;
-      c.state.stamina = clamp(c.state.stamina + 12 + c.cardio * 0.12, 0, cap);
+      const cap = Math.min(c.staminaCap, 100 - ctx.round * 4 - c.state.damage.BODY / 5);
+      c.state.stamina = clamp(c.state.stamina + 10 + c.cardio * 0.1 + c.st.naturalFitness * 0.04, 0, cap);
       c.state.damage.HEAD *= 0.88;
+      c.state.damage.LEG *= 0.92;
     }
   }
 
@@ -940,7 +1204,7 @@ export function analyzeMatchup(
     else if (r.winnerId === null) winsA += 0.5;
     if (r.method === 'KO_TKO' || r.method === 'SUBMISSION') finishes++;
     if (r.qualityScore <= SIM_CONFIG.boringQuality) boring++;
-    if (r.method === 'SUBMISSION' && r.loserId && [a, b].find((f) => f.id === r.loserId)?.origin === 'CROSSOVER_BOXING') lossesByWeakness++;
+    if (r.method === 'SUBMISSION' && r.loserId && getStat([a, b].find((f) => f.id === r.loserId)!.stats, 'submissionDefense') <= 8) lossesByWeakness++;
   }
 
   const winProbabilityA = winsA / samples;
@@ -948,15 +1212,22 @@ export function analyzeMatchup(
   const boringRisk = Math.round((boring / samples) * 100);
   const warnings: string[] = [];
 
+  const st = (f: Fighter, k: StatKey) => getStat(f.stats, k);
   for (const [x, y] of [
     [a, b],
     [b, a],
   ] as const) {
-    if (x.origin === 'CROSSOVER_BOXING' && y.stats.wrestling + y.stats.grappling > 140) {
-      warnings.push(`${x.nameKo}: 그라운드 경험이 없는 복서에게 ${y.nameKo}의 레슬링/주짓수는 치명적입니다.`);
+    if (st(x, 'takedownDefense') <= 8 && st(y, 'takedownOffense') >= 14) {
+      warnings.push(`${x.nameKo}: 테이크다운 방어(${st(x, 'takedownDefense')})가 약해 ${y.nameKo}의 레슬링(${st(y, 'takedownOffense')})에 그대로 눕혀질 수 있습니다.`);
     }
-    if (x.origin === 'CROSSOVER_WRESTLING' && y.stats.striking >= 85 && y.stats.wrestling >= 60) {
-      warnings.push(`${x.nameKo}: 테이크다운을 버티는 강타자에게 서서 맞으면 위험합니다.`);
+    if (st(x, 'submissionDefense') <= 8 && st(y, 'submissionOffense') >= 15) {
+      warnings.push(`${x.nameKo}: 서브미션 방어(${st(x, 'submissionDefense')})가 약해 ${y.nameKo}에게 탭할 위험이 큽니다.`);
+    }
+    if ((st(x, 'headMovement') + st(x, 'blocking')) / 2 <= 8 && st(y, 'punchPower') >= 16) {
+      warnings.push(`${x.nameKo}: 타격 방어가 허술해 ${y.nameKo}의 펀치 파워(${st(y, 'punchPower')})에 KO당할 수 있습니다.`);
+    }
+    if (st(x, 'legDurability') <= 9 && y.traits.includes('CALF_KICK_SPECIALIST')) {
+      warnings.push(`${x.nameKo}: 다리 맷집이 약해 ${y.nameKo}의 카프킥에 하체가 무너질 수 있습니다.`);
     }
     if (x.record.wins + x.record.losses === 0 && x.popularity >= 80) {
       warnings.push(`${x.nameKo}의 MMA 데뷔전입니다. 패배하면 투자금과 인기가 크게 흔들립니다.`);

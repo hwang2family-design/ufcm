@@ -4,6 +4,7 @@
 import type { CommentaryResult, GameState, ID } from '../types/game';
 import { simulateEvent } from '../engine/matchSimulator';
 import { concludeEvent } from '../engine/financeEngine';
+import { describeChanges } from '../engine/careerEngine';
 import { deriveSeed } from '../engine/rng';
 import { clone, pushInbox, rankLabel, usd } from './core';
 import { findEvent, recalcEvent } from './eventPlanner';
@@ -102,6 +103,19 @@ export function finalizeFightNight(state: GameState, eventId: ID): GameState {
   for (const i of done.injuries) {
     const f = s.fighters[i.fighterId];
     pushInbox(s, { category: 'INJURY', sender: '메디컬팀', priority: 'NORMAL', title: `${f.nameKo} 부상: ${i.injury.description}`, body: `${i.injury.weeksOut}주 동안 출전할 수 없습니다.`, relatedFighterIds: [f.id] });
+  }
+
+  // 성장·노쇠화 리포트 (한 통으로 묶음)
+  if (done.developments.length) {
+    const label = { GROWTH: '성장', CROSSOVER: 'MMA 적응', DECLINE: '노쇠', MIXED: '변화' } as const;
+    pushInbox(s, {
+      category: 'FA_NEWS',
+      sender: '코칭 스태프',
+      priority: 'LOW',
+      title: `${finished.name} 이후 선수 능력치 변화 ${done.developments.length}명`,
+      body: done.developments.map((d) => `• ${s.fighters[d.fighterId].nameKo} [${d.reason ? label[d.reason] : '변화'}] ${describeChanges(d.changes)}`).join('\n'),
+      relatedFighterIds: done.developments.map((d) => d.fighterId),
+    });
   }
 
   const titleChange = done.rankingChanges.find((c) => c.reason === 'TITLE_WON');

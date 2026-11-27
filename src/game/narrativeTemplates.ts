@@ -78,7 +78,8 @@ export function templateMediaDay(bouts: Bout[], fighters: Record<string, Fighter
     const rivalry = Math.max(a.rivalries[c.id] ?? 0, c.rivalries[a.id] ?? 0);
     for (const [x, y] of [[a, c], [c, a]] as const) {
       const pool = [...TRASH[x.personality], ...(CROSSOVER_LINES[x.origin] ?? [])];
-      const lineHeat = HEAT[x.personality] + rivalry / 25 + rng.float(0, 2);
+      // 쇼맨십·공격성이 높을수록 설전 화제성 (→ 엔진이 계산하는 Hype 보너스)
+      const lineHeat = Math.max(0, HEAT[x.personality] + rivalry / 25 + rng.float(0, 2) + (x.stats.mental.showmanship - 10) * 0.3 + (x.stats.mental.aggression - 10) * 0.1);
       press.push({ speakerId: x.id, text: fill(rng.pick(pool), y.nameKo), heat: Math.round(lineHeat * 10) / 10 });
       heat += lineHeat * (b.slot === 'MAIN_EVENT' ? 1 : 0.6);
     }

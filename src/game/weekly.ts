@@ -3,6 +3,7 @@
  */
 import type { FightEvent, FightWeekIncident, GameState, InboxChoice } from '../types/game';
 import { tickInjuries } from '../engine/financeEngine';
+import { missedWeightChance, recoveryWeeks, trainingInjuryChance } from '../engine/careerEngine';
 import { addLedger, clone, newId, pushInbox, rankLabel, signedFighters, usd, weekRng } from './core';
 import { recalcEvent } from './eventPlanner';
 import { expireInbox } from './inbox';
@@ -28,6 +29,11 @@ export function advanceWeek(state: GameState): GameState {
   s.fighters = inj.fighters;
   for (const id of inj.recovered) {
     pushInbox(s, { category: 'INJURY', sender: '메디컬팀', priority: 'LOW', title: `${s.fighters[id].nameKo} 부상 회복`, body: '훈련에 복귀했습니다. 대진 편성이 가능합니다.', relatedFighterIds: [id] });
+  }
+
+  // 2-1. 새해: 모든 선수 나이 +1 (52주마다)
+  if (s.currentWeek > 1 && (s.currentWeek - 1) % 52 === 0) {
+    for (const f of Object.values(s.fighters)) f.age += 1;
   }
 
   // 3. 스폰서 계약 기간
@@ -85,8 +91,8 @@ function rollIncidents(s: GameState, ev: FightEvent) {
     if (bout.status !== 'SCHEDULED') continue;
     for (const fid of [bout.fighterAId, bout.fighterBId]) {
       const f = s.fighters[fid];
-      const pWeight = f.personality === 'VILLAIN' ? 0.05 : 0.025;
-      const type = rng.chance(0.035) ? 'INJURY' : rng.chance(pWeight) ? 'MISSED_WEIGHT' : null;
+      // 훈련 부상: injuryProneness, 계체 실패: weightCut (careerEngine)
+      const type = rng.chance(trainingInjuryChance(f)) ? 'INJURY' : rng.chance(missedWeightChance(f)) ? 'MISSED_WEIGHT' : null;
       if (!type) continue;
       const opponent = s.fighters[fid === bout.fighterAId ? bout.fighterBId : bout.fighterAId];
       const incident: FightWeekIncident = {
@@ -104,7 +110,7 @@ function rollIncidents(s: GameState, ev: FightEvent) {
       let choices: InboxChoice[];
       if (type === 'INJURY') {
         f.status = 'INJURED';
-        f.injury = { description: incident.description, weeksOut: rng.int(3, 8), sinceWeek: s.currentWeek };
+        f.injury = { description: incident.description, weeksOut: recoveryWeeks(rng.int(3, 8), f), sinceWeek: s.currentWeek };
         const myRank = f.rank ?? 20;
         const candidates = signedFighters(s)
           .filter((x) => x.status === 'ACTIVE' && !inCard.has(x.id))

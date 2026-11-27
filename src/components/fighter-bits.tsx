@@ -1,16 +1,15 @@
 'use client';
 
-import type { Fighter, FighterOrigin, FightingStyle, Personality, StatKey } from '@/types/game';
+import type { Fighter, FighterOrigin, FighterTrait, FightingStyle, HiddenStatKey, Personality, StatArea, StatKey } from '@/types/game';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { rankLabel } from '@/game/core';
+import { AREA_KO, areaAverage, getStat, HIDDEN_KEYS, HIDDEN_KO, overallRating, STAT_AREAS, STAT_GROUPS, STAT_KO, TRAIT_KO } from '@/engine/stats';
 import { useGameStore } from '@/store/gameStore';
 
 export const STYLE_KO: Record<FightingStyle, string> = { STRIKER: '타격가', WRESTLER: '레슬러', BJJ_SPECIALIST: '주짓떼로', ALL_ROUNDER: '올라운더' };
 export const PERSONALITY_KO: Record<Personality, string> = { TRASH_TALKER: '트래시토커', GENTLEMAN: '신사', VILLAIN: '악동', VETERAN: '베테랑' };
 export const ORIGIN_KO: Record<FighterOrigin, string> = { HOMEGROWN: '자체 육성', RIVAL_MMA: '타 단체 챔피언', CROSSOVER_BOXING: '복싱 스타', CROSSOVER_WRESTLING: '레슬링 스타' };
-export const STAT_KO: Record<StatKey, string> = { striking: '타격', wrestling: '레슬링', grappling: '주짓수', cardio: '체력', chin: '맷집', fightIQ: '경기 운영' };
-export const STAT_KEYS: StatKey[] = ['striking', 'wrestling', 'grappling', 'cardio', 'chin', 'fightIQ'];
 
 export function StyleBadge({ style }: { style: FightingStyle }) {
   const v = style === 'STRIKER' ? 'destructive' : style === 'WRESTLER' ? 'info' : style === 'BJJ_SPECIALIST' ? 'violet' : 'secondary';
@@ -40,24 +39,102 @@ export function RankChip({ rank, className }: { rank: number | null; className?:
   );
 }
 
-export const statColor = (v: number) => (v >= 85 ? 'bg-emerald-400' : v >= 70 ? 'bg-lime-400' : v >= 50 ? 'bg-amber-400' : v >= 30 ? 'bg-orange-500' : 'bg-red-500');
+/** FM 색상: 1~5 어두운 회색, 6~10 밝은 회색, 11~15 하늘색, 16~17 에메랄드, 18~20 골드 */
+export function stat20Class(v: number): string {
+  if (v >= 18) return 'text-amber-400 font-extrabold';
+  if (v >= 16) return 'text-emerald-400 font-bold';
+  if (v >= 11) return 'text-sky-400 font-semibold';
+  if (v >= 6) return 'text-zinc-300';
+  return 'text-zinc-500';
+}
 
-/** 스탯 막대. 스카우팅 전 가려진 스탯은 추정 범위로 표시 */
-export function StatBar({ f, k, compact = false }: { f: Fighter; k: StatKey; compact?: boolean }) {
-  const hidden = !f.scouting.isScouted && f.scouting.hiddenStats.includes(k);
-  const range = f.scouting.estimatedRanges?.[k];
-  const v = f.stats[k];
+export function Stat20({ v, className }: { v: number; className?: string }) {
+  return <span className={cn('tabular', stat20Class(Math.round(v)), className)}>{Number.isInteger(v) ? v : v.toFixed(1)}</span>;
+}
+
+/** 44개 능력치를 타격/그래플링/멘탈/피지컬 4단 그리드로 */
+export function StatGrid({ f }: { f: Fighter }) {
   return (
-    <div className={cn('flex items-center gap-2', compact ? 'text-xs' : 'text-sm')}>
-      <span className="w-16 shrink-0 text-muted-foreground">{STAT_KO[k]}</span>
-      <div className="relative h-2 flex-1 overflow-hidden rounded bg-muted">
-        {hidden ? (
-          range && <div className="absolute h-full bg-[repeating-linear-gradient(45deg,#555_0_4px,#333_4px_8px)]" style={{ left: `${range[0]}%`, width: `${range[1] - range[0]}%` }} />
-        ) : (
-          <div className={cn('h-full', statColor(v))} style={{ width: `${v}%` }} />
-        )}
+    <div className="grid grid-cols-2 gap-x-5 gap-y-4 lg:grid-cols-4">
+      {STAT_AREAS.map((area) => (
+        <div key={area}>
+          <div className="mb-1 flex items-baseline justify-between border-b pb-1">
+            <h4 className="text-xs font-semibold uppercase text-muted-foreground">{AREA_KO[area]}</h4>
+            <Stat20 v={Math.round(areaAverage(f.stats, area) * 10) / 10} className="text-xs" />
+          </div>
+          <table className="w-full text-xs">
+            <tbody>
+              {STAT_GROUPS[area].map((k) => (
+                <tr key={k}>
+                  <td className="py-[3px] text-muted-foreground">{STAT_KO[k]}</td>
+                  <td className="py-[3px] text-right text-sm">
+                    <Stat20 v={getStat(f.stats, k)} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** 목록용 요약: 영역 평균 4개 + 종합 */
+export function AreaSummary({ f, className }: { f: Fighter; className?: string }) {
+  return (
+    <div className={cn('grid grid-cols-5 gap-1 text-center text-[11px]', className)}>
+      {STAT_AREAS.map((area: StatArea) => (
+        <div key={area} className="rounded border bg-background/40 px-1 py-1">
+          <div className="text-muted-foreground">{AREA_KO[area]}</div>
+          <Stat20 v={Math.round(areaAverage(f.stats, area) * 10) / 10} className="text-sm" />
+        </div>
+      ))}
+      <div className="rounded border border-primary/40 bg-primary/5 px-1 py-1">
+        <div className="text-muted-foreground">종합</div>
+        <Stat20 v={overallRating(f.stats)} className="text-sm" />
       </div>
-      <span className="w-14 shrink-0 text-right font-semibold tabular">{hidden ? (range ? `${range[0]}~${range[1]}` : '??') : v}</span>
+    </div>
+  );
+}
+
+/** 한 선수의 대표 스탯 몇 개 (목록 카드용) */
+export function KeyStats({ f, keys }: { f: Fighter; keys: StatKey[] }) {
+  return (
+    <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
+      {keys.map((k) => (
+        <span key={k}>
+          <span className="text-muted-foreground">{STAT_KO[k]}</span> <Stat20 v={getStat(f.stats, k)} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export function TraitBadges({ traits }: { traits: FighterTrait[] }) {
+  if (!traits.length) return null;
+  return (
+    <div className="flex flex-wrap gap-1">
+      {traits.map((t) => (
+        <span key={t} title={TRAIT_KO[t].desc} className="cursor-help rounded border border-violet-400/40 bg-violet-500/10 px-1.5 py-0.5 text-[11px] text-violet-200">
+          {TRAIT_KO[t].name}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** 히든 스탯: 부상 빈도·반칙 성향은 낮을수록 좋으므로 색을 뒤집어 표시 */
+const INVERTED = new Set<HiddenStatKey>(['injuryProneness', 'dirtiness']);
+export function HiddenStatList({ f }: { f: Fighter }) {
+  return (
+    <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-3">
+      {HIDDEN_KEYS.map((k) => (
+        <div key={k} className="flex justify-between gap-2">
+          <span className="text-muted-foreground">{HIDDEN_KO[k]}</span>
+          <span className={cn('tabular text-sm', stat20Class(INVERTED.has(k) ? 21 - f.hiddenStats[k] : f.hiddenStats[k]))}>{f.hiddenStats[k]}</span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -73,4 +150,4 @@ export function FighterLink({ f, className, showRank = false }: { f: Fighter; cl
   );
 }
 
-export const overall = (f: Fighter) => Math.round(STAT_KEYS.reduce((s, k) => s + f.stats[k], 0) / STAT_KEYS.length);
+export const overall = (f: Fighter) => overallRating(f.stats);

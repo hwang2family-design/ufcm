@@ -5,7 +5,7 @@ import { useGameStore } from '@/store/gameStore';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { usd } from '@/game/core';
-import { OriginBadge, PersonalityBadge, STAT_KEYS, StatBar, StyleBadge } from '../fighter-bits';
+import { AreaSummary, OriginBadge, PersonalityBadge, StyleBadge, TraitBadges } from '../fighter-bits';
 
 export function ScoutingScreen() {
   const game = useGameStore((s) => s.game)!;
@@ -58,10 +58,10 @@ export function ScoutingScreen() {
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="space-y-1.5">
-                {STAT_KEYS.map((k) => (
-                  <StatBar key={k} f={f} k={k} compact />
-                ))}
+              <div className="space-y-2">
+                <AreaSummary f={f} />
+                <TraitBadges traits={f.traits} />
+                {!f.scouting.isScouted && <p className="text-[11px] text-muted-foreground">히든 능력치(기복·적응력·부상 빈도 등)는 스카우팅 후 공개됩니다. 이름을 누르면 44개 능력치를 볼 수 있습니다.</p>}
               </div>
               <div className="grid grid-cols-4 gap-2 text-xs">
                 <Term label="서명 보너스" value={usd(f.contract.signingBonus)} />

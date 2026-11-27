@@ -3,6 +3,7 @@
  */
 import type { GameState, ID } from '../types/game';
 import { addLedger, clone, pushInbox, signedFighters, usd } from './core';
+import { scoutReport } from '../engine/careerEngine';
 
 export function scoutFighter(state: GameState, fighterId: ID): GameState {
   const f = state.fighters[fighterId];
@@ -11,23 +12,17 @@ export function scoutFighter(state: GameState, fighterId: ID): GameState {
   const s = clone(state);
   const target = s.fighters[fighterId];
   addLedger(s, 'SCOUTING', -target.scouting.scoutingCost, `${target.nameKo} 스카우팅`, target.id);
-  const revealed = target.scouting.hiddenStats.map((k) => `${k} ${target.stats[k]}`).join(', ');
-  target.scouting = { ...target.scouting, isScouted: true, hiddenStats: [] };
+  target.scouting = { ...target.scouting, isScouted: true };
+  const h = target.hiddenStats;
   pushInbox(s, {
     category: 'FA_NEWS',
     sender: '스카우팅 팀장',
     priority: 'NORMAL',
     title: `스카우팅 리포트: ${target.nameKo}`,
-    body: `숨겨져 있던 능력치를 확인했습니다: ${revealed}.\n${weaknessNote(target.stats.wrestling, target.stats.grappling, target.stats.chin)}`,
+    body: `히든 능력치: 기복 없음 ${h.consistency} · 큰 경기 ${h.importantMatches} · 부상 빈도 ${h.injuryProneness} · 반칙 성향 ${h.dirtiness} · MMA 적응력 ${h.mmaTranslation} · 야망 ${h.ambition}\n\n${scoutReport(target)}`,
     relatedFighterIds: [target.id],
   });
   return s;
-}
-
-function weaknessNote(wrestling: number, grappling: number, chin: number): string {
-  if (wrestling < 30 || grappling < 30) return '그라운드 대응은 거의 백지 수준입니다. 레슬러나 주짓떼로와 붙이면 대참사가 날 수 있습니다.';
-  if (chin < 60) return '맷집이 약합니다. 강타자와의 정면 승부는 피하는 게 좋습니다.';
-  return '특별한 약점은 보이지 않습니다.';
 }
 
 /** 영입: 서명 보너스 지급, 랭킹 외(NR)로 합류. 타 단체 챔피언 영입 시 기존 랭커 불만 발생 */

@@ -19,7 +19,7 @@ export type Week = number;
 /** 달러 단위 금액 (정수) */
 export type Money = number;
 
-/** 1~100 범위 수치 (스탯, 인기도, 평판 등) */
+/** 1~100 범위 수치 (인기도, 사기, 평판 등). 능력치는 Stat20(1~20) */
 export type Rating = number;
 
 // ─────────────────────────────────────────────────────────────
@@ -54,17 +54,102 @@ export type FighterStatus =
   | 'FREE_AGENT' // FA 시장 (미계약)
   | 'RETIRED';
 
-/** 전투 스탯 (1~100) */
-export interface FighterStats {
-  striking: Rating; // 타격
-  wrestling: Rating; // 레슬링 (테이크다운 공격/방어)
-  grappling: Rating; // 주짓수/서브미션
-  cardio: Rating; // 체력
-  chin: Rating; // 맷집
-  fightIQ: Rating; // 경기 운영
+/** 1~20 정수 능력치 (FM 스타일). 엔진 내부에서는 ×5 해서 5~100으로 환산해 계산 */
+export type Stat20 = number;
+
+/** 타격 (11) */
+export interface StrikingStats {
+  boxing: Stat20; // 펀치 기술·정확도
+  combinations: Stat20; // 연타 (한 번에 던지는 펀치 수)
+  kicking: Stat20; // 킥 기술
+  bodyWork: Stat20; // 바디 공략 (상대 체력 상한 삭감)
+  clinchStriking: Stat20; // 클린치 타격 (니킥·엘보·더티 복싱)
+  groundAndPound: Stat20; // 파운딩
+  punchPower: Stat20; // 펀치 파워
+  kickPower: Stat20; // 킥 파워
+  headMovement: Stat20; // 머리 회피
+  blocking: Stat20; // 가드·블로킹
+  counterStriking: Stat20; // 카운터 (회피 직후 반격)
 }
 
-export type StatKey = keyof FighterStats;
+/** 그래플링 (11) */
+export interface GrapplingStats {
+  takedownOffense: Stat20;
+  takedownDefense: Stat20;
+  chainWrestling: Stat20; // 실패한 태클을 이어가는 연계 레슬링
+  clinchControl: Stat20;
+  cageEscape: Stat20; // 케이지·클린치·하위 포지션 탈출
+  topControl: Stat20;
+  guardPassing: Stat20;
+  guardPlay: Stat20; // 하위 포지션 가드 (스윕·방어)
+  scrambling: Stat20; // 스크램블 (일어나기·포지션 전환)
+  submissionOffense: Stat20;
+  submissionDefense: Stat20;
+}
+
+/** 멘탈 (11) */
+export interface MentalStats {
+  aggression: Stat20; // 공격 성향 (주도권, 경기 재미)
+  composure: Stat20; // 침착함 (위기 생존)
+  fightIQ: Stat20; // 경기 운영 (유리한 전술 선택)
+  distanceControl: Stat20; // 거리 조절
+  heart: Stat20; // 투지 (다운·서브미션 위기 생존, 역전)
+  adaptability: Stat20; // 적응력 (2라운드 이후 보정)
+  killerInstinct: Stat20; // 결정력 (그로기 상대 마무리)
+  paceControl: Stat20; // 페이스 조절 (5라운드 체력 분배)
+  discipline: Stat20; // 규율 (게임 플랜 유지)
+  feinting: Stat20; // 페인트 (헛스윙 유도)
+  showmanship: Stat20; // 쇼맨십 (경기 재미, 미디어 Hype)
+}
+
+/** 피지컬 (11) */
+export interface PhysicalAttributes {
+  footwork: Stat20;
+  handSpeed: Stat20;
+  explosiveness: Stat20;
+  strength: Stat20;
+  cardio: Stat20;
+  chin: Stat20; // 안면 맷집
+  bodyDurability: Stat20; // 몸통 맷집
+  legDurability: Stat20; // 다리 맷집 (카프킥 내성)
+  flexibility: Stat20; // 유연성 (서브미션 방어)
+  weightCut: Stat20; // 감량 능력 (계체 실패 확률)
+  naturalFitness: Stat20; // 타고난 몸 관리 (부상 회복, 노쇠 속도)
+}
+
+/** 44개 가시 스탯. UI에 항상 정확히 공개 */
+export interface FighterStats {
+  striking: StrikingStats;
+  grappling: GrapplingStats;
+  mental: MentalStats;
+  physical: PhysicalAttributes;
+}
+
+export type StatArea = keyof FighterStats;
+export type StatKey = keyof StrikingStats | keyof GrapplingStats | keyof MentalStats | keyof PhysicalAttributes;
+
+/** 히든 스탯 6개 (1~20). 스카우팅 후에만 UI에 공개 */
+export interface HiddenStats {
+  consistency: Stat20; // 기복 (경기 당일 컨디션 변동)
+  importantMatches: Stat20; // 큰 경기 강심장 (메인·타이틀전 보정)
+  injuryProneness: Stat20; // 부상 빈도 (높을수록 잘 다침)
+  dirtiness: Stat20; // 반칙 성향
+  mmaTranslation: Stat20; // 타 종목 기술의 MMA 적응력 (크로스오버 성장 속도)
+  ambition: Stat20; // 야망 (성장 속도)
+}
+
+export type HiddenStatKey = keyof HiddenStats;
+
+/** 선호 플레이 (FM의 Player Traits) */
+export type FighterTrait =
+  | 'CALF_KICK_SPECIALIST'
+  | 'PHONE_BOOTH_BRAWLER'
+  | 'FIRST_ROUND_BLITZ'
+  | 'LEG_LOCK_HUNTER'
+  | 'LEVEL_CHANGE_OVERHAND'
+  | 'BRAWL_WHEN_TIRED'
+  | 'CLINCH_MAULER'
+  | 'COUNTER_SNIPER';
 
 export interface FighterPhysical {
   heightCm: number;
@@ -116,16 +201,11 @@ export interface InjuryInfo {
   sinceWeek: Week;
 }
 
-/** 스카우팅 안개 정보 */
+/** 스카우팅 정보. 44개 가시 스탯은 항상 공개, isScouted는 히든 스탯 6개와 스카우트 총평 공개 여부 */
 export interface ScoutingInfo {
-  /** true면 모든 스탯이 공개된 상태 */
   isScouted: boolean;
-  /** 미공개 상태일 때 가려지는 스탯 */
-  hiddenStats: StatKey[];
   /** 스카우팅 비용 */
   scoutingCost: Money;
-  /** 가려진 스탯 대신 UI에 보여줄 추정 범위 (예: chin: [40, 80]) */
-  estimatedRanges?: Partial<Record<StatKey, [number, number]>>;
 }
 
 export interface Fighter {
@@ -140,10 +220,14 @@ export interface Fighter {
   personality: Personality;
   origin: FighterOrigin;
 
-  /** 실제 스탯 (엔진은 항상 이 값을 사용, UI는 scouting에 따라 가림) */
+  /** 44개 가시 스탯 (1~20) */
   stats: FighterStats;
-  /** 성장 한계 (1~100, 전체 스탯 평균 기준 잠재력) */
-  potential: Rating;
+  /** 히든 스탯 6개 (1~20). 엔진은 항상 사용, UI는 스카우팅 후 공개 */
+  hiddenStats: HiddenStats;
+  /** 선호 플레이 */
+  traits: FighterTrait[];
+  /** 성장 한계: 44개 스탯 평균이 도달할 수 있는 최대치 (1~20) */
+  potential: Stat20;
   physical: FighterPhysical;
 
   popularity: Rating; // 대중적 인지도

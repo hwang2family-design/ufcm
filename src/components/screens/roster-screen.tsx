@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { rankedList, rankLabel, recordText, usd } from '@/game/core';
 import { cn } from '@/lib/utils';
-import { OriginBadge, overall, PersonalityBadge, RankChip, STAT_KEYS, StatBar, StyleBadge } from '../fighter-bits';
+import { AreaSummary, OriginBadge, overall, PersonalityBadge, RankChip, Stat20, StyleBadge, TraitBadges } from '../fighter-bits';
 
 export function RosterScreen() {
   const game = useGameStore((s) => s.game)!;
@@ -59,7 +59,9 @@ export function RosterScreen() {
                   <TD>
                     <PersonalityBadge p={f.personality} />
                   </TD>
-                  <TD className="text-right font-semibold tabular">{overall(f)}</TD>
+                  <TD className="text-right">
+                    <Stat20 v={overall(f)} />
+                  </TD>
                   <TD className="text-right tabular">{recordText(f)}</TD>
                   <TD className={cn('text-right tabular', f.record.streak > 0 ? 'text-success' : f.record.streak < 0 ? 'text-destructive' : '')}>
                     {f.record.streak > 0 ? `W${f.record.streak}` : f.record.streak < 0 ? `L${-f.record.streak}` : '-'}
@@ -96,9 +98,8 @@ export function RosterScreen() {
                     “{champ.nickname}” · {recordText(champ)} · {champ.record.streak}연승
                   </div>
                 </button>
-                {STAT_KEYS.map((k) => (
-                  <StatBar key={k} f={champ} k={k} compact />
-                ))}
+                <AreaSummary f={champ} />
+                <TraitBadges traits={champ.traits} />
               </CardContent>
             </Card>
           )}

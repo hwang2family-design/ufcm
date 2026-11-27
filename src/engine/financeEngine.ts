@@ -28,6 +28,7 @@ import type {
   Week,
 } from '../types/game';
 import { clamp, createRng, deriveSeed } from './rng';
+import { developAfterFight, injuryRiskMultiplier, recoveryWeeks, type Development, type StatChange } from './careerEngine';
 
 // ─────────────────────────────────────────────────────────────
 // 설정값
@@ -400,6 +401,8 @@ export interface FightAftermath {
   fighters: Record<ID, Fighter>;
   history: FightHistoryEntry[];
   injuries: Array<{ fighterId: ID; injury: InjuryInfo }>;
+  /** 경기 후 성장·노쇠화로 능력치가 바뀐 선수 */
+  developments: Array<{ fighterId: ID; changes: StatChange[]; reason: Development['reason'] }>;
 }
 
 /**
@@ -415,6 +418,7 @@ export function applyFightResults(
   const next: Record<ID, Fighter> = { ...fighters };
   const history: FightHistoryEntry[] = [];
   const injuries: FightAftermath['injuries'] = [];
+  const developments: FightAftermath['developments'] = [];
   const rng = createRng(deriveSeed(seed, `aftermath:${event.id}`));
 
   for (const bout of event.bouts) {
@@ -443,7 +447,7 @@ export function applyFightResults(
         record: { ...prev.record },
         contract: { ...prev.contract, fightsRemaining: Math.max(0, prev.contract.fightsRemaining - 1) },
         rivalries: { ...prev.rivalries },
-        scouting: { ...prev.scouting, isScouted: true, hiddenStats: [] },
+        scouting: { ...prev.scouting, isScouted: true },
         lastFightWeek: week,
       };
       const isWinner = r.winnerId === id;
@@ -482,9 +486,9 @@ export function applyFightResults(
 
       // 부상
       const injuryChance = isLoser && r.method === 'KO_TKO' ? 0.65 : isLoser && r.method === 'SUBMISSION' ? 0.2 : r.endRound >= 3 && !finish ? 0.15 : 0.08;
-      if (rng.chance(injuryChance)) {
+      if (rng.chance(Math.min(0.9, injuryChance * injuryRiskMultiplier(prev)))) {
         const [description, min, max] = rng.pick(INJURIES);
-        const injury: InjuryInfo = { description, weeksOut: rng.int(min, max), sinceWeek: week };
+        const injury: InjuryInfo = { description, weeksOut: recoveryWeeks(rng.int(min, max), prev), sinceWeek: week };
         f.injury = injury;
         f.status = 'INJURED';
         injuries.push({ fighterId: id, injury });
@@ -492,11 +496,15 @@ export function applyFightResults(
 
       f.popularity = clamp(Math.round(prev.popularity + pop), 1, 100);
       f.morale = clamp(Math.round(prev.morale + morale), 0, 100);
-      next[id] = f;
+
+      // 성장·노쇠화 (careerEngine)
+      const dev = developAfterFight(f, rng, { won: isWinner, koLoss: isLoser && r.method === 'KO_TKO' });
+      if (dev.changes.length) developments.push({ fighterId: id, changes: dev.changes, reason: dev.reason });
+      next[id] = dev.fighter;
     }
   }
 
-  return { fighters: next, history, injuries };
+  return { fighters: next, history, injuries, developments };
 }
 
 /** 매주 부상 회복 처리 */
@@ -637,6 +645,7 @@ export interface EventConclusion {
   history: FightHistoryEntry[];
   rankingChanges: RankingChange[];
   injuries: FightAftermath['injuries'];
+  developments: FightAftermath['developments'];
   ledger: LedgerEntry[];
 }
 
@@ -678,6 +687,7 @@ export function concludeEvent(
     history: aftermath.history,
     rankingChanges: ranking.changes,
     injuries: aftermath.injuries,
+    developments: aftermath.developments,
     ledger,
   };
 }

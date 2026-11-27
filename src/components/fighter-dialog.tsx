@@ -5,7 +5,10 @@ import { Badge } from '@/components/ui/badge';
 import { useGameStore } from '@/store/gameStore';
 import { recordText, usd } from '@/game/core';
 import { resultLabel } from '@/game/narrativeTemplates';
-import { OriginBadge, PersonalityBadge, RankChip, STAT_KEYS, StatBar, StyleBadge } from './fighter-bits';
+import { Lock } from 'lucide-react';
+import { scoutReport } from '@/engine/careerEngine';
+import { overallRating } from '@/engine/stats';
+import { HiddenStatList, OriginBadge, PersonalityBadge, RankChip, Stat20, StatGrid, StyleBadge, TraitBadges } from './fighter-bits';
 
 export function FighterDialog() {
   const id = useGameStore((s) => s.selectedFighterId);
@@ -16,7 +19,7 @@ export function FighterDialog() {
   return (
     <Dialog open={!!f} onOpenChange={(o) => !o && select(null)}>
       {f && game && (
-        <DialogContent>
+        <DialogContent className="max-w-4xl">
           <div className="flex items-start gap-3">
             <RankChip rank={f.rank} className="h-8 min-w-10 text-sm" />
             <div className="flex-1">
@@ -33,19 +36,39 @@ export function FighterDialog() {
                 {f.status === 'INJURED' && <Badge variant="destructive">부상 ({f.injury?.description})</Badge>}
                 {f.status === 'FREE_AGENT' && <Badge variant="outline">FA</Badge>}
               </div>
+              <div className="mt-2">
+                <TraitBadges traits={f.traits} />
+              </div>
+            </div>
+            <div className="pr-6 text-right">
+              <div className="text-[11px] text-muted-foreground">종합 / 잠재력</div>
+              <div className="text-2xl">
+                <Stat20 v={overallRating(f.stats)} /> <span className="text-sm text-muted-foreground">/</span> <Stat20 v={f.potential} className="text-lg" />
+              </div>
             </div>
           </div>
 
           <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{f.bio}</p>
 
+          <div className="mt-4 rounded-lg border bg-background/30 p-3">
+            <StatGrid f={f} />
+          </div>
+
+          <div className="mt-4 rounded-lg border bg-background/30 p-3">
+            <h4 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase text-muted-foreground">
+              히든 능력치 & 스카우트 총평 {!f.scouting.isScouted && <Lock className="size-3" />}
+            </h4>
+            {f.scouting.isScouted ? (
+              <div className="space-y-2">
+                <HiddenStatList f={f} />
+                <p className="text-xs leading-relaxed text-muted-foreground">{scoutReport(f)}</p>
+              </div>
+            ) : (
+              <p className="text-xs text-warning">스카우팅하거나 우리 단체에서 한 경기를 치르면 기복·큰 경기 강심장·부상 빈도·반칙 성향·MMA 적응력·야망과 스카우트 총평이 공개됩니다.</p>
+            )}
+          </div>
+
           <div className="mt-4 grid gap-6 md:grid-cols-2">
-            <div className="space-y-2">
-              <h4 className="text-xs font-semibold uppercase text-muted-foreground">능력치</h4>
-              {STAT_KEYS.map((k) => (
-                <StatBar key={k} f={f} k={k} />
-              ))}
-              {!f.scouting.isScouted && <p className="text-xs text-warning">빗금 표시는 스카우팅 전이라 추정 범위만 보이는 능력치입니다.</p>}
-            </div>
             <div className="space-y-3 text-sm">
               <div>
                 <h4 className="text-xs font-semibold uppercase text-muted-foreground">MMA 전적</h4>
