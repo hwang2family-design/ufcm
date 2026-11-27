@@ -11,12 +11,22 @@
     "check:roster": "tsx scripts/checkRoster.ts",
     "check:engine": "tsx scripts/checkEngine.ts",
     "sim:balance": "tsx scripts/simBalance.ts",
-    "demo:event": "tsx scripts/demoEvent.ts"
+    "demo:event": "tsx scripts/demoEvent.ts",
+    "sim:season": "tsx scripts/simSeason.ts"
   },
   "dependencies": {
+    "@radix-ui/react-dialog": "^1.3.1",
+    "@radix-ui/react-progress": "^1.2.1",
+    "@radix-ui/react-slot": "^1.5.0",
+    "@radix-ui/react-tabs": "^1.2.1",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.82.0",
     "next": "16.4.6",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "tailwind-merge": "^3.7.1",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

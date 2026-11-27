@@ -214,6 +214,8 @@ export interface Bout {
   baseHype: number;
   briefing?: MatchmakerBriefing;
   result?: FightResult;
+  /** 경기 중계 & SNS 반응 (AI 또는 템플릿) */
+  commentary?: CommentaryResult;
   status: 'SCHEDULED' | 'CANCELLED' | 'COMPLETED';
 }
 
@@ -566,7 +568,8 @@ export type InboxEffect =
   | { type: 'CONTRACT'; fighterId: ID; changes: Partial<FighterContract> }
   | { type: 'RELEASE_FIGHTER'; fighterId: ID }
   | { type: 'RESOLVE_INCIDENT'; incidentId: ID; resolution: IncidentResolution; replacementFighterId?: ID }
-  | { type: 'EVENT_HYPE'; eventId: ID; amount: number };
+  | { type: 'EVENT_HYPE'; eventId: ID; amount: number }
+  | { type: 'ADD_SPONSOR'; sponsor: Sponsor };
 
 export interface InboxChoice {
   id: ID;
@@ -738,6 +741,8 @@ export interface GameState {
   settings: GameSettings;
   /** 결정론적 시뮬레이션용 마스터 시드 */
   rngSeed: number;
+  /** ID 발급용 증가 카운터 */
+  idCounter: number;
   gameOver: GameOverReason | null;
 }
 

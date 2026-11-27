@@ -35,7 +35,7 @@ import { clamp, createRng, deriveSeed } from './rng';
 
 export const FINANCE_CONFIG = {
   /** Hype 100, Prestige 100, 기준가일 때의 PPV 구매 수 */
-  ppvBaseBuys: 450_000,
+  ppvBaseBuys: 380_000,
   ppvReferencePrice: 60,
   ppvPriceElasticity: 1.3,
   /** 플랫폼 수수료를 뺀 단체 몫 */
@@ -336,7 +336,8 @@ export function settleEvent(
 /**
  * 평판 변화:
  * - 퀄리티 80↑ 명경기: +2 (메인 이벤트 +3)
- * - 퀄리티 40↓ 졸전: -(1 + Hype/25) × 슬롯 비중 → 기대가 컸을수록 크게 하락
+ * - 퀄리티 40↓ 졸전: -(0.5 + Hype/40) × 슬롯 비중 → 기대가 컸을수록 크게 하락
+ * - 피니시 1회당 +0.5
  * - 흥행 대박(Hype 80↑), 흑자/큰 적자
  */
 export function calculatePrestigeChange(
@@ -356,16 +357,22 @@ export function calculatePrestigeChange(
       change += v;
       reasons.push(`명경기 (${slotKo(bout.slot)}, 퀄리티 ${r.qualityScore}): 평판 +${v}`);
     } else if (r.qualityScore <= 40) {
-      const v = Math.round((1 + hype / 25) * slotPenalty[bout.slot] * 10) / 10;
+      const v = Math.round((0.5 + hype / 40) * slotPenalty[bout.slot] * 10) / 10;
       change -= v;
       reasons.push(`졸전 (${slotKo(bout.slot)}, 퀄리티 ${r.qualityScore}): 평판 -${v}`);
     }
   }
+  const finishes = event.bouts.filter((b) => b.result && isFinish(b.result.method) && b.result.qualityScore > 40).length;
+  if (finishes > 0) {
+    change += finishes * 0.5;
+    reasons.push(`피니시 ${finishes}회: 평판 +${finishes * 0.5}`);
+  }
   if (hype >= 80) {
     change += 1;
     reasons.push('흥행 대박 (Hype 80 이상): 평판 +1');
-  }
-  if (netProfit > 0) change += 0.5;
+  } else if (hype >= 65) change += 0.5;
+  if (netProfit > 2_000_000) change += 1;
+  else if (netProfit > 0) change += 0.5;
   else if (netProfit < -1_000_000) {
     change -= 1;
     reasons.push('대규모 적자: 평판 -1');
@@ -651,7 +658,7 @@ export function concludeEvent(
   const ranking = updateRankings(aftermath.fighters, event.bouts, event.id);
 
   const prestige = clamp(Math.round((promotion.prestige + financials.prestigeChange) * 10) / 10, 0, 100);
-  const ottDelta = clamp(financials.prestigeChange * 2 + financials.netProfit / 1_000_000, -5, 10);
+  const ottDelta = clamp(financials.prestigeChange * 1.5 + financials.netProfit / 2_000_000, -5, 6);
 
   const ledger: LedgerEntry[] = [
     { id: `${event.id}-rev`, week, category: 'EVENT_REVENUE', amount: financials.totalRevenue, description: `${event.name} 수익`, relatedId: event.id },

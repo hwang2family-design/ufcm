@@ -667,8 +667,8 @@ function calcQuality(ctx: Ctx, totalSec: number, isComeback: boolean): number {
     const margin = Math.abs(a.roundsWon - b.roundsWon);
     if (margin === ctx.roundWinners.length && sigPerMin < 8) q -= 6;
   }
-  if (control > 0.45) q -= (control - 0.45) * 70; // 눕혀놓기만 하는 경기
-  return Math.round(clamp(q, 1, 100));
+  if (control > 0.45) q -= Math.min(25, (control - 0.45) * 70); // 눕혀놓기만 하는 경기
+  return Math.round(clamp(q, 5, 100));
 }
 
 // ─────────────────────────────────────────────────────────────
