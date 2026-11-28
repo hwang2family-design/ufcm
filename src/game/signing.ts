@@ -4,14 +4,17 @@
 import type { GameState, ID } from '../types/game';
 import { addLedger, clone, pushInbox, signedFighters, usd } from './core';
 import { scoutReport } from '../engine/careerEngine';
+import { scoutingCost } from './staff';
+import { newsSigning } from './news';
 
 export function scoutFighter(state: GameState, fighterId: ID): GameState {
   const f = state.fighters[fighterId];
   if (!f || f.scouting.isScouted) return state;
-  if (state.promotion.funds < f.scouting.scoutingCost) throw new Error('스카우팅 비용이 부족합니다');
+  const cost = scoutingCost(state, f.scouting.scoutingCost);
+  if (state.promotion.funds < cost) throw new Error('스카우팅 비용이 부족합니다');
   const s = clone(state);
   const target = s.fighters[fighterId];
-  addLedger(s, 'SCOUTING', -target.scouting.scoutingCost, `${target.nameKo} 스카우팅`, target.id);
+  addLedger(s, 'SCOUTING', -cost, `${target.nameKo} 스카우팅`, target.id);
   target.scouting = { ...target.scouting, isScouted: true };
   const h = target.hiddenStats;
   pushInbox(s, {
@@ -47,6 +50,8 @@ export function signFighter(state: GameState, fighterId: ID): GameState {
     body: `${target.externalCareer?.title ?? target.nickname} ${target.nameKo}가 ${s.promotion.shortName}와 ${target.contract.fightsRemaining}경기 계약을 맺었습니다.\n파이트머니 ${usd(target.contract.fightMoney)}, 승리 수당 ${usd(target.contract.winBonus)}${target.contract.ppvSharePercent ? `, PPV 러닝개런티 ${target.contract.ppvSharePercent}%` : ''}.`,
     relatedFighterIds: [target.id],
   });
+
+  newsSigning(s, target);
 
   if (target.origin === 'RIVAL_MMA' || target.origin.startsWith('CROSSOVER')) {
     const complainer = signedFighters(s)

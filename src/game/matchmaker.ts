@@ -1,0 +1,361 @@
+/**
+ * 수석 매치메이커: 대회 일정 추천, 슬롯별 매치 추천 3종, 빈 슬롯 자동 편성, 대회 주간 긴급 대체 선수 선별
+ * 고용한 매치메이커의 능력치(매치메이킹·위기 대응)가 탐색 폭과 분석 정확도를 정합니다.
+ */
+import type { Bout, EventTier, FightEvent, Fighter, GameState, ID } from '../types/game';
+import { calculateBoutHype, calculateEventHype } from '../engine/financeEngine';
+import { analyzeMatchup } from '../engine/matchSimulator';
+import { overallRating } from '../engine/stats';
+import { canTakeShortNotice, getNextAvailableWeek, weeksIdle } from '../engine/readiness';
+import { rematchInfo } from '../engine/matchHistory';
+import { rankLabel, signedFighters } from './core';
+import { weekLabel } from './calendar';
+import {
+  bookedElsewhere,
+  cardSize,
+  createEvent,
+  defaultEventName,
+  FIGHT_NIGHT_MAX_CAPACITY,
+  findEvent,
+  MAX_UPCOMING_EVENTS,
+  MAX_WEEKS_AHEAD,
+  setBout,
+  unavailableReason,
+} from './eventPlanner';
+import { staffEffects, staffOf } from './staff';
+
+const ovr = (f: Fighter) => overallRating(f.stats);
+/** 빠른 승률 추정 (OVR 차이 로지스틱) — 후보를 좁힐 때만 사용, 최종 추천은 시뮬레이션 */
+const quickWinProb = (a: Fighter, b: Fighter) => 1 / (1 + Math.exp(-(ovr(a) - ovr(b)) * 1.15));
+const rankKey = (f: Fighter) => (f.rank === null ? 16 + (20 - ovr(f)) : f.rank);
+const STYLE_KO = { STRIKER: '타격가', WRESTLER: '레슬러', BJJ_SPECIALIST: '주짓떼로', ALL_ROUNDER: '올라운더' } as const;
+
+/** 매치메이커 이름 (없으면 대표가 직접) */
+export const matchmakerName = (s: GameState) => staffOf(s, 'MATCHMAKER')?.nameKo ?? null;
+
+// ─────────────────────────────────────────────────────────────
+// 1. 대회 일정 추천
+// ─────────────────────────────────────────────────────────────
+
+export interface ScheduleRecommendation {
+  week: number;
+  tier: EventTier;
+  venueId: ID;
+  name: string;
+  reasons: string[];
+  /** PPV 메인 이벤트로 바로 잡을 타이틀전 */
+  titleFight?: { championId: ID; challengerId: ID };
+}
+
+/** w주차에 출전 가능한 소속 선수 (회복·부상 끝, 다른 대회 미배정) */
+function readyBy(s: GameState, w: number, excludeEventId = ''): Fighter[] {
+  return signedFighters(s).filter((f) => {
+    if (f.status === 'NEGOTIATING' || f.status === 'RETIRED' || f.status === 'FREE_AGENT') return false;
+    if (f.status === 'INJURED' && (!f.injury || f.injury.sinceWeek + f.injury.weeksOut > w)) return false;
+    return getNextAvailableWeek(f, s.fightHistory) <= w && !bookedElsewhere(s, excludeEventId, f.id);
+  });
+}
+
+/** 출전 가능 인원과 타이틀 전선을 보고 다음 대회 일정·등급·경기장을 추천 */
+export function recommendSchedule(s: GameState): ScheduleRecommendation | { error: string } {
+  if (s.upcomingEvents.length >= MAX_UPCOMING_EVENTS) return { error: `계획표가 가득 찼습니다 (최대 ${MAX_UPCOMING_EVENTS}개)` };
+  const taken = new Set(s.upcomingEvents.map((e) => e.week));
+  const last = Math.max(s.currentWeek, ...s.upcomingEvents.map((e) => e.week));
+  const start = Math.max(s.currentWeek + 4, last + 3);
+  // 이미 계획된 대회의 빈 슬롯만큼은 선수를 남겨둬야 함
+  const reserved = s.upcomingEvents.filter((e) => e.status === 'PLANNING').reduce((n, e) => n + (cardSize(e.tier) - e.bouts.length) * 2, 0);
+  const champ = signedFighters(s).find((f) => f.rank === 0);
+  for (let w = start; w <= s.currentWeek + MAX_WEEKS_AHEAD; w++) {
+    if (taken.has(w)) continue;
+    const ready = readyBy(s, w);
+    const free = ready.length - reserved;
+    const champReady = champ && ready.some((f) => f.id === champ.id);
+    const challenger = champReady
+      ? ready.filter((f) => f.rank !== null && f.rank >= 1 && f.rank <= 5 && !rematchInfo(s.fightHistory, champ.id, f.id, w)?.penalty).sort((a, b) => a.rank! - b.rank!)[0]
+      : undefined;
+    const tier: EventTier | null = challenger && free >= 22 ? 'NUMBERED_PPV' : free >= 18 ? 'FIGHT_NIGHT' : null;
+    if (!tier) continue;
+    const venues = s.venues.filter((v) => v.prestigeRequired <= s.promotion.prestige && (tier === 'NUMBERED_PPV' || v.capacity <= FIGHT_NIGHT_MAX_CAPACITY));
+    if (!venues.length) continue;
+    const venue = [...venues].sort((a, b) => b.capacity - a.capacity)[0];
+    const reasons = [
+      `${weekLabel(s, w)} 기준 출전 가능 예상 ${ready.length}명${reserved ? ` (다른 대회 빈 슬롯 ${reserved}명분 제외 ${free}명)` : ''} → ${tier === 'NUMBERED_PPV' ? '10경기' : '8경기'} 편성 가능`,
+      champ
+        ? challenger
+          ? `타이틀전 가능: 챔피언 ${champ.nameKo} vs ${rankLabel(challenger.rank)} ${challenger.nameKo} → 넘버링 PPV 메인 이벤트로 바로 배정`
+          : champReady
+            ? `챔피언 ${champ.nameKo}의 마땅한 도전자(1~5위)가 이 시점에 준비되지 않아 파이트 나이트 권장`
+            : `챔피언 ${champ.nameKo}은 ${getNextAvailableWeek(champ, s.fightHistory)}주차 이후 복귀 → 그 전에는 파이트 나이트로 랭커 전선 정리`
+        : '챔피언 공석: 상위 랭커끼리 메인 이벤트',
+      last > s.currentWeek ? `직전 대회와 ${w - last}주 간격` : `${w - s.currentWeek}주 뒤 개최 (홍보·캠프 기간 확보)`,
+      `${venue.name} (${venue.capacity.toLocaleString('en-US')}석) · ${tier === 'NUMBERED_PPV' ? '평판으로 쓸 수 있는 가장 큰 경기장' : '파이트 나이트용 중소 경기장'}`,
+    ];
+    return {
+      week: w,
+      tier,
+      venueId: venue.id,
+      name: defaultEventName(s, tier),
+      reasons,
+      ...(challenger && tier === 'NUMBERED_PPV' ? { titleFight: { championId: champ!.id, challengerId: challenger.id } } : {}),
+    };
+  }
+  return { error: `앞으로 ${MAX_WEEKS_AHEAD}주 안에 8경기 이상을 채울 출전 가능 인원이 없습니다. 기존 대회의 빈 슬롯을 먼저 채우세요.` };
+}
+
+/** 추천 일정으로 대회 생성 (+ 타이틀전 메인 이벤트) */
+export function applyScheduleRecommendation(state: GameState): GameState {
+  const rec = recommendSchedule(state);
+  if ('error' in rec) throw new Error(rec.error);
+  let s = createEvent(state, { venueId: rec.venueId, week: rec.week, tier: rec.tier, name: rec.name });
+  const ev = s.upcomingEvents.find((e) => e.week === rec.week)!;
+  if (rec.titleFight) s = setBout(s, ev.id, 0, rec.titleFight.championId, rec.titleFight.challengerId);
+  return s;
+}
+
+// ─────────────────────────────────────────────────────────────
+// 2. 슬롯별 매치 추천 3종
+// ─────────────────────────────────────────────────────────────
+
+export type MatchRecKind = 'HYPE' | 'QUALITY' | 'PROTECT';
+export const MATCH_REC_KO: Record<MatchRecKind, string> = { HYPE: '흥행 극대화', QUALITY: '명경기 보장', PROTECT: '보호 육성' };
+
+export interface MatchRecommendation {
+  kind: MatchRecKind;
+  aId: ID;
+  bId: ID;
+  reason: string;
+  boutHype: number;
+  eventHypeBefore: number;
+  eventHypeAfter: number;
+  /** A 승률 (0~1, 시뮬레이션) */
+  winProbA: number;
+  finishChance: number;
+  warning?: string;
+}
+
+interface PairScore {
+  a: Fighter;
+  b: Fighter;
+  hype: number;
+  quality: number;
+  protect: number;
+}
+
+const finisher = (f: Fighter) => (f.stats.striking.punchPower + f.stats.grappling.submissionOffense) / 2;
+
+/** 이 슬롯에 넣을 수 있는 후보 선수 (매치메이커 탐색 폭만큼) */
+function slotPool(s: GameState, ev: FightEvent, order: number, width: number): Fighter[] {
+  const all = signedFighters(s).filter((f) => !unavailableReason(s, ev, f.id, order) && (order === 0 || f.rank !== 0));
+  // 관련성: 랭커·인기·장기 미출전·유망주 고르게
+  return all
+    .map((f) => ({ f, w: (f.rank !== null ? 30 - f.rank : 0) + f.popularity / 3 + weeksIdle(f, s.currentWeek) / 2 + Math.max(0, f.potential - ovr(f)) * 4 }))
+    .sort((x, y) => y.w - x.w)
+    .slice(0, width)
+    .map((x) => x.f);
+}
+
+export function recommendMatches(s: GameState, eventId: ID, order: number): MatchRecommendation[] {
+  const ev = findEvent(s, eventId);
+  if (!ev) return [];
+  const eff = staffEffects(s);
+  const pool = slotPool(s, ev, order, eff.searchWidth);
+  const title = (a: Fighter, b: Fighter) => order === 0 && (a.rank === 0 || b.rank === 0);
+  const pairs: PairScore[] = [];
+  for (let i = 0; i < pool.length; i++) {
+    for (let j = i + 1; j < pool.length; j++) {
+      const [a, b] = [pool[i], pool[j]];
+      if (rematchInfo(s.fightHistory, a.id, b.id, ev.week)?.penalty) continue;
+      const hype = calculateBoutHype(a, b, { isTitleFight: title(a, b) }).total;
+      const p = quickWinProb(a, b);
+      const close = 1 - Math.abs(p - 0.5) * 2;
+      const clash = a.style !== b.style && (a.style === 'STRIKER' || b.style === 'STRIKER') ? 5 : 0;
+      const quality = close * 50 + (ovr(a) + ovr(b)) * 1.3 + (finisher(a) + finisher(b)) * 0.6 + clash + (title(a, b) ? 6 : 0);
+      // 보호 육성: 잠재력 높은 젊은 선수가 65~85% 승률로 이길 만한 상대
+      let protect = -Infinity;
+      for (const [x, px] of [
+        [a, p],
+        [b, 1 - p],
+      ] as const) {
+        const room = x.potential - ovr(x);
+        if (x.age <= 27 && room >= 1 && (x.rank === null || x.rank >= 8) && px >= 0.6 && px <= 0.88) protect = Math.max(protect, room * 10 + (30 - x.age) + px * 20 - Math.abs(px - 0.74) * 40);
+      }
+      pairs.push({ a, b, hype, quality, protect });
+    }
+  }
+  if (!pairs.length) return [];
+
+  const used = new Set<string>();
+  const key = (p: PairScore) => [p.a.id, p.b.id].sort().join('|');
+  const pick = (score: (p: PairScore) => number) => {
+    const best = pairs.filter((p) => !used.has(key(p)) && Number.isFinite(score(p))).sort((x, y) => score(y) - score(x))[0];
+    if (best) used.add(key(best));
+    return best;
+  };
+  const hypePick = pick((p) => p.hype);
+  // 명경기: 점수 상위 후보를 짧게 시뮬레이션해서 실제로 박빙·피니시가 많은 대진을 고름
+  const qualityTop = pairs
+    .filter((p) => !used.has(key(p)))
+    .sort((x, y) => y.quality - x.quality)
+    .slice(0, 4)
+    .map((p) => {
+      const br = analyzeMatchup(p.a, p.b, 3, { samples: Math.max(20, Math.round(eff.analysisSamples / 3)) });
+      return { p, score: (1 - Math.abs(br.winProbabilityA - 0.5) * 2) * 60 + br.finishChance * 0.3 - br.boringRisk * 0.3 };
+    })
+    .sort((x, y) => y.score - x.score)[0]?.p;
+  if (qualityTop) used.add(key(qualityTop));
+  const picks: Array<[MatchRecKind, PairScore | undefined]> = [
+    ['HYPE', hypePick],
+    ['QUALITY', qualityTop],
+    ['PROTECT', pick((p) => p.protect)],
+  ];
+
+  const before = ev.hype.total;
+  const rounds = order === 0 || picks.some(([, p]) => p && title(p.a, p.b)) ? 5 : 3;
+  return picks
+    .filter((x): x is [MatchRecKind, PairScore] => Boolean(x[1]))
+    .map(([kind, p]) => {
+      // 보호 육성은 유망주를 A에 두고 보여줌
+      let [a, b] = [p.a, p.b];
+      if (kind === 'PROTECT' && !(a.potential - ovr(a) >= 1 && quickWinProb(a, b) >= 0.6)) [a, b] = [b, a];
+      const br = analyzeMatchup(a, b, order === 0 ? rounds : 3, { samples: eff.analysisSamples, history: s.fightHistory, week: ev.week });
+      let after = before;
+      try {
+        after = findEvent(setBout(s, eventId, order, a.id, b.id), eventId)!.hype.total;
+      } catch {
+        /* 슬롯 규칙 위반이면 추천에서 Hype 변화 없음 */
+      }
+      const reasons: string[] = [];
+      if (kind === 'HYPE') {
+        if (title(a, b)) reasons.push('타이틀전');
+        reasons.push(`인기도 ${Math.round(a.popularity)}·${Math.round(b.popularity)}`);
+        const riv = Math.max(a.rivalries[b.id] ?? 0, b.rivalries[a.id] ?? 0);
+        if (riv > 0) reasons.push(`라이벌 수치 ${Math.round(riv)}`);
+        if ([a, b].some((f) => f.personality === 'TRASH_TALKER' || f.personality === 'VILLAIN')) reasons.push('입담 좋은 선수');
+        if ([a, b].some((f) => f.record.streak >= 3)) reasons.push(`연승 중 (${[a, b].filter((f) => f.record.streak >= 3).map((f) => `${f.nameKo} ${f.record.streak}연승`).join(', ')})`);
+      } else if (kind === 'QUALITY') {
+        reasons.push(`종합 ${ovr(a).toFixed(1)} vs ${ovr(b).toFixed(1)}`);
+        const gap = Math.abs(br.winProbabilityA - 0.5);
+        reasons.push(`예상 승률 ${Math.round(br.winProbabilityA * 100)}:${Math.round((1 - br.winProbabilityA) * 100)}${gap <= 0.12 ? ' 박빙' : gap <= 0.22 ? ' 접전' : ''}`);
+        if (a.style !== b.style) reasons.push(`${STYLE_KO[a.style]} vs ${STYLE_KO[b.style]} 스타일 충돌`);
+        reasons.push(`피니시 가능성 ${br.finishChance}%`);
+      } else {
+        reasons.push(`${a.nameKo} (${a.age}세, 잠재 ${a.potential} / 현재 ${ovr(a).toFixed(1)}) 성장 기회`);
+        reasons.push(`상대 ${b.nameKo} 종합 ${ovr(b).toFixed(1)} · 예상 승률 ${Math.round(br.winProbabilityA * 100)}%`);
+        if (br.warnings.some((w) => w.startsWith(a.nameKo))) reasons.push('단, 약점 노출 위험 있음');
+      }
+      return {
+        kind,
+        aId: a.id,
+        bId: b.id,
+        reason: reasons.join(' · '),
+        boutHype: Math.round(calculateBoutHype(a, b, { isTitleFight: title(a, b) }).total),
+        eventHypeBefore: before,
+        eventHypeAfter: after,
+        winProbA: br.winProbabilityA,
+        finishChance: br.finishChance,
+        ...(br.warnings[0] ? { warning: br.warnings[0] } : {}),
+      };
+    });
+}
+
+// ─────────────────────────────────────────────────────────────
+// 3. 빈 슬롯 자동 편성
+// ─────────────────────────────────────────────────────────────
+
+export type AutoFillPreset = 'RANKING' | 'STAR_POWER' | 'PROSPECTS';
+export const AUTO_FILL_KO: Record<AutoFillPreset, { name: string; desc: string }> = {
+  RANKING: { name: '정석 랭킹순', desc: '챔피언 vs 최상위 도전자, 랭킹이 가까운 선수끼리' },
+  STAR_POWER: { name: '흥행·스타 파워 중심', desc: '인기·라이벌·입담으로 경기 Hype를 최대화' },
+  PROSPECTS: { name: '유망주·미출전자 해소', desc: '오래 못 뛴 선수와 성장 중인 유망주부터, 전력이 비슷한 상대와' },
+};
+
+/** 빈 슬롯을 프리셋 기준으로 채움 (쿨다운·부상·다른 대회 배정·최근 50주 재대결 회피). 채운 경기 수도 반환 */
+export function autoFillCard(state: GameState, eventId: ID, preset: AutoFillPreset): { state: GameState; filled: number } {
+  let t = state;
+  const ev0 = findEvent(t, eventId);
+  if (!ev0 || ev0.status !== 'PLANNING') throw new Error('편성 중인 대회가 아닙니다');
+  let filled = 0;
+  for (let order = 0; order < cardSize(ev0.tier); order++) {
+    const ev = findEvent(t, eventId)!;
+    if (ev.bouts.some((b) => b.order === order)) continue;
+    const pool = signedFighters(t).filter((f) => !unavailableReason(t, ev, f.id, order) && (order === 0 || f.rank !== 0));
+    if (pool.length < 2) break;
+    const fresh = (a: Fighter, b: Fighter) => !rematchInfo(t.fightHistory, a.id, b.id, ev.week)?.penalty;
+    const isTitle = (a: Fighter, b: Fighter) => order === 0 && (a.rank === 0 || b.rank === 0);
+    const idle = (f: Fighter) => weeksIdle(f, t.currentWeek);
+    const firstScore: Record<AutoFillPreset, (f: Fighter) => number> = {
+      RANKING: (f) => -rankKey(f),
+      STAR_POWER: (f) => f.popularity + (f.personality === 'TRASH_TALKER' || f.personality === 'VILLAIN' ? 8 : 0) + Math.max(0, f.record.streak) * 2,
+      PROSPECTS: (f) => idle(f) * 2 + (f.age <= 26 ? Math.max(0, f.potential - ovr(f)) * 8 : 0),
+    };
+    const pairScore: Record<AutoFillPreset, (a: Fighter, b: Fighter) => number> = {
+      RANKING: (a, b) => -Math.abs(rankKey(a) - rankKey(b)) - rankKey(b) * 0.1,
+      STAR_POWER: (a, b) => calculateBoutHype(a, b, { isTitleFight: isTitle(a, b) }).total,
+      PROSPECTS: (a, b) => -Math.abs(ovr(a) - ovr(b)) * 6 + idle(b) / 4,
+    };
+    const a = [...pool].sort((x, y) => firstScore[preset](y) - firstScore[preset](x))[0];
+    const rest = pool.filter((f) => f.id !== a.id && fresh(a, f));
+    if (!rest.length) continue;
+    const b = rest.sort((x, y) => pairScore[preset](a, y) - pairScore[preset](a, x))[0];
+    try {
+      t = setBout(t, eventId, order, a.id, b.id);
+      filled++;
+    } catch {
+      /* 규칙 위반 슬롯은 건너뜀 */
+    }
+  }
+  return { state: t, filled };
+}
+
+// ─────────────────────────────────────────────────────────────
+// 4. 대회 주간 긴급 대체 후보 3인
+// ─────────────────────────────────────────────────────────────
+
+export interface ReplacementOption {
+  fighter: Fighter;
+  hypeBefore: number;
+  hypeAfter: number;
+  delta: number;
+  note: string;
+}
+
+/** outId 대신 투입할 대체 선수 후보 (마지막 경기 3주 이상, 다른 대회 미배정, 같은 대회 미출전) */
+export function emergencyReplacements(s: GameState, ev: FightEvent, bout: Bout, outId: ID, n = 3): ReplacementOption[] {
+  const oppId = bout.fighterAId === outId ? bout.fighterBId : bout.fighterAId;
+  const opp = s.fighters[oppId];
+  const out = s.fighters[outId];
+  const inCard = new Set(ev.bouts.filter((b) => b.status !== 'CANCELLED').flatMap((b) => [b.fighterAId, b.fighterBId]));
+  const before = calculateEventHype(ev, s.fighters).total;
+  const crisis = staffEffects(s).crisisSkill;
+  const list = signedFighters(s)
+    .filter((x) => x.status === 'ACTIVE' && !inCard.has(x.id) && x.rank !== 0 && canTakeShortNotice(x, ev.week) && !bookedElsewhere(s, ev.id, x.id))
+    .map((x) => {
+      const trial: FightEvent = {
+        ...ev,
+        bouts: ev.bouts.map((b) =>
+          b.id === bout.id
+            ? { ...b, fighterAId: b.fighterAId === outId ? x.id : b.fighterAId, fighterBId: b.fighterBId === outId ? x.id : b.fighterBId, isShortNotice: true, isTitleFight: b.isTitleFight && (x.rank === 0 || opp.rank === 0) }
+            : b,
+        ),
+      };
+      const after = calculateEventHype(trial, s.fighters).total;
+      const rematch = rematchInfo(s.fightHistory, x.id, oppId, ev.week)?.penalty ?? 0;
+      const rankGap = Math.abs(rankKey(x) - rankKey(out));
+      const balance = Math.abs(ovr(x) - ovr(opp));
+      // 매치메이커 위기 대응이 높을수록 Hype·전력 균형까지 계산, 없으면 랭킹 근접순
+      const score = -rankGap * (1 - crisis * 0.7) + crisis * (after - before) * 0.8 - crisis * balance * 4 - rematch;
+      const note = [
+        `${rankLabel(x.rank)} · 종합 ${ovr(x).toFixed(1)} (상대 ${ovr(opp).toFixed(1)})`,
+        x.lastFightWeek !== null ? `마지막 경기 ${ev.week - x.lastFightWeek}주 전` : '',
+        rematch ? '재대결 (Hype 감점)' : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      return { fighter: x, hypeBefore: before, hypeAfter: after, delta: after - before, note, score };
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, n);
+  return list.map(({ fighter, hypeBefore, hypeAfter, delta, note }) => ({ fighter, hypeBefore, hypeAfter, delta, note }));
+}
+
+export const replacementLabel = (o: ReplacementOption) => `긴급 대체 투입: ${o.fighter.nameKo} (${rankLabel(o.fighter.rank)} · 예상 Hype ${o.delta >= 0 ? '+' : ''}${o.delta})`;

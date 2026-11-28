@@ -615,6 +615,7 @@ export type LedgerCategory =
   | 'SCOUTING'
   | 'SPONSORSHIP'
   | 'WEEKLY_OVERHEAD'
+  | 'STAFF_SALARY'
   | 'FINE_INCOME'
   | 'OTHER';
 
@@ -666,6 +667,8 @@ export type InboxCategory =
   | 'MEDIA' // 미디어/SNS 화제
   | 'TRAINING' // 훈련 캠프 리포트
   | 'CONTENDER_SERIES' // 신인 발굴 · 은퇴 등 시즌 순환
+  | 'STAFF' // 경영진·스태프 (계약 만료, 자동 위임 보고)
+  | 'AWARDS' // 연말 어워드
   | 'SYSTEM';
 
 /** 선택지가 게임 상태에 미치는 효과 (스토어가 해석) */
@@ -683,7 +686,10 @@ export type InboxEffect =
   | { type: 'COUNTER_OFFER'; fighterId: ID; changes: Partial<FighterContract>; successChance: number }
   | { type: 'RESOLVE_INCIDENT'; incidentId: ID; resolution: IncidentResolution; replacementFighterId?: ID }
   | { type: 'EVENT_HYPE'; eventId: ID; amount: number }
-  | { type: 'ADD_SPONSOR'; sponsor: Sponsor };
+  | { type: 'ADD_SPONSOR'; sponsor: Sponsor }
+  /** 스태프 재계약 (주급 변경 + 계약 주수 연장) / 계약 종료 */
+  | { type: 'RENEW_STAFF'; staffId: ID; weeklySalary: Money; contractWeeks: number }
+  | { type: 'RELEASE_STAFF'; staffId: ID };
 
 export interface InboxChoice {
   id: ID;
@@ -845,6 +851,10 @@ export interface FightHistoryEntry {
   isTitleFight: boolean;
   qualityScore: number;
   decisionType?: DecisionType;
+  /** 종료 라운드 내 경과 시간(초) (어워드 '올해의 피니시') */
+  endTimeSec?: number;
+  /** 경기 전 전력 차 기준 이변 지수 (0이면 이변 아님, '올해의 이변') */
+  upsetScore?: number;
 }
 
 export type GameOverReason = 'BANKRUPT' | 'OTT_DEAL_SIGNED';
@@ -878,6 +888,102 @@ export interface GameState {
   boutRequests: BoutRequest[];
   /** 아직 리포트로 보내지 않은 훈련 캠프 능력치 변화 (4주마다 받은편지함으로 묶어서 발송) */
   trainingLog?: Record<ID, Array<{ key: StatKey; delta: number }>>;
+  /** 고용한 경영진·스태프 (보직당 1명) */
+  staff: StaffMember[];
+  /** 고용 가능한 스태프 후보 */
+  staffPool: StaffMember[];
+  staffSettings: StaffSettings;
+  /** MMA 뉴스 기사 피드 (최신순) */
+  news: NewsArticle[];
+  /** 연말 어워드 기록 */
+  awards: AwardYear[];
+}
+
+// ─────────────────────────────────────────────────────────────
+// 10. 경영진 & 스태프
+// ─────────────────────────────────────────────────────────────
+
+/** 매치메이커 / 최고사업책임자 / 퍼포먼스 인스티튜트 감독 / 수석 스카우트 */
+export type StaffRole = 'MATCHMAKER' | 'CBO' | 'PI_DIRECTOR' | 'HEAD_SCOUT';
+
+/** 스태프 능력치 (1~20) */
+export interface StaffAttributes {
+  /** 대진 분석·추천 품질 */
+  matchmaking: Stat20;
+  /** 계약 협상·스폰서 영업 */
+  negotiation: Stat20;
+  /** 선수 성장 (훈련 캠프) */
+  development: Stat20;
+  /** 부상 관리·회복 */
+  medical: Stat20;
+  /** 유망주 발굴·스카우팅 */
+  scouting: Stat20;
+  /** 위기 대응 (대회 주간 이탈, 여론) */
+  crisisManagement: Stat20;
+}
+
+export interface StaffMember {
+  id: ID;
+  name: string;
+  nameKo: string;
+  role: StaffRole;
+  /** 유형 설명 (예: "강경 협상가형") */
+  archetype: string;
+  bio: string;
+  weeklySalary: Money;
+  /** 남은 계약 주수 */
+  contractWeeks: number;
+  attributes: StaffAttributes;
+}
+
+export interface StaffSettings {
+  /** 언랭커 재계약 협상을 CBO에게 자동 위임 */
+  autoDelegateUnrankedRenewals: boolean;
+}
+
+// ─────────────────────────────────────────────────────────────
+// 11. MMA 뉴스 & 어워드
+// ─────────────────────────────────────────────────────────────
+
+export type NewsCategory = 'EVENT_RESULT' | 'TITLE' | 'CALLOUT' | 'SIGNING' | 'INJURY' | 'WEIGHT_MISS' | 'AWARDS' | 'BUSINESS';
+
+export interface NewsComment {
+  author: string;
+  text: string;
+  likes: number;
+}
+
+export interface NewsArticle {
+  id: ID;
+  week: Week;
+  category: NewsCategory;
+  /** 가상 MMA 전문 매체 */
+  outlet: string;
+  headline: string;
+  body: string;
+  relatedFighterIds: ID[];
+  relatedEventId?: ID;
+  /** 팬 베스트 댓글 2~3개 */
+  comments: NewsComment[];
+  isRead: boolean;
+}
+
+export type AwardKind = 'FIGHTER' | 'FIGHT' | 'FINISH' | 'UPSET';
+
+export interface AwardEntry {
+  kind: AwardKind;
+  /** 수상자 (경기 부문은 두 선수) */
+  fighterIds: ID[];
+  boutId?: ID;
+  eventId?: ID;
+  summary: string;
+}
+
+export interface AwardYear {
+  /** 1년차 = 1~52주 */
+  year: number;
+  week: Week;
+  entries: AwardEntry[];
 }
 
 /** 선수 경기 요청 (계획표에 등록된 대회에 출전하고 싶다는 요청) */

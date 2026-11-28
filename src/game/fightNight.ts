@@ -1,14 +1,17 @@
 /**
  * 파이트 나이트: 대회 시작(전 경기 시뮬레이션) → UI 재생 → 정산 확정
  */
-import type { CommentaryResult, GameState, ID } from '../types/game';
+import type { CommentaryResult, Fighter, GameState, ID } from '../types/game';
 import { simulateEvent } from '../engine/matchSimulator';
 import { concludeEvent } from '../engine/financeEngine';
 import { describeChanges } from '../engine/careerEngine';
 import { deriveSeed } from '../engine/rng';
-import { clone, pushInbox, rankLabel, usd } from './core';
+import { addLedger, clone, pushInbox, rankLabel, usd } from './core';
+import { overallRating } from '../engine/stats';
+import { applyMedicalCare, staffEffects, staffOf } from './staff';
+import { newsAfterEvent } from './news';
 import { findEvent, recalcEvent } from './eventPlanner';
-import { Phrasebook, templateCommentary, resultLabel } from './narrativeTemplates';
+import { isUpset, Phrasebook, templateCommentary, resultLabel } from './narrativeTemplates';
 import { startPendingNegotiations } from './contracts';
 
 /**
@@ -76,6 +79,14 @@ export function finalizeFightNight(state: GameState, eventId: ID): GameState {
   const s = clone(state);
   s.fighters = done.fighters;
   s.promotion = done.promotion;
+  // 어워드용: 종료 시각과 이변 지수 (경기 전 상태 기준)
+  for (const h of done.history) {
+    const r = done.event.bouts.find((b) => b.id === h.boutId)?.result;
+    if (r) h.endTimeSec = r.endTimeSec;
+    const w = h.winnerId ? state.fighters[h.winnerId] : null;
+    const l = h.winnerId ? state.fighters[h.winnerId === h.fighterAId ? h.fighterBId : h.fighterAId] : null;
+    h.upsetScore = w && l && isUpset(w, l) ? upsetScore(w, l) : 0;
+  }
   s.fightHistory.push(...done.history);
   s.rankingChanges.push(...done.rankingChanges);
   for (const l of done.ledger) s.ledger.push(l);
@@ -104,9 +115,29 @@ export function finalizeFightNight(state: GameState, eventId: ID): GameState {
     relatedEventId: finished.id,
   });
 
+  // CBO 스폰서 영업 보너스
+  const eff = staffEffects(s);
+  const cbo = staffOf(s, 'CBO');
+  if (cbo && eff.sponsorBonus > 0 && fin.revenue.sponsorship > 0) {
+    const bonus = Math.round(fin.revenue.sponsorship * eff.sponsorBonus);
+    addLedger(s, 'SPONSORSHIP', bonus, `${finished.name} CBO ${cbo.nameKo} 스폰서 영업 보너스 (+${Math.round(eff.sponsorBonus * 100)}%)`, finished.id);
+    fin.notes.push(`CBO 스폰서 영업 보너스 +${usd(bonus)}`);
+  }
+
+  const pi = staffOf(s, 'PI_DIRECTOR');
   for (const i of done.injuries) {
+    const before = s.fighters[i.fighterId].injury?.weeksOut ?? i.injury.weeksOut;
+    applyMedicalCare(s, i.fighterId);
     const f = s.fighters[i.fighterId];
-    pushInbox(s, { category: 'INJURY', sender: '메디컬팀', priority: 'NORMAL', title: `${f.nameKo} 부상: ${i.injury.description}`, body: `${i.injury.weeksOut}주 동안 출전할 수 없습니다.`, relatedFighterIds: [f.id] });
+    const weeks = f.injury?.weeksOut ?? i.injury.weeksOut;
+    pushInbox(s, {
+      category: 'INJURY',
+      sender: '메디컬팀',
+      priority: 'NORMAL',
+      title: `${f.nameKo} 부상: ${i.injury.description}`,
+      body: `${weeks}주 동안 출전할 수 없습니다.${pi && weeks < before ? ` (PI 감독 ${pi.nameKo}의 재활 프로그램으로 ${before}주 → ${weeks}주)` : ''}`,
+      relatedFighterIds: [f.id],
+    });
   }
 
   // 성장·노쇠화 리포트 (한 통으로 묶음)
@@ -145,9 +176,20 @@ export function finalizeFightNight(state: GameState, eventId: ID): GameState {
     });
   }
 
+  // 뉴스 기사: 대회 결과·타이틀·콜아웃
+  newsAfterEvent(s, finished, state.fighters);
+
   // 계약 경기를 모두 치른 선수는 즉시 재계약 협상 (NEGOTIATING)
   startPendingNegotiations(s);
 
   if (s.promotion.funds < 0) s.gameOver = 'BANKRUPT';
   return s;
+}
+
+/** 이변 지수: 패자가 종합 능력·랭킹에서 얼마나 앞섰는지 (1 이상) */
+function upsetScore(w: Fighter, l: Fighter): number {
+  let v = Math.max(0, overallRating(l.stats) - overallRating(w.stats)) * 10;
+  if (l.rank === 0 && w.rank !== 0) v += 10;
+  if (l.rank !== null) v += w.rank === null ? Math.max(0, 16 - l.rank) / 2 : Math.max(0, w.rank - l.rank) / 2;
+  return Math.max(1, Math.round(v * 10) / 10);
 }

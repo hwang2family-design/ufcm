@@ -4,14 +4,18 @@
 import type { FightEvent, FightWeekIncident, GameState, InboxChoice } from '../types/game';
 import { tickInjuries } from '../engine/financeEngine';
 import { describeChanges, missedWeightChance, recoveryWeeks, TRAINING_KO, trainingInjuryChance, weeklyTraining } from '../engine/careerEngine';
-import { addLedger, clone, newId, pushInbox, rankLabel, signedFighters, usd, weekRng } from './core';
+import { addLedger, clone, newId, pendingDecisions, pushInbox, rankLabel, signedFighters, usd, weekRng } from './core';
+import { applyMedicalCare, staffEffects, staffOf, staffWeekly } from './staff';
+import { emergencyReplacements, replacementLabel } from './matchmaker';
+import { newsCallout, newsIncident } from './news';
+import { yearEndAwards } from './awards';
 import { recalcEvent } from './eventPlanner';
 import { expireInbox } from './inbox';
 import { startPendingNegotiations } from './contracts';
 import { seasonCycle } from './contenders';
 import { generateBoutRequests } from './boutRequests';
 import { bookedElsewhere } from './eventPlanner';
-import { canTakeShortNotice, REST_CONFIG, weeksIdle } from '../engine/readiness';
+import { REST_CONFIG, weeksIdle } from '../engine/readiness';
 import { pickCalloutTarget } from '../engine/matchHistory';
 import { weekLabelShort } from './calendar';
 
@@ -27,12 +31,16 @@ export const eventToday = (s: GameState): FightEvent | undefined =>
 export function advanceWeek(state: GameState): GameState {
   if (state.gameOver) return state;
   if (eventToday(state)) throw new Error('오늘은 대회날입니다. 파이트 나이트를 먼저 진행하세요');
+  const pending = pendingDecisions(state).length;
+  if (pending) throw new Error(`응답이 필요한 메시지가 ${pending}건 있습니다. 받은편지함에서 먼저 결정해 주세요`);
 
   const s = clone(state);
   s.currentWeek += 1;
 
   // 1. 고정비
-  addLedger(s, 'WEEKLY_OVERHEAD', -s.promotion.weeklyOverhead, '주간 운영비 (사무실·스태프)');
+  addLedger(s, 'WEEKLY_OVERHEAD', -s.promotion.weeklyOverhead, '주간 운영비 (사무실·현장 인력)');
+  // 1-1. 경영진·스태프 주급, 계약 만료 관리
+  staffWeekly(s);
 
   // 2. 부상 회복
   const inj = tickInjuries(s.fighters, s.currentWeek);
@@ -45,6 +53,8 @@ export function advanceWeek(state: GameState): GameState {
   if (s.currentWeek > 1 && (s.currentWeek - 1) % 52 === 0) {
     for (const f of Object.values(s.fighters)) f.age += 1;
   }
+  // 2-1-1. 연말 어워드 (52주마다)
+  yearEndAwards(s);
 
   // 2-2. 훈련 캠프: 소속 선수 주간 훈련 (성장·크로스오버 적응·노쇠화)
   trainingCamp(s);
@@ -110,7 +120,6 @@ const INJURY_REASONS = ['훈련 중 무릎 부상', '스파링 중 안와 골절
 
 function rollIncidents(s: GameState, ev: FightEvent) {
   const rng = weekRng(s, `incident:${ev.id}`);
-  const inCard = new Set(ev.bouts.flatMap((b) => [b.fighterAId, b.fighterBId]));
 
   for (const bout of ev.bouts) {
     if (bout.status !== 'SCHEDULED') continue;
@@ -132,34 +141,37 @@ function rollIncidents(s: GameState, ev: FightEvent) {
       };
       ev.incidents.push(incident);
 
-      let choices: InboxChoice[];
       if (type === 'INJURY') {
         f.status = 'INJURED';
         f.injury = { description: incident.description, weeksOut: recoveryWeeks(rng.int(3, 8), f), sinceWeek: s.currentWeek };
-        const myRank = f.rank ?? 20;
-        // 긴급 대체: 마지막 경기 후 3주 이상 지난 선수 (정규 회복 기간 전이라도 Short Notice로 가능), 다른 대회 미배정
-        const candidates = signedFighters(s)
-          .filter((x) => x.status === 'ACTIVE' && !inCard.has(x.id) && x.rank !== 0 && canTakeShortNotice(x, ev.week) && !bookedElsewhere(s, ev.id, x.id))
-          .sort((a, b) => Math.abs((a.rank ?? 20) - myRank) - Math.abs((b.rank ?? 20) - myRank))
-          .slice(0, 3);
-        choices = candidates.map((c) => ({
-          id: `rep-${c.id}`,
-          label: `${c.nameKo} (${rankLabel(c.rank)}) 긴급 투입`,
-          description: '준비 기간이 짧아 체력이 떨어진 상태로 싸웁니다. Hype 감소.',
-          effects: [{ type: 'RESOLVE_INCIDENT', incidentId: incident.id, resolution: 'SHORT_NOTICE_REPLACEMENT', replacementFighterId: c.id }],
-        }));
-        choices.push({ id: 'cancel', label: '경기 취소', description: '이 경기를 카드에서 뺍니다.', effects: [{ type: 'RESOLVE_INCIDENT', incidentId: incident.id, resolution: 'BOUT_CANCELLED' }] });
-      } else {
-        choices = [
-          {
-            id: 'catch',
-            label: '캐치웨이트로 강행 (벌금 20%)',
-            description: '파이트머니 20%를 벌금으로 걷고 경기를 진행합니다. 타이틀전이면 벨트는 걸리지 않습니다.',
-            effects: [{ type: 'RESOLVE_INCIDENT', incidentId: incident.id, resolution: 'CATCHWEIGHT' }],
-          },
-          { id: 'cancel', label: '경기 취소', effects: [{ type: 'RESOLVE_INCIDENT', incidentId: incident.id, resolution: 'BOUT_CANCELLED' }] },
-        ];
+        applyMedicalCare(s, f.id); // PI 감독 메디컬
       }
+      // 수석 매치메이커의 긴급 대체 후보 3인 (마지막 경기 후 3주+, 다른 대회 미배정, 예상 Hype 변화 계산)
+      const reps = emergencyReplacements(s, ev, bout, fid, 3);
+      const mm = staffOf(s, 'MATCHMAKER');
+      const repChoices: InboxChoice[] = reps.map((o) => ({
+        id: `rep-${o.fighter.id}`,
+        label: replacementLabel(o),
+        description: `${o.note}. 준비 기간이 짧아 체력이 떨어진 상태로 싸웁니다.`,
+        effects: [{ type: 'RESOLVE_INCIDENT', incidentId: incident.id, resolution: 'SHORT_NOTICE_REPLACEMENT', replacementFighterId: o.fighter.id }],
+      }));
+      const choices: InboxChoice[] =
+        type === 'INJURY'
+          ? [...repChoices, { id: 'cancel', label: '경기 취소', description: '이 경기를 카드에서 뺍니다.', effects: [{ type: 'RESOLVE_INCIDENT', incidentId: incident.id, resolution: 'BOUT_CANCELLED' }] }]
+          : [
+              {
+                id: 'catch',
+                label: '캐치웨이트로 강행 (벌금 20%)',
+                description: '파이트머니 20%를 벌금으로 걷고 경기를 진행합니다. 타이틀전이면 벨트는 걸리지 않습니다.',
+                effects: [{ type: 'RESOLVE_INCIDENT', incidentId: incident.id, resolution: 'CATCHWEIGHT' }],
+              },
+              ...repChoices,
+              { id: 'cancel', label: '경기 취소', effects: [{ type: 'RESOLVE_INCIDENT', incidentId: incident.id, resolution: 'BOUT_CANCELLED' }] },
+            ];
+      const mmLine = reps.length
+        ? `\n${mm ? `수석 매치메이커 ${mm.nameKo}` : '매치메이킹 팀'}이 출전 가능한 대체 후보 ${reps.length}명을 골랐습니다.`
+        : '\n지금 투입할 수 있는 대체 선수가 없습니다.';
+      newsIncident(s, ev, f, opponent, type, incident.description);
 
       pushInbox(s, {
         category: 'FIGHT_WEEK',
@@ -168,8 +180,8 @@ function rollIncidents(s: GameState, ev: FightEvent) {
         title: type === 'INJURY' ? `[긴급] ${f.nameKo} 부상 이탈: ${incident.description}` : `[긴급] ${f.nameKo} 계체 실패`,
         body:
           type === 'INJURY'
-            ? `${ev.name}의 ${f.nameKo} vs ${opponent.nameKo} 경기가 위기입니다. 대체 선수를 투입할지, 경기를 취소할지 결정해 주세요.`
-            : `${f.nameKo}가 ${incident.description}했습니다. ${opponent.nameKo} 측은 일단 경기를 받겠다는 입장입니다.`,
+            ? `${ev.name}의 ${f.nameKo} vs ${opponent.nameKo} 경기가 위기입니다. 대체 선수를 투입할지, 경기를 취소할지 결정해 주세요.${mmLine}`
+            : `${f.nameKo}가 ${incident.description}했습니다. ${opponent.nameKo} 측은 일단 경기를 받겠다는 입장입니다. 캐치웨이트로 강행하거나 ${f.nameKo} 대신 대체 선수를 넣을 수 있습니다.${mmLine}`,
         relatedFighterIds: [fid, opponent.id],
         relatedEventId: ev.id,
         expiresWeek: ev.week - 1,
@@ -188,8 +200,9 @@ function rollIncidents(s: GameState, ev: FightEvent) {
 function trainingCamp(s: GameState) {
   const rng = weekRng(s, 'training');
   const log = (s.trainingLog ??= {});
+  const growth = staffEffects(s).growthMult; // PI 감독 육성 능력
   for (const f of signedFighters(s)) {
-    const r = weeklyTraining(f, rng);
+    const r = weeklyTraining(f, rng, growth);
     s.fighters[f.id] = r.fighter;
     if (!r.changes.length) continue;
     const list = (log[f.id] ??= []);
@@ -238,6 +251,7 @@ function randomEvents(s: GameState) {
     if (pick) {
       const target = pick.target;
       const why = pick.reason === 'RANK_UP' ? '나를 피하고 있다' : pick.reason === 'OUTSIDE_STAR' ? '밖에서 온 스타라고 대접받는데, 진짜 실력은 내가 확인해 주지' : '우리 사이엔 정리할 게 남았다';
+      newsCallout(s, caller, target, `${target.nameKo}, ${why}`);
       pushInbox(s, {
         category: 'CALLOUT',
         sender: 'SNS 모니터링',

@@ -8,7 +8,7 @@
  */
 import { loadBuiltinRoster } from '../src/data/roster';
 import { createNewGame } from '../src/game/newGame';
-import { activeEvent, announceEvent, cardSize, createEvent, defaultEventName, hasHypePenalty, mediaBrawlers, runMediaDay, setBout, unavailableReason } from '../src/game/eventPlanner';
+import { activeEvent, announceEvent, cardSize, createEvent, defaultEventName, findEvent, hasHypePenalty, mediaBrawlers, runMediaDay, setBout, unavailableReason, validateEvent } from '../src/game/eventPlanner';
 import { startFightNight } from '../src/game/fightNight';
 import { advanceWeek } from '../src/game/weekly';
 import { setTrainingFocus } from '../src/game/training';
@@ -19,7 +19,14 @@ import { canTakeShortNotice, getNextAvailableWeek, REST_CONFIG, restWeeksAfter }
 import { haveFought, pickCalloutTarget, REMATCH_CONFIG, rematchInfo } from '../src/engine/matchHistory';
 import { acceptBoutRequest, declineBoutRequest, generateBoutRequests, REQUEST_CONFIG } from '../src/game/boutRequests';
 import { DEFAULT_START_DATE, weekLabel, weekToDateString } from '../src/game/calendar';
-import { autoBook, autoPlayWeek, newStats } from './autoPlayer';
+import { autoBook, autoPlayWeek, newStats, nextWeek } from './autoPlayer';
+import { applyMedicalCare, fireStaff, hireStaff, scoutingCost, setAutoDelegate, STAFF_CONFIG, STAFF_ROLES, staffEffects, staffOf } from '../src/game/staff';
+import { negotiationDemand, startPendingNegotiations } from '../src/game/contracts';
+import { pendingDecisions } from '../src/game/core';
+import { applyScheduleRecommendation, autoFillCard, emergencyReplacements, MATCH_REC_KO, recommendMatches, recommendSchedule, replacementLabel } from '../src/game/matchmaker';
+import { pickAwards, yearEndAwards } from '../src/game/awards';
+import { weeklyTraining } from '../src/engine/careerEngine';
+import { createRng } from '../src/engine/rng';
 import { STANCE_INFO } from '../src/game/narrativeTemplates';
 import { overallRating } from '../src/engine/stats';
 import type { FightHistoryEntry, GameState, MediaStance, TrainingFocus } from '../src/types/game';
@@ -262,6 +269,16 @@ for (const roster of ['ufc-lw', 'ufa-fictional'] as const) {
   ok(grown.length > 0 && grown.reduce((a, b) => a + b, 0) / grown.length > 0, '영입한 유망주 평균 성장');
   console.log(`  영입 유망주 ${grown.length}명 평균 OVR ${grown.length ? (grown.reduce((a, b) => a + b, 0) / grown.length >= 0 ? '+' : '') : ''}${grown.length ? (grown.reduce((a, b) => a + b, 0) / grown.length).toFixed(2) : '-'}`);
   console.log(`  OVR 변화: 26세 이하 ${young >= 0 ? '+' : ''}${young.toFixed(2)}, 34세 이상 ${old >= 0 ? '+' : ''}${old.toFixed(2)}`);
+  // 뉴스·어워드·긴급 대체 (3년 운영 결과)
+  const newsTexts = s.news.flatMap((n) => [n.headline, n.body, ...n.comments.map((c) => c.text)]);
+  ok(newsTexts.every((x) => x && !BAD.test(x)), `뉴스 미치환 변수 없음 → ${newsTexts.find((x) => BAD.test(x))}`);
+  ok(s.news.every((n) => n.comments.length >= 2 && n.comments.length <= 3), '기사마다 베스트 댓글 2~3개');
+  const newsCats = new Set(s.news.map((n) => n.category));
+  ok(['EVENT_RESULT', 'CALLOUT', 'AWARDS'].every((c) => newsCats.has(c as never)), `뉴스 카테고리 (${[...newsCats].join(', ')})`);
+  ok(s.awards.length === 2 && s.awards.every((a) => a.entries.length >= 3), `연말 어워드 2회 (${s.awards.map((a) => `${a.year}년차 ${a.entries.length}부문`).join(', ')})`);
+  const fwMsgs = s.inbox.filter((m) => m.category === 'FIGHT_WEEK' && m.choices?.some((c) => c.id.startsWith('rep-')));
+  ok(fwMsgs.every((m) => m.choices!.filter((c) => c.id.startsWith('rep-')).length <= 3 && m.choices!.filter((c) => c.id.startsWith('rep-')).every((c) => c.label.startsWith('긴급 대체 투입:'))), '대회 주간 긴급 대체 선택지 최대 3개');
+  console.log(`  뉴스 ${s.news.length}건 (${[...newsCats].join(', ')}) · 어워드 ${s.awards.map((a) => a.entries.map((e) => `${e.kind}:${e.summary.split(' ')[0]}`).join(' ')).join(' / ')} · 긴급 대체 메일 ${fwMsgs.length}건`);
 }
 
 // ─── 5. 캘린더·대회 등급·출전 간격·경기 요청·재대결·콜아웃 ──────────
@@ -325,7 +342,7 @@ for (const roster of ['ufc-lw', 'ufa-fictional'] as const) {
   let idle = createNewGame(78, loadBuiltinRoster('ufc-lw'));
   const lazy = signedFighters(idle).find((f) => f.status === 'ACTIVE' && f.rank !== 0)!;
   idle = { ...idle, fighters: { ...idle.fighters, [lazy.id]: { ...lazy, lastFightWeek: -22, morale: 70 } } };
-  for (let i = 0; i < 4; i++) idle = advanceWeek(idle);
+  for (let i = 0; i < 4; i++) idle = nextWeek(idle);
   ok(idle.fighters[lazy.id].morale < 70, `24주+ 미출전 사기 하락 (70 → ${idle.fighters[lazy.id].morale})`);
   ok(idle.inbox.some((m) => m.category === 'AGENT_DEMAND' && m.relatedFighterIds.includes(lazy.id)), '장기 미출전 불만 메일');
 
@@ -333,7 +350,7 @@ for (const roster of ['ufc-lw', 'ufa-fictional'] as const) {
   let rq = createNewGame(79, loadBuiltinRoster('ufc-lw'));
   rq = createEvent(rq, { venueId: venue.id, week: 10, tier: 'NUMBERED_PPV' });
   rq = createEvent(rq, { venueId: venue.id, week: 14, tier: 'FIGHT_NIGHT' });
-  rq = advanceWeek(rq);
+  rq = nextWeek(rq);
   const reqs = rq.boutRequests.filter((x) => x.status === 'PENDING');
   ok(reqs.length >= REQUEST_CONFIG.perWeek[0] && reqs.length <= REQUEST_CONFIG.perWeek[1], `주간 경기 요청 2~4건 (${reqs.length}건)`);
   ok(reqs.every((x) => rq.fighters[x.fighterId].rank !== 0 && rq.upcomingEvents.some((e) => e.id === x.targetEventId)), '요청은 계획된 대회 대상 (챔피언 제외)');
@@ -356,7 +373,7 @@ for (const roster of ['ufc-lw', 'ufa-fictional'] as const) {
   }
   const reqTypes = new Set<string>();
   for (let i = 0; i < 6; i++) {
-    rq = advanceWeek(rq);
+    rq = nextWeek(rq);
     for (const x of rq.boutRequests) reqTypes.add(x.requestType);
   }
   ok(generateBoutRequests !== undefined, '요청 생성기');
@@ -399,6 +416,139 @@ for (const roster of ['ufc-lw', 'ufa-fictional'] as const) {
   n = { ...n, currentWeek: fe.week };
   n = startFightNight(n, fe.id);
   ok(n.upcomingEvents[0].bouts.filter((x) => x.result).length === 8, '8경기 모두 결과');
+}
+
+// ─── 6. 스태프·매치메이커 추천·뉴스·필수 응답·긴급 대체·어워드 ───────────
+{
+  // 스태프
+  let g = createNewGame(90, loadBuiltinRoster('ufc-lw'));
+  ok(g.staff.length === 1 && g.staff[0].role === 'MATCHMAKER', '시작 스태프: 신예 매치메이커 1명');
+  ok(STAFF_ROLES.every((r) => g.staffPool.filter((x) => x.role === r).length >= 3), '보직별 후보 3~4명');
+  ok([...g.staff, ...g.staffPool].every((m) => Object.values(m.attributes).every((v) => v >= 1 && v <= 20)), '스태프 능력치 1~20');
+  const funds0 = g.promotion.funds;
+  g = hireStaff(g, 'st-cbo-fiske');
+  ok(staffOf(g, 'CBO')?.id === 'st-cbo-fiske' && Math.round(funds0 - g.promotion.funds) === 12_000 * STAFF_CONFIG.signingWeeks, 'CBO 고용 + 계약금');
+  const eff = staffEffects(g);
+  ok(eff.contractDiscount > 0.1 && eff.sponsorBonus > 0.1, `CBO 효과: 재계약 할인 ${eff.contractDiscount}, 스폰서 +${eff.sponsorBonus}`);
+  const ranked = rankedList(g).find((f) => f.rank === 3)!;
+  ok(negotiationDemand(ranked, eff.contractDiscount).fightMoney! < negotiationDemand(ranked).fightMoney!, 'CBO 할인으로 요구 파이트머니 감소');
+  // 언랭커 자동 위임
+  g = setAutoDelegate(g, true);
+  const nr = signedFighters(g).find((f) => f.rank === null && f.status === 'ACTIVE')!;
+  const rk = signedFighters(g).find((f) => f.rank !== null && f.rank > 0 && f.status === 'ACTIVE')!;
+  const neg = structuredClone(g);
+  neg.fighters[nr.id].contract.fightsRemaining = 0;
+  neg.fighters[rk.id].contract.fightsRemaining = 0;
+  startPendingNegotiations(neg);
+  ok(neg.fighters[nr.id].status === 'ACTIVE' && neg.fighters[nr.id].contract.fightsRemaining === 4, '언랭커 재계약 CBO 자동 위임');
+  ok(neg.inbox.some((m) => m.category === 'STAFF' && m.title.includes('[자동 위임]') && !m.choices), '자동 위임 보고 (응답 불필요)');
+  ok(neg.fighters[rk.id].status === 'NEGOTIATING' && pendingDecisions(neg).some((m) => m.relatedFighterIds.includes(rk.id)), '랭커는 직접 협상');
+  // 필수 응답: 결정 안 한 메시지가 있으면 주간 진행 불가
+  let blocked = false;
+  try {
+    advanceWeek(neg);
+  } catch (e) {
+    blocked = /응답이 필요한 메시지/.test((e as Error).message);
+  }
+  ok(blocked, '필수 응답 메시지가 있으면 advanceWeek 차단');
+  ok(nextWeek(neg).currentWeek === neg.currentWeek + 1, '응답 후 주간 진행');
+  // 주급·해고
+  const w = nextWeek(g);
+  ok(w.ledger.some((l) => l.category === 'STAFF_SALARY' && l.description.startsWith('스태프 주급') && l.amount === -(3_000 + 12_000)), '스태프 주급 지급');
+  const fired = fireStaff(g, 'st-cbo-fiske');
+  ok(!staffOf(fired, 'CBO') && fired.staffPool.some((x) => x.id === 'st-cbo-fiske') && fired.promotion.funds < g.promotion.funds, '해고 + 위약금');
+  // 계약 만료 4주 전 재계약 메일
+  let ct = structuredClone(g);
+  ct.staff.find((x) => x.role === 'CBO')!.contractWeeks = STAFF_CONFIG.renewalNoticeWeeks + 1;
+  ct = nextWeek(ct);
+  ok(ct.inbox.some((m) => m.category === 'STAFF' && m.choices?.some((c) => c.id === 'renew')), '스태프 계약 만료 전 재계약 메일');
+  // PI 감독: 성장 배수·회복 단축
+  g = hireStaff(hireStaff(g, 'st-pi-brennan'), 'st-sc-sokolov');
+  const e2 = staffEffects(g);
+  ok(e2.growthMult > 1.3 && e2.recoveryCut > 0.2, `PI 감독: 성장 x${e2.growthMult}, 회복 -${Math.round(e2.recoveryCut * 100)}%`);
+  const young = signedFighters(g).filter((f) => f.age <= 25 && f.potential - overallRating(f.stats) > 1.5)[0];
+  if (young) {
+    const grow = (mult: number) => {
+      let f = young;
+      const rng = createRng(5);
+      for (let i = 0; i < 52; i++) f = weeklyTraining(f, rng, mult).fighter;
+      return overallRating(f.stats);
+    };
+    ok(grow(e2.growthMult) >= grow(1), `PI 감독 육성 보너스 (${grow(1).toFixed(2)} → ${grow(e2.growthMult).toFixed(2)})`);
+  }
+  const inj = structuredClone(g);
+  inj.fighters[rk.id].injury = { description: 'x', weeksOut: 10, sinceWeek: inj.currentWeek };
+  applyMedicalCare(inj, rk.id);
+  ok(inj.fighters[rk.id].injury!.weeksOut < 10, `메디컬 회복 단축 (10 → ${inj.fighters[rk.id].injury!.weeksOut}주)`);
+  // 수석 스카우트: 비용 할인·유망주 추가
+  ok(scoutingCost(g, 15_000) < 15_000 * 0.6, `스카우팅 비용 할인 ($15,000 → $${scoutingCost(g, 15_000)})`);
+  const fa0 = g.freeAgentIds.length;
+  let sc = { ...g, currentWeek: 11 };
+  sc = nextWeek(sc);
+  ok(sc.freeAgentIds.length - fa0 >= 3, `스카우트 15+: 컨텐더 시리즈 유망주 3~4명 (${sc.freeAgentIds.length - fa0}명)`);
+
+  // 매치메이커: 일정 추천 → 생성
+  let m = createNewGame(91, loadBuiltinRoster('ufc-lw'));
+  const rec = recommendSchedule(m);
+  ok(!('error' in rec) && rec.reasons.length >= 3, `대회 일정 추천 (${'error' in rec ? rec.error : `${rec.tier} ${rec.week}주차`})`);
+  m = applyScheduleRecommendation(m);
+  const recEv = m.upcomingEvents[0];
+  ok(recEv && !('error' in rec) && recEv.week === rec.week && recEv.tier === rec.tier, '추천 일정으로 대회 생성');
+  if (!('error' in rec) && rec.titleFight) ok(recEv.bouts[0]?.isTitleFight, 'PPV 추천은 타이틀전 메인 이벤트 자동 배정');
+  // 슬롯별 매치 추천 3종
+  const t0 = Date.now();
+  const recs = recommendMatches(m, recEv.id, 2);
+  const ms = Date.now() - t0;
+  ok(recs.length === 3 && new Set(recs.map((r) => r.kind)).size === 3, `매치 추천 3종 (${recs.map((r) => r.kind).join(',')})`);
+  ok(new Set(recs.map((r) => [r.aId, r.bId].sort().join())).size === 3, '추천 대진 중복 없음');
+  for (const r of recs) {
+    ok(!rematchInfo(m.fightHistory, r.aId, r.bId, recEv.week)?.penalty, '추천은 재대결 아님');
+    ok(r.winProbA >= 0 && r.winProbA <= 1 && r.reason.length > 0, '추천 사유·승률');
+    const applied = setBout(m, recEv.id, 2, r.aId, r.bId);
+    ok(findEvent(applied, recEv.id)!.hype.total === r.eventHypeAfter, '추천 적용 시 예상 Hype 일치');
+  }
+  const prot = recs.find((r) => r.kind === 'PROTECT');
+  if (prot) ok(prot.winProbA >= 0.45, `보호 육성: 유망주 승률 ${Math.round(prot.winProbA * 100)}%`);
+  console.log(`  매치 추천 ${ms}ms: ${recs.map((r) => `[${MATCH_REC_KO[r.kind]}] ${m.fighters[r.aId].nameKo} vs ${m.fighters[r.bId].nameKo} (${r.reason})`).join(' / ')}`);
+  // 빈 슬롯 자동 편성 프리셋 3종
+  for (const preset of ['RANKING', 'STAR_POWER', 'PROSPECTS'] as const) {
+    const r = autoFillCard(m, recEv.id, preset);
+    const fe = findEvent(r.state, recEv.id)!;
+    ok(fe.bouts.length === cardSize(fe.tier) && validateEvent(r.state, fe).length === 0, `자동 편성 ${preset}: ${fe.bouts.length}경기, 검증 통과`);
+    ok(fe.bouts.every((b) => !b.rematchPenalty), `자동 편성 ${preset}: 재대결 없음`);
+    if (preset === 'RANKING') ok(fe.bouts[0].isTitleFight, '정석 랭킹순: 메인은 타이틀전');
+  }
+
+  // 긴급 대체 후보 3인
+  let fw = createNewGame(92, loadBuiltinRoster('ufc-lw'));
+  fw = bookCard(fw, fw.currentWeek + 12);
+  const fev = activeEvent(fw)!;
+  const target = fev.bouts[3];
+  const reps = emergencyReplacements(fw, fev, target, target.fighterAId);
+  ok(reps.length === 3, `긴급 대체 후보 3명 (${reps.length})`);
+  const card = new Set(fev.bouts.flatMap((b) => [b.fighterAId, b.fighterBId]));
+  ok(reps.every((o) => !card.has(o.fighter.id) && o.fighter.rank !== 0), '대체 후보는 이 카드 밖 선수');
+  ok(reps.every((o) => /^긴급 대체 투입: .+ \((#\d+|NR) · 예상 Hype [+-]\d+\)$/.test(replacementLabel(o))), `버튼 문구 (${reps[0] && replacementLabel(reps[0])})`);
+
+  // 어워드 (가상 기록으로 선정 규칙 확인)
+  const aw = structuredClone(fw);
+  const [p1, p2, p3] = rankedList(aw).filter((f) => f.rank !== 0);
+  const H = (o: Partial<FightHistoryEntry>): FightHistoryEntry => ({ eventId: 'e', boutId: 'b', week: 10, fighterAId: p1.id, fighterBId: p2.id, winnerId: p1.id, method: 'DECISION', endRound: 3, isTitleFight: false, qualityScore: 60, ...o });
+  aw.fightHistory = [
+    H({ boutId: 'b1', qualityScore: 95 }),
+    H({ boutId: 'b2', fighterBId: p3.id, method: 'KO_TKO', endRound: 1, endTimeSec: 12 }),
+    H({ boutId: 'b3', fighterAId: p3.id, fighterBId: p2.id, winnerId: p3.id, upsetScore: 14 }),
+  ];
+  const picks = pickAwards(aw, 1, 52);
+  const kinds = Object.fromEntries(picks.map((x) => [x.kind, x]));
+  ok(kinds.FIGHTER?.fighterIds[0] === p1.id && kinds.FIGHT?.boutId === 'b1' && kinds.FINISH?.boutId === 'b2' && kinds.UPSET?.boutId === 'b3', '어워드 4부문 선정');
+  const awd = { ...aw, currentWeek: 53 };
+  const popBefore = awd.fighters[p1.id].popularity;
+  const prestigeBefore = awd.promotion.prestige;
+  yearEndAwards(awd);
+  ok(awd.awards.length === 1 && awd.awards[0].entries.length === 4, '53주차 어워드 기록');
+  ok(awd.fighters[p1.id].popularity === Math.min(100, popBefore + 5) && Math.abs(awd.promotion.prestige - Math.min(100, prestigeBefore + 2)) < 0.01, '수상자 인기도 +5, 평판 +2');
+  ok(awd.news.some((n) => n.category === 'AWARDS') && awd.inbox.some((x) => x.category === 'AWARDS'), '어워드 뉴스·받은편지함 공지');
 }
 
 console.log(`✓ 템플릿 모드 시스템 검사 ${checks}개 통과`);

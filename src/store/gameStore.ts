@@ -10,7 +10,10 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { EventTier, GameState, ID, MediaStance, RosterFile, SaveFile, TrainingFocus } from '../types/game';
 import { setTrainingFocus } from '../game/training';
 import { acceptBoutRequest, declineBoutRequest } from '../game/boutRequests';
-import { SAVE_VERSION } from '../game/core';
+import { pendingDecisions, SAVE_VERSION } from '../game/core';
+import { fireStaff, hireStaff, setAutoDelegate } from '../game/staff';
+import { applyScheduleRecommendation, autoFillCard, AUTO_FILL_KO, type AutoFillPreset } from '../game/matchmaker';
+import { markNewsRead } from '../game/news';
 import { createNewGame } from '../game/newGame';
 import { announceEvent, cancelEvent, clearBout, createEvent, mediaBrawlers, runMediaDay, setBout, setPrices } from '../game/eventPlanner';
 import { advanceWeek } from '../game/weekly';
@@ -22,7 +25,7 @@ import { migrateGameState } from '../game/migrate';
 import type { AiStatus } from '../ai/protocol';
 import { buildCommentaryRequest, buildMediaDayRequest, fetchAiStatus, generateCommentary, generateMediaDay, type MediaDayDraft } from '../ai/client';
 
-export type Screen = 'inbox' | 'roster' | 'scouting' | 'event' | 'requests' | 'fightNight';
+export type Screen = 'inbox' | 'roster' | 'scouting' | 'event' | 'requests' | 'fightNight' | 'staff' | 'news';
 
 interface Toast {
   id: number;
@@ -38,6 +41,8 @@ interface GameStore {
   selectedFighterId: ID | null;
   /** 대회 계획표에서 편집 중인 대회 (null = 가장 가까운 대회) */
   selectedEventId: ID | null;
+  /** 받은편지함에서 선택한 메시지 */
+  selectedMessageId: ID | null;
   toasts: Toast[];
 
   // AI (저장하지 않는 런타임 상태)
@@ -64,6 +69,9 @@ interface GameStore {
   /** 계획표에서 대회 선택 후 대회 편성 화면으로 이동 */
   openEvent(id: ID | null): void;
   dismissToast(id: number): void;
+  selectMessage(id: ID | null): void;
+  /** 필수 응답: 받은편지함으로 이동해 가장 먼저 처리할 미응답 메시지를 선택 */
+  focusPending(): void;
 
   newGame(roster?: unknown): void;
   exportSave(): string;
@@ -87,6 +95,15 @@ interface GameStore {
   announce(eventId: ID): void;
   cancelEvent(eventId: ID): void;
   mediaDay(eventId: ID, stance?: MediaStance): Promise<void>;
+  /** 수석 매치메이커 추천 일정으로 대회 생성 */
+  createRecommendedEvent(): void;
+  autoFill(eventId: ID, preset: AutoFillPreset): void;
+  // 스태프 / 워룸
+  hireStaff(id: ID): void;
+  fireStaff(id: ID): void;
+  setAutoDelegate(on: boolean): void;
+  // 뉴스
+  readNews(id: ID | 'ALL'): void;
   // 경기 요청함
   acceptRequest(requestId: ID): void;
   declineRequest(requestId: ID): void;
@@ -124,6 +141,7 @@ export const useGameStore = create<GameStore>()(
         screen: 'inbox',
         selectedFighterId: null,
         selectedEventId: null,
+        selectedMessageId: null,
         toasts: [],
         aiStatus: null,
         mediaDraft: null,
@@ -194,6 +212,18 @@ export const useGameStore = create<GameStore>()(
         selectFighter: (id) => set({ selectedFighterId: id }),
         openEvent: (id) => set({ selectedEventId: id, screen: 'event' }),
         dismissToast: (id) => set((st) => ({ toasts: st.toasts.filter((t) => t.id !== id) })),
+        selectMessage: (id) => {
+          set({ selectedMessageId: id });
+          if (id) get().readMessage(id);
+        },
+        focusPending: () => {
+          const g = get().game;
+          if (!g) return;
+          // 긴급도 순: URGENT → 대회 주간 → 오래된 것부터
+          const pending = pendingDecisions(g).sort((a, b) => Number(b.priority === 'URGENT') - Number(a.priority === 'URGENT') || a.week - b.week);
+          set({ screen: 'inbox' });
+          if (pending[0]) get().selectMessage(pending[0].id);
+        },
 
         newGame: (roster) => {
           try {
@@ -242,6 +272,25 @@ export const useGameStore = create<GameStore>()(
           run((g) => cancelEvent(g, e));
           if (get().selectedEventId === e) set({ selectedEventId: null });
         },
+        createRecommendedEvent: () => {
+          const before = new Set(get().game?.upcomingEvents.map((e) => e.id));
+          run(applyScheduleRecommendation, '수석 매치메이커 추천 일정으로 대회를 등록했습니다');
+          const added = get().game?.upcomingEvents.find((e) => !before.has(e.id));
+          if (added) set({ selectedEventId: added.id });
+        },
+        autoFill: (eventId, preset) => {
+          let filled = 0;
+          run((g) => {
+            const r = autoFillCard(g, eventId, preset);
+            filled = r.filled;
+            return r.state;
+          });
+          pushToast('info', filled ? `[${AUTO_FILL_KO[preset].name}] 빈 슬롯 ${filled}경기를 채웠습니다` : '채울 수 있는 선수 조합이 없습니다 (회복·부상·재대결 제외)');
+        },
+        hireStaff: (id) => run((g) => hireStaff(g, id), '스태프를 고용했습니다'),
+        fireStaff: (id) => run((g) => fireStaff(g, id), '스태프와 계약을 해지했습니다'),
+        setAutoDelegate: (on) => run((g) => setAutoDelegate(g, on), on ? '언랭커 재계약을 CBO에게 맡깁니다' : '언랭커 재계약도 직접 협상합니다'),
+        readNews: (id) => run((g) => markNewsRead(g, id)),
         acceptRequest: (id) => run((g) => acceptBoutRequest(g, id), '요청을 수락해 대진을 잡았습니다'),
         declineRequest: (id) => run((g) => declineBoutRequest(g, id)),
         mediaDay: async (eventId, stance = 'RESPECT_TITLE') => {

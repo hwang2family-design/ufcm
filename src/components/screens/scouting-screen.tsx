@@ -1,5 +1,7 @@
 'use client';
 
+import { scoutingCost } from '@/game/staff';
+
 import { Eye, PenLine } from 'lucide-react';
 import { useGameStore } from '@/store/gameStore';
 import { Button } from '@/components/ui/button';
@@ -71,7 +73,7 @@ export function ScoutingScreen() {
               </div>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" disabled={f.scouting.isScouted} onClick={() => scout(f.id)}>
-                  <Eye /> {f.scouting.isScouted ? '스카우팅 완료' : `스카우팅 (${usd(f.scouting.scoutingCost)})`}
+                  <Eye /> {f.scouting.isScouted ? '스카우팅 완료' : `스카우팅 (${usd(scoutingCost(game, f.scouting.scoutingCost))})`}
                 </Button>
                 <Button size="sm" disabled={game.promotion.funds < f.contract.signingBonus} onClick={() => sign(f.id)}>
                   <PenLine /> 영입 ({usd(f.contract.signingBonus)})

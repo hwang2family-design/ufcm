@@ -58,6 +58,19 @@ export function autoBook(s: GameState, eventId: string): GameState {
   return t;
 }
 
+/** 결정이 필요한 메시지를 모두 처리 (기본: 첫 번째 선택지). 필수 응답이 남아 있으면 주간 진행이 막히므로 */
+export function resolveAll(s: GameState, choose?: (m: InboxMessage) => string): GameState {
+  for (let guard = 0; guard < 5; guard++) {
+    const pending = s.inbox.filter((x) => x.choices?.length && !x.resolvedChoiceId);
+    if (!pending.length) break;
+    for (const m of pending) s = chooseInboxOption(s, m.id, choose?.(m) ?? m.choices![0].id);
+  }
+  return s;
+}
+
+/** 필수 응답을 처리하고 다음 주로 */
+export const nextWeek = (s: GameState, choose?: (m: InboxMessage) => string) => advanceWeek(resolveAll(s, choose));
+
 const STANCES: MediaStance[] = ['PUSH_CHALLENGER', 'STIR_RIVALRY', 'RESPECT_TITLE'];
 
 export function autoPlayWeek(
@@ -66,9 +79,7 @@ export function autoPlayWeek(
   opts: { choose?: (m: InboxMessage) => string; maxPlanned?: number; leadWeeks?: number; spacing?: number } = {},
 ): GameState {
   // 1. 받은편지함 결정
-  for (const m of s.inbox.filter((x) => x.choices?.length && !x.resolvedChoiceId)) {
-    s = chooseInboxOption(s, m.id, opts.choose?.(m) ?? m.choices![0].id);
-  }
+  s = resolveAll(s, opts.choose);
   // 2. 대회날
   const today = eventToday(s);
   if (today) {
@@ -142,5 +153,5 @@ export function autoPlayWeek(
       stats.cancelledPlans++;
     }
   }
-  return advanceWeek(s);
+  return nextWeek(s, opts.choose);
 }

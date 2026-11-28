@@ -146,7 +146,7 @@ const CROSSOVER_CAP = 12;
  * - 크로스오버(복싱·레슬링 출신): mmaTranslation에 비례해 약점 방어 스탯이 빠르게 상승 (나이·잠재력 무관)
  * - 34세 이상: naturalFitness가 낮을수록 피지컬 스탯이 서서히 하락 (컨디셔닝 과제면 40% 완화)
  */
-export function weeklyTraining(f: Fighter, rng: Rng): { fighter: Fighter; changes: StatChange[] } {
+export function weeklyTraining(f: Fighter, rng: Rng, growthMult = 1): { fighter: Fighter; changes: StatChange[] } {
   const focus: TrainingFocus = f.trainingFocus ?? 'BALANCED';
   const progress: Partial<Record<StatKey, number>> = { ...(f.trainingProgress ?? {}) };
   const t = tracker(f);
@@ -159,6 +159,7 @@ export function weeklyTraining(f: Fighter, rng: Rng): { fighter: Fighter; change
     if (room > 0) {
       let points = 0.32 * (f.hiddenStats.ambition / 12) * (f.age <= 23 ? 1.5 : f.age <= 26 ? 1.25 : 1) * Math.min(1, room / 1.5);
       if (injured) points *= 0.3;
+      points *= growthMult; // 퍼포먼스 인스티튜트 감독의 육성 능력
       const plan: Array<readonly [StatKey, number]> =
         focus === 'BALANCED'
           ? (Object.keys(STAT_GROUPS) as StatArea[]).flatMap((area) =>

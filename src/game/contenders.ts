@@ -10,6 +10,7 @@ import { ALL_STAT_KEYS, areaOf, getStat, overallRating } from '../engine/stats';
 import { newId, pushInbox, usd, weekRng } from './core';
 import { refillRankings } from './contracts';
 import { josa } from '../engine/matchSimulator';
+import { staffEffects, staffOf } from './staff';
 
 export const SEASON_CYCLE_WEEKS = 12;
 
@@ -81,8 +82,8 @@ const STYLE_BIO: Record<FightingStyle, string[]> = {
   ALL_ROUNDER: ['타격과 레슬링을 고루 갖춘 완성형 유망주.', '약점이 뚜렷하지 않은 균형 잡힌 신예.', '나이에 비해 경기 운영이 노련한 올라운더.'],
 };
 
-/** 컨텐더 시리즈 유망주 1명 생성 (FA, 미스카우팅) */
-export function generateProspect(s: GameState, rng: Rng): Fighter {
+/** 컨텐더 시리즈 유망주 1명 생성 (FA, 미스카우팅). quality = 수석 스카우트 보너스 (0~1.5) */
+export function generateProspect(s: GameState, rng: Rng, quality = 0): Fighter {
   const nat = rng.pick(Object.keys(NAMES));
   const pool = NAMES[nat];
   let first = rng.pick(pool.first);
@@ -97,7 +98,7 @@ export function generateProspect(s: GameState, rng: Rng): Fighter {
   const style = rng.weighted<FightingStyle>([['STRIKER', 4], ['WRESTLER', 3], ['BJJ_SPECIALIST', 2], ['ALL_ROUNDER', 2]]);
   const personality = rng.weighted<Personality>([['GENTLEMAN', 4], ['TRASH_TALKER', 3], ['VILLAIN', 1], ['VETERAN', 0.5]]);
   const age = rng.int(21, 24);
-  const tier = rng.float(9.3, 11.6);
+  const tier = rng.float(9.3, 11.6) + quality * 0.6;
 
   const flat: Record<string, number> = {};
   for (const k of ALL_STAT_KEYS) flat[k] = tier + (STYLE_OFFSETS[style][k] ?? 0) + rng.float(-1.5, 1.5);
@@ -142,7 +143,7 @@ export function generateProspect(s: GameState, rng: Rng): Fighter {
       ambition: rng.int(12, 19),
     },
     traits,
-    potential: Math.min(18, Math.max(Math.ceil(ovr) + 1, Math.round(ovr + rng.float(2.5, 6.5)))),
+    potential: Math.min(18, Math.max(Math.ceil(ovr) + 1, Math.round(ovr + rng.float(2.5, 6.5) + quality))),
     physical: { heightCm: height, reachCm: height + rng.int(-2, 8), stance: rng.weighted([['ORTHODOX', 7], ['SOUTHPAW', 2.5], ['SWITCH', 0.5]] as const) },
     popularity: rng.int(5, 22),
     morale: rng.int(70, 90),
@@ -177,11 +178,13 @@ export function seasonCycle(s: GameState) {
   const rng = weekRng(s, 'season-cycle');
   const season = s.currentWeek / SEASON_CYCLE_WEEKS;
 
-  // 1. 컨텐더 시리즈
-  const count = rng.int(2, 3);
+  // 1. 컨텐더 시리즈 (수석 스카우트가 있으면 유망주 퀄리티↑, 스카우팅 15+면 1명 추가)
+  const eff = staffEffects(s);
+  const scout = staffOf(s, 'HEAD_SCOUT');
+  const count = rng.int(2, 3) + (eff.extraProspect ? 1 : 0);
   const prospects: Fighter[] = [];
   for (let i = 0; i < count; i++) {
-    const p = generateProspect(s, rng);
+    const p = generateProspect(s, rng, eff.prospectBonus);
     s.fighters[p.id] = p;
     s.freeAgentIds.push(p.id);
     prospects.push(p);
@@ -193,6 +196,7 @@ export function seasonCycle(s: GameState) {
     title: `${s.promotion.shortName} 컨텐더 시리즈 시즌 ${season}: 유망주 ${count}명 FA 시장 합류`,
     body:
       '이번 시즌 컨텐더 시리즈에서 계약을 따낸 신예들이 FA 시장에 올라왔습니다. 스카우팅으로 잠재력과 히든 능력치를 확인해 보세요.\n' +
+      (scout ? `수석 스카우트 ${scout.nameKo}의 네트워크로 발굴 퀄리티가 올라갔습니다${eff.extraProspect ? ' (유망주 1명 추가)' : ''}.\n` : '') +
       prospects
         .map((p) => `• ${p.nameKo} "${p.nickname}" (${p.age}세, ${p.nationality}) ${p.record.wins}-${p.record.losses} · 서명 보너스 ${usd(p.contract.signingBonus)}`)
         .join('\n'),

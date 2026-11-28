@@ -86,6 +86,22 @@ export function applyEffects(s: GameState, effects: InboxEffect[], reason: strin
       case 'ADD_SPONSOR':
         if (!s.promotion.sponsors.some((sp) => sp.id === e.sponsor.id)) s.promotion.sponsors.push({ ...e.sponsor });
         break;
+      case 'RENEW_STAFF': {
+        const m = s.staff.find((x) => x.id === e.staffId);
+        if (m) {
+          m.weeklySalary = e.weeklySalary;
+          m.contractWeeks = e.contractWeeks;
+        }
+        break;
+      }
+      case 'RELEASE_STAFF': {
+        const m = s.staff.find((x) => x.id === e.staffId);
+        if (m) {
+          s.staff = s.staff.filter((x) => x.id !== m.id);
+          s.staffPool.push(m);
+        }
+        break;
+      }
       case 'EVENT_HYPE': {
         const ev = findEvent(s, e.eventId);
         if (ev) {

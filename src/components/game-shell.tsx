@@ -1,12 +1,15 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { CalendarDays, ChevronRight, Download, HandMetal, Inbox, RotateCcw, Search, Sparkles, Swords, Upload, Users } from 'lucide-react';
+import { AlertTriangle, Briefcase, CalendarDays, ChevronRight, Download, HandMetal, Inbox, Newspaper, RotateCcw, Search, Sparkles, Swords, Upload, Users } from 'lucide-react';
 import { useGameStore, type Screen } from '@/store/gameStore';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
-import { usd } from '@/game/core';
+import { pendingDecisions, usd } from '@/game/core';
+import { unreadNews } from '@/game/news';
+import { StaffScreen } from './screens/staff-screen';
+import { NewsScreen } from './screens/news-screen';
 import { activeEvent } from '@/game/eventPlanner';
 import { eventToday, OTT_GOAL } from '@/game/weekly';
 import { FighterDialog } from './fighter-dialog';
@@ -26,6 +29,8 @@ const MENU: Array<{ id: Screen; label: string; icon: typeof Inbox }> = [
   { id: 'event', label: '대회 편성 & 미디어', icon: CalendarDays },
   { id: 'requests', label: '경기 요청함', icon: HandMetal },
   { id: 'fightNight', label: '파이트 나이트', icon: Swords },
+  { id: 'news', label: '뉴스 기사', icon: Newspaper },
+  { id: 'staff', label: '스태프 / 워룸', icon: Briefcase },
 ];
 
 export function GameShell() {
@@ -73,6 +78,10 @@ function CurrentScreen() {
       return <RequestsScreen />;
     case 'fightNight':
       return <FightNightScreen />;
+    case 'staff':
+      return <StaffScreen />;
+    case 'news':
+      return <NewsScreen />;
   }
 }
 
@@ -80,16 +89,18 @@ function TopBar() {
   const game = useGameStore((s) => s.game)!;
   const nextWeek = useGameStore((s) => s.nextWeek);
   const setScreen = useGameStore((s) => s.setScreen);
+  const focusPending = useGameStore((s) => s.focusPending);
+  const pending = pendingDecisions(game).length;
   const today = eventToday(game);
   const ev = activeEvent(game);
   const p = game.promotion;
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-6 border-b bg-card px-4">
-      <div className="flex items-center gap-2">
-        <div className="grid size-8 place-items-center rounded bg-primary text-sm font-black text-white">{p.shortName}</div>
-        <div className="leading-tight">
-          <div className="text-sm font-bold">{p.name}</div>
+    <header className="flex h-14 shrink-0 items-center gap-5 whitespace-nowrap border-b bg-card px-4">
+      <div className="flex min-w-0 items-center gap-2">
+        <div className="grid size-8 shrink-0 place-items-center rounded bg-primary text-sm font-black text-white">{p.shortName}</div>
+        <div className="min-w-0 leading-tight">
+          <div className="max-w-52 truncate text-sm font-bold" title={p.name}>{p.name}</div>
           <div className="text-[11px] text-muted-foreground">라이트급 프로토타입</div>
         </div>
       </div>
@@ -123,6 +134,11 @@ function TopBar() {
         ) : today ? (
           <Button onClick={() => setScreen('fightNight')}>
             <Swords /> 파이트 나이트 진행
+          </Button>
+        ) : pending > 0 ? (
+          // FM식 필수 응답: 결정이 남아 있으면 다음 주로 넘어갈 수 없음
+          <Button className="bg-warning text-black hover:bg-warning/90" onClick={focusPending} title="결정이 필요한 메시지를 모두 처리해야 다음 주로 넘어갈 수 있습니다">
+            <AlertTriangle /> 응답 필요 ({pending}건)
           </Button>
         ) : (
           <Button onClick={nextWeek}>
@@ -179,7 +195,7 @@ function Stat({ label, value, className }: { label: string; value: string; class
   return (
     <div className="leading-tight">
       <div className="text-[11px] text-muted-foreground">{label}</div>
-      <div className={cn('text-sm font-bold tabular', className)}>{value}</div>
+      <div className={cn('max-w-64 truncate text-sm font-bold tabular', className)} title={value}>{value}</div>
     </div>
   );
 }
@@ -191,6 +207,7 @@ function Sidebar() {
   const unread = game.inbox.filter((m) => !m.isRead).length;
   const pending = game.inbox.filter((m) => m.choices?.length && !m.resolvedChoiceId).length;
   const requests = (game.boutRequests ?? []).filter((r) => r.status === 'PENDING').length;
+  const news = unreadNews(game);
 
   return (
     <nav className="flex w-56 shrink-0 flex-col border-r bg-card/50 p-2">
@@ -208,6 +225,7 @@ function Sidebar() {
           {m.id === 'inbox' && unread > 0 && <span className="rounded-full bg-primary px-1.5 text-[11px] font-bold text-white">{unread}</span>}
           {m.id === 'inbox' && pending > 0 && unread === 0 && <span className="rounded-full bg-warning px-1.5 text-[11px] font-bold text-black">{pending}</span>}
           {m.id === 'requests' && requests > 0 && <span className="rounded-full bg-warning px-1.5 text-[11px] font-bold text-black">{requests}</span>}
+          {m.id === 'news' && news > 0 && <span className="rounded-full bg-sky-500 px-1.5 text-[11px] font-bold text-white">{news}</span>}
         </button>
       ))}
       <SaveMenu />

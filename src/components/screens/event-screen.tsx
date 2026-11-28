@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Brain, Loader2, Lock, Megaphone, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { Brain, Loader2, Lock, Megaphone, Plus, Sparkles, Trash2, Wand2, X } from 'lucide-react';
 import type { Bout, EventTier, FightEvent, Fighter, GameState, MatchmakerBriefing, MediaDayResult, MediaStance } from '@/types/game';
 import { useGameStore } from '@/store/gameStore';
 import { Badge } from '@/components/ui/badge';
@@ -18,6 +18,7 @@ import { weekLabel, weekLabelShort, weekToShortDate } from '@/game/calendar';
 import { analyzeMatchup } from '@/engine/matchSimulator';
 import { FighterLink, STYLE_KO } from '../fighter-bits';
 import { mainEventRoles, STANCE_INFO } from '@/game/narrativeTemplates';
+import { AUTO_FILL_KO, MATCH_REC_KO, matchmakerName, recommendMatches, recommendSchedule, type AutoFillPreset, type MatchRecKind } from '@/game/matchmaker';
 
 const STATUS_KO: Record<FightEvent['status'], string> = {
   PLANNING: '편성 중',
@@ -81,6 +82,10 @@ function Roadmap({
   const weeks = Array.from({ length: 31 }, (_, i) => game.currentWeek + i);
   const byWeek = new Map(events.map((e) => [e.week, e]));
   const full = events.length >= MAX_UPCOMING_EVENTS;
+  const [recOpen, setRecOpen] = useState(false);
+  const createRecommended = useGameStore((s) => s.createRecommendedEvent);
+  const rec = useMemo(() => (recOpen ? recommendSchedule(game) : null), [recOpen, game]);
+  const mm = matchmakerName(game);
   return (
     <Card>
       <CardHeader className="pb-2">
@@ -89,12 +94,49 @@ function Roadmap({
           <span className="text-xs font-normal text-muted-foreground">
             {events.length}/{MAX_UPCOMING_EVENTS}개 등록 · 오늘 {weekLabel(game, game.currentWeek)}
           </span>
-          <Button size="sm" className="ml-auto" variant={creating ? 'secondary' : 'default'} disabled={full} onClick={onAdd} title={full ? `최대 ${MAX_UPCOMING_EVENTS}개까지 등록할 수 있습니다` : undefined}>
+          <Button size="sm" className="ml-auto" variant={recOpen ? 'secondary' : 'outline'} disabled={full} onClick={() => setRecOpen((v) => !v)}>
+            <Wand2 /> 수석 매치메이커 대회 일정 추천
+          </Button>
+          <Button size="sm" variant={creating ? 'secondary' : 'default'} disabled={full} onClick={onAdd} title={full ? `최대 ${MAX_UPCOMING_EVENTS}개까지 등록할 수 있습니다` : undefined}>
             <Plus /> 새 대회 일정 추가
           </Button>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
+        {recOpen && rec && (
+          <div className="rounded-md border border-violet-400/40 bg-violet-500/10 p-3 text-sm">
+            <div className="mb-1 flex items-center gap-2 text-xs font-semibold text-violet-200">
+              <Wand2 className="size-3.5" /> {mm ? `수석 매치메이커 ${mm}의 제안` : '매치메이커 공석 · 대표 직접 분석 (스태프 / 워룸에서 고용)'}
+            </div>
+            {'error' in rec ? (
+              <p className="text-warning">{rec.error}</p>
+            ) : (
+              <div className="flex flex-wrap items-start gap-4">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <TierBadge tier={rec.tier} />
+                    <b>{rec.name}</b>
+                    <span className="text-muted-foreground">{weekLabel(game, rec.week)}</span>
+                  </div>
+                  <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
+                    {rec.reasons.map((r) => (
+                      <li key={r}>{r}</li>
+                    ))}
+                  </ul>
+                </div>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    createRecommended();
+                    setRecOpen(false);
+                  }}
+                >
+                  <Plus /> 이 일정으로 등록
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
         <div className="flex gap-0.5 overflow-x-auto pb-1">
           {weeks.map((w) => {
             const e = byWeek.get(w);
@@ -276,6 +318,9 @@ function EventPlanner({ game, event }: { game: GameState; event: FightEvent }) {
   const errors = validateEvent(game, event);
   const proj = useMemo(() => projectEventFinancials(event, game.fighters, venue, game.promotion), [event, game.fighters, venue, game.promotion]);
   const canMedia = (event.status === 'ANNOUNCED' || event.status === 'FIGHT_WEEK') && !event.mediaDay;
+  const autoFill = useGameStore((s) => s.autoFill);
+  const [preset, setPreset] = useState<AutoFillPreset>('RANKING');
+  const empty = cardSize(event.tier) - event.bouts.length;
 
   return (
     <div className="space-y-4">
@@ -305,6 +350,25 @@ function EventPlanner({ game, event }: { game: GameState; event: FightEvent }) {
           )}
         </div>
       </div>
+
+      {planning && empty > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-violet-400/30 bg-violet-500/5 px-3 py-2 text-sm">
+          <Wand2 className="size-4 text-violet-300" />
+          <b>빈 슬롯 자동 편성</b>
+          <span className="text-xs text-muted-foreground">빈 슬롯 {empty}개 · 회복/캠프·부상·다른 대회 배정·최근 50주 재대결은 자동으로 피합니다</span>
+          <NativeSelect value={preset} onChange={(e) => setPreset(e.target.value as AutoFillPreset)} className="ml-auto h-8 w-52" title={AUTO_FILL_KO[preset].desc}>
+            {(Object.keys(AUTO_FILL_KO) as AutoFillPreset[]).map((p) => (
+              <option key={p} value={p}>
+                {AUTO_FILL_KO[p].name}
+              </option>
+            ))}
+          </NativeSelect>
+          <Button size="sm" onClick={() => autoFill(event.id, preset)}>
+            <Wand2 /> 빈 슬롯 채우기
+          </Button>
+          <span className="basis-full text-xs text-muted-foreground">{AUTO_FILL_KO[preset].desc}</span>
+        </div>
+      )}
 
       <div className="grid gap-4 xl:grid-cols-[1fr_360px]">
         <div className="space-y-3">
@@ -469,9 +533,13 @@ function fighterOption(f: Fighter) {
 function BoutSlotCard({ game, event, order, bout, compact = false }: { game: GameState; event: FightEvent; order: number; bout?: Bout; compact?: boolean }) {
   const setBout = useGameStore((s) => s.setBout);
   const clearBout = useGameStore((s) => s.clearBout);
-  const [a, setA] = useState(bout?.fighterAId ?? '');
-  const [b, setB] = useState(bout?.fighterBId ?? '');
+  const [selA, setA] = useState(bout?.fighterAId ?? '');
+  const [selB, setB] = useState(bout?.fighterBId ?? '');
+  // 자동 편성·추천·요청 수락으로 바뀐 대진도 반영
+  const a = bout?.fighterAId ?? selA;
+  const b = bout?.fighterBId ?? selB;
   const [briefing, setBriefing] = useState<MatchmakerBriefing | null>(null);
+  const [recOpen, setRecOpen] = useState(false);
   const slot = slotForOrder(order);
   const planning = event.status === 'PLANNING';
   const roster = rankedList(game).filter((f) => slot === 'MAIN_EVENT' || f.rank !== 0);
@@ -548,6 +616,15 @@ function BoutSlotCard({ game, event, order, bout, compact = false }: { game: Gam
           )
         )}
 
+        {planning && (
+          <div>
+            <Button variant={recOpen ? 'secondary' : 'outline'} size="sm" onClick={() => setRecOpen((v) => !v)}>
+              <Wand2 /> 매치 추천
+            </Button>
+            {recOpen && <MatchRecs game={game} event={event} order={order} compact={compact} onApply={(x, y) => (pick(x, y), setRecOpen(false))} />}
+          </div>
+        )}
+
         {fa && fb && (
           <div>
             {!briefing ? (
@@ -586,6 +663,69 @@ function BoutSlotCard({ game, event, order, bout, compact = false }: { game: Gam
         )}
       </CardContent>
     </Card>
+  );
+}
+
+const REC_STYLE: Record<MatchRecKind, string> = {
+  HYPE: 'border-amber-400/40 bg-amber-400/5',
+  QUALITY: 'border-sky-400/40 bg-sky-400/5',
+  PROTECT: 'border-emerald-400/40 bg-emerald-400/5',
+};
+
+/** 수석 매치메이커의 슬롯별 추천 3종 (흥행 극대화 / 명경기 보장 / 보호 육성) */
+function MatchRecs({ game, event, order, compact, onApply }: { game: GameState; event: FightEvent; order: number; compact?: boolean; onApply: (a: string, b: string) => void }) {
+  const recs = useMemo(() => recommendMatches(game, event.id, order), [game, event.id, order]);
+  const mm = matchmakerName(game);
+  if (!recs.length) return <p className="mt-2 text-xs text-muted-foreground">추천할 수 있는 대진이 없습니다 (출전 가능 선수 부족).</p>;
+  return (
+    <div className="mt-2 space-y-2">
+      <p className="text-[11px] text-muted-foreground">{mm ? `수석 매치메이커 ${mm}의 분석` : '매치메이커 공석: 대표 직접 분석 (정확도 낮음)'}</p>
+      <div className={cn('grid gap-2', !compact && 'lg:grid-cols-3')}>
+        {recs.map((r) => {
+          const fa = game.fighters[r.aId];
+          const fb = game.fighters[r.bId];
+          const d = r.eventHypeAfter - r.eventHypeBefore;
+          return (
+            <div key={r.kind} className={cn('flex flex-col gap-1.5 rounded-md border p-2.5 text-xs', REC_STYLE[r.kind])}>
+              <div className="flex items-center gap-2">
+                <Badge variant={r.kind === 'HYPE' ? 'warning' : r.kind === 'QUALITY' ? 'info' : 'success'}>{MATCH_REC_KO[r.kind]}</Badge>
+                <span className="ml-auto tabular text-muted-foreground">경기 Hype {r.boutHype}</span>
+              </div>
+              <div className="text-sm font-semibold">
+                {rankLabel(fa.rank)} {fa.nameKo} <span className="text-muted-foreground">vs</span> {rankLabel(fb.rank)} {fb.nameKo}
+              </div>
+              <p className="leading-relaxed text-muted-foreground">{r.reason}</p>
+              <div className="flex items-center gap-2">
+                <div className="relative h-1.5 flex-1 overflow-hidden rounded bg-sky-500/60">
+                  <div className="h-full bg-primary" style={{ width: `${r.winProbA * 100}%` }} />
+                </div>
+                <span className="tabular">{Math.round(r.winProbA * 100)}%</span>
+              </div>
+              <div className="flex justify-between tabular text-muted-foreground">
+                <span>
+                  대회 Hype {r.eventHypeBefore} → <b className="text-foreground">{r.eventHypeAfter}</b> <span className={d >= 0 ? 'text-success' : 'text-destructive'}>({d >= 0 ? '+' : ''}{d})</span>
+                </span>
+                <span>피니시 {r.finishChance}%</span>
+              </div>
+              {r.warning && <p className="text-warning">⚠ {r.warning}</p>}
+              <Button size="sm" className="mt-auto" onClick={() => onApply(r.aId, r.bId)}>
+                이 대진 적용
+              </Button>
+            </div>
+          );
+        })}
+        {(['HYPE', 'QUALITY', 'PROTECT'] as MatchRecKind[])
+          .filter((k) => !recs.some((r) => r.kind === k))
+          .map((k) => (
+            <div key={k} className="flex flex-col gap-1.5 rounded-md border border-dashed p-2.5 text-xs text-muted-foreground">
+              <Badge variant="outline" className="self-start">
+                {MATCH_REC_KO[k]}
+              </Badge>
+              <p>{k === 'PROTECT' ? '조건에 맞는 대진이 없습니다. (27세 이하·성장 여지가 있는 언랭커/하위 랭커가 60~88% 승률로 이길 만한 상대)' : '조건에 맞는 대진이 없습니다.'}</p>
+            </div>
+          ))}
+      </div>
+    </div>
   );
 }
 

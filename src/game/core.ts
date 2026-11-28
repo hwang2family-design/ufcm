@@ -6,7 +6,7 @@
 import type { Fighter, FighterPersona, GameState, ID, InboxMessage, LedgerCategory, Money, Week } from '../types/game';
 import { createRng, deriveSeed, type Rng } from '../engine/rng';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export function clone<T>(v: T): T {
   return structuredClone(v);
@@ -31,6 +31,9 @@ export function addLedger(s: GameState, category: LedgerCategory, amount: Money,
 export function pushInbox(s: GameState, msg: Omit<InboxMessage, 'id' | 'week' | 'isRead'> & { week?: Week }) {
   s.inbox.unshift({ ...msg, id: newId(s, 'msg'), week: msg.week ?? s.currentWeek, isRead: false });
 }
+
+/** 선택지가 있는데 아직 결정하지 않은 메시지 (FM식 필수 응답: 있으면 주간 진행 불가) */
+export const pendingDecisions = (s: Pick<GameState, 'inbox'>) => s.inbox.filter((m) => m.choices?.length && !m.resolvedChoiceId);
 
 export const signedFighters = (s: GameState) =>
   Object.values(s.fighters).filter((f) => f.status !== 'FREE_AGENT' && f.status !== 'RETIRED');
