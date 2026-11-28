@@ -131,7 +131,9 @@ export function refillRankings(s: GameState, weightClass: WeightClass | string) 
   const pool = signedFighters(s).filter((x) => x.weightClass === weightClass);
   const ranked = pool.filter((x) => x.rank !== null).sort((x, y) => x.rank! - y.rank!);
   // 더블 챔피언이 다른 체급에서 이 벨트를 갖고 있으면 1위를 자동 승격하지 않음
-  if (!ranked.some((x) => x.rank === 0) && ranked.length && !titleHeldFromOtherClass(s, weightClass as WeightClass)) ranked[0].rank = 0;
+  // 승계 순서: 잠정 챔피언이 있으면 잠정 챔피언, 없으면 1위
+  const heir = ranked.find((x) => x.id === s.interimChampions?.[weightClass as WeightClass]) ?? ranked[0];
+  if (!ranked.some((x) => x.rank === 0) && ranked.length && !titleHeldFromOtherClass(s, weightClass as WeightClass)) heir.rank = 0;
   const contenders = ranked.filter((x) => x.rank !== 0);
   // 빈자리는 랭킹 밖 소속 선수 중 실력·인기 순으로 채움
   const unranked = pool.filter((x) => x.rank === null).sort((x, y) => overallRating(y.stats) * 5 + y.popularity / 10 - (overallRating(x.stats) * 5 + x.popularity / 10));

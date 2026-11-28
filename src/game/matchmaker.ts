@@ -2,6 +2,7 @@
  * 수석 매치메이커: 대회 일정 추천, 슬롯별 매치 추천 3종, 빈 슬롯 자동 편성, 대회 주간 긴급 대체 선수 선별
  * 고용한 매치메이커의 능력치(매치메이킹·위기 대응)가 탐색 폭과 분석 정확도를 정합니다.
  */
+import { interimPairIssue, interimSlotIssue, interimTitleReason, isUnificationPair } from './interim';
 import type { Bout, EventTier, FightEvent, Fighter, GameState, ID } from '../types/game';
 import { calculateBoutHype, calculateEventHype } from '../engine/financeEngine';
 import { analyzeMatchup } from '../engine/matchSimulator';
@@ -163,6 +164,8 @@ export interface MatchRecommendation {
   qualityPts: number;
   /** 보호 대상의 상성 위험 */
   threats: string[];
+  /** 잠정 타이틀전으로 잡는 추천 */
+  interim?: boolean;
 }
 
 interface PairScore {
@@ -229,6 +232,10 @@ export function recommendMatches(s: GameState, eventId: ID, order: number): Matc
   const eff = staffEffects(s);
   const slot = slotForOrder(order);
   const title = (a: Fighter, b: Fighter) => champSlot(ev, order) && (a.rank === 0 || b.rank === 0);
+  // 잠정 타이틀전: 정규 챔피언 부재 체급의 Top 1~4위끼리 (타이틀 슬롯에서만)
+  const interimOk = (a: Fighter, b: Fighter) =>
+    champSlot(ev, order) && !title(a, b) && !interimPairIssue(s, a, b) && !interimSlotIssue(ev, { order, slot, weightClass: a.weightClass });
+  const titleLike = (a: Fighter, b: Fighter) => title(a, b) || interimOk(a, b);
   // 체급 혼합: 카드에 적게 잡힌 체급일수록 가산점, PPV 코메인 다른 체급 타이틀전(더블 타이틀전) 가산점
   const counts = classCounts(s, ev, order);
   const filledN = Object.values(counts).reduce((x, y) => x + y, 0);
@@ -252,7 +259,7 @@ export function recommendMatches(s: GameState, eventId: ID, order: number): Matc
         if (titleClash(s, ev, order, a, b)) continue;
         if (rematchInfo(s.fightHistory, a.id, b.id, ev.week)?.penalty) continue;
         if (pairSlotIssue(a, b, slot, ev.tier, level)) continue;
-        const prof = classifyMatchup(a, b, { isTitleFight: title(a, b) });
+        const prof = classifyMatchup(a, b, { isTitleFight: titleLike(a, b) });
         const arch = prof.archetype;
         const superfight = a.weightClass !== b.weightClass ? MATCHMAKER_MIX.superfightBonus : 0;
         const mix = balance(a) + doubleTitle(a, b) + superfight;
@@ -260,7 +267,7 @@ export function recommendMatches(s: GameState, eventId: ID, order: number): Matc
         const p = quickWinProb(a, b);
         const close = 1 - Math.abs(p - 0.5) * 2;
         const clash = a.style !== b.style && (a.style === 'STRIKER' || b.style === 'STRIKER') ? 5 : 0;
-        const quality = close * 50 + (ovr(a) + ovr(b)) * 1.3 + (finisher(a) + finisher(b)) * 0.6 + clash + (title(a, b) ? 6 : 0) + (arch ? ARCHETYPE_CONFIG.qualityBonus[arch] : 0) + mix;
+        const quality = close * 50 + (ovr(a) + ovr(b)) * 1.3 + (finisher(a) + finisher(b)) * 0.6 + clash + (titleLike(a, b) ? 6 : 0) + (arch ? ARCHETYPE_CONFIG.qualityBonus[arch] : 0) + mix;
         // 보호 육성: 잠재력 높은 젊은 선수가 65~85% 승률로 이길 만한 상대
         let protect = -Infinity;
         for (const [x, px] of [
@@ -315,7 +322,7 @@ export function recommendMatches(s: GameState, eventId: ID, order: number): Matc
   ];
 
   const before = ev.hype.total;
-  const rounds = order === 0 || picks.some(([, p]) => p && title(p.a, p.b)) ? 5 : 3;
+  const rounds = order === 0 || picks.some(([, p]) => p && titleLike(p.a, p.b)) ? 5 : 3;
   return picks
     .filter((x): x is [MatchRecKind, PairScore] => Boolean(x[1]))
     .map(([kind, p]) => {
@@ -325,15 +332,16 @@ export function recommendMatches(s: GameState, eventId: ID, order: number): Matc
       const br = analyzeMatchup(a, b, order === 0 ? rounds : 3, { samples: eff.analysisSamples, history: s.fightHistory, week: ev.week });
       let after = before;
       try {
-        after = findEvent(setBout(s, eventId, order, a.id, b.id), eventId)!.hype.total;
+        after = findEvent(setBout(s, eventId, order, a.id, b.id, { interim: interimOk(a, b) }), eventId)!.hype.total;
       } catch {
         /* 슬롯 규칙 위반이면 추천에서 Hype 변화 없음 */
       }
       const reasons: string[] = [];
-      const prof = classifyMatchup(a, b, { isTitleFight: title(a, b) });
+      const prof = classifyMatchup(a, b, { isTitleFight: titleLike(a, b) });
+      if (interimOk(a, b)) reasons.push(`잠정 타이틀전 (${interimTitleReason(s, a.weightClass)})`);
       if (prof.archetype && prof.archetype !== 'TITLE_FIGHT') reasons.push(ARCHETYPE_INFO[prof.archetype].label);
       if (kind === 'HYPE') {
-        if (title(a, b)) reasons.push('타이틀전');
+        if (titleLike(a, b) && !interimOk(a, b)) reasons.push(isUnificationPair(s, a, b, a.weightClass) ? '통합 타이틀전' : '타이틀전');
         reasons.push(`인기도 ${Math.round(a.popularity)}·${Math.round(b.popularity)}`);
         const riv = Math.max(a.rivalries[b.id] ?? 0, b.rivalries[a.id] ?? 0);
         if (riv > 0) reasons.push(`라이벌 수치 ${Math.round(riv)}`);
@@ -355,7 +363,8 @@ export function recommendMatches(s: GameState, eventId: ID, order: number): Matc
         aId: a.id,
         bId: b.id,
         reason: reasons.join(' · '),
-        boutHype: Math.round(calculateBoutHype(a, b, { isTitleFight: title(a, b) }).total),
+        boutHype: Math.round(calculateBoutHype(a, b, { isTitleFight: titleLike(a, b), isUnification: title(a, b) && isUnificationPair(s, a, b, a.weightClass) }).total),
+        ...(interimOk(a, b) ? { interim: true } : {}),
         eventHypeBefore: before,
         eventHypeAfter: after,
         winProbA: br.winProbabilityA,
@@ -414,7 +423,7 @@ function matchmakerFill(state: GameState, eventId: ID): { state: GameState; fill
       const r = recs.find((x) => x.kind === kind);
       if (!r) continue;
       try {
-        t = setBout(t, eventId, order, r.aId, r.bId);
+        t = setBout(t, eventId, order, r.aId, r.bId, { interim: r.interim });
         filled++;
         notes.push({ order, kind, aId: r.aId, bId: r.bId, reason: r.reason });
         break;
@@ -599,7 +608,7 @@ export function emergencyReplacements(s: GameState, ev: FightEvent, bout: Bout, 
         ...ev,
         bouts: ev.bouts.map((b) =>
           b.id === bout.id
-            ? { ...b, fighterAId: b.fighterAId === outId ? x.id : b.fighterAId, fighterBId: b.fighterBId === outId ? x.id : b.fighterBId, isShortNotice: true, isTitleFight: b.isTitleFight && (x.rank === 0 || opp.rank === 0), isSuperfight: false }
+            ? { ...b, fighterAId: b.fighterAId === outId ? x.id : b.fighterAId, fighterBId: b.fighterBId === outId ? x.id : b.fighterBId, isShortNotice: true, isTitleFight: b.isTitleFight && (x.rank === 0 || opp.rank === 0), isSuperfight: false, isInterimTitle: false, isUnification: false }
             : b,
         ),
       };

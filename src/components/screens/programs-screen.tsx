@@ -141,7 +141,7 @@ function LaunchCard({ game, kind }: { game: GameState; kind: ProgramKind }) {
               <div className="grid gap-1.5 md:grid-cols-2">
                 {coaches.map((c, i) => (
                   <button key={c.a.id + c.b.id} type="button" onClick={() => setCoachIdx(i)} className={cn('flex items-center gap-2 rounded-md border px-3 py-2 text-left text-xs', coachIdx === i ? 'border-primary bg-primary/10' : 'hover:bg-secondary')}>
-                    <RankChip rank={c.a.rank} /> {c.a.nameKo} <span className="font-black text-muted-foreground">VS</span> <RankChip rank={c.b.rank} /> {c.b.nameKo}
+                    <RankChip rank={c.a.rank} id={c.a.id} /> {c.a.nameKo} <span className="font-black text-muted-foreground">VS</span> <RankChip rank={c.b.rank} id={c.b.id} /> {c.b.nameKo}
                     <span className={cn('ml-auto', c.rivalry >= 40 ? 'text-warning' : 'text-muted-foreground')}>라이벌 {Math.round(c.rivalry)}</span>
                   </button>
                 ))}

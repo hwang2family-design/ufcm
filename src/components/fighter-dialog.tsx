@@ -33,7 +33,7 @@ export function FighterDialog() {
       {f && game && (
         <DialogContent className="max-w-4xl">
           <div className="flex items-start gap-3">
-            <RankChip rank={f.rank} className="h-8 min-w-10 text-sm" />
+            <RankChip rank={f.rank} id={f.id} className="h-8 min-w-10 text-sm" />
             <div className="flex-1">
               <DialogTitle className="text-xl font-bold">
                 {f.nameKo} <span className="text-base font-normal text-muted-foreground">“{f.nickname}”</span>

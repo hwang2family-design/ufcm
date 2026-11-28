@@ -16,6 +16,7 @@ import { forceDreamMatch, sandboxResetAll, setGameMode } from '../game/sandbox';
 import { setTrainingFocus } from '../game/training';
 import { acceptBoutRequest, declineBoutRequest } from '../game/boutRequests';
 import { placeCallout } from '../game/calloutBoard';
+import { setInterimTitle } from '../game/interim';
 import { pendingDecisions, SAVE_VERSION } from '../game/core';
 import { fireStaff, hireStaff, setAutoDelegate } from '../game/staff';
 import { applyScheduleRecommendation, autoFillCard, AUTO_FILL_KO, delegateWholeEvent, type AutoFillPreset } from '../game/matchmaker';
@@ -98,7 +99,9 @@ interface GameStore {
   sign(fighterId: ID): void;
   // 대회 편성
   createEvent(venueId: ID, week: number, name?: string, tier?: EventTier): void;
-  setBout(eventId: ID, order: number, a: ID, b: ID): void;
+  setBout(eventId: ID, order: number, a: ID, b: ID, interim?: boolean): void;
+  /** [잠정 타이틀전으로 지정] 토글 */
+  setInterimTitle(eventId: ID, order: number, on: boolean): void;
   clearBout(eventId: ID, order: number): void;
   setPrices(eventId: ID, prices: { ppvPrice?: number; ticketPrice?: number }): void;
   announce(eventId: ID): void;
@@ -308,7 +311,8 @@ export const useGameStore = create<GameStore>()(
           const added = get().game?.upcomingEvents.find((e) => !before.has(e.id));
           if (added) set({ selectedEventId: added.id });
         },
-        setBout: (e, o, a, b) => run((g) => setBout(g, e, o, a, b, { manual: true })),
+        setBout: (e, o, a, b, interim) => run((g) => setBout(g, e, o, a, b, { manual: true, interim })),
+        setInterimTitle: (e, o, on) => run((g) => setInterimTitle(g, e, o, on), on ? '잠정 타이틀전으로 지정했습니다' : '잠정 타이틀전 지정을 해제했습니다'),
         clearBout: (e, o) => run((g) => clearBout(g, e, o)),
         setPrices: (e, p) => run((g) => setPrices(g, e, p)),
         announce: (e) => run((g) => announceEvent(g, e), '대진이 확정되었습니다'),

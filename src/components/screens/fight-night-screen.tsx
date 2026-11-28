@@ -513,7 +513,7 @@ function FighterHud({ game, id, s, color, align = 'left' }: { game: GameState; i
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className={cn('flex items-center gap-2', align === 'right' && 'flex-row-reverse')}>
           <span className={cn('h-7 w-1.5 rounded', color === 'red' ? 'bg-red-500' : 'bg-sky-500')} />
-          <RankChip rank={f.rank} />
+          <RankChip rank={f.rank} id={f.id} />
           <div className="min-w-0">
             <div className="truncate text-base font-bold">{f.nameKo}</div>
             <div className="text-[11px] text-muted-foreground">{recordText(f)}</div>
@@ -1153,7 +1153,7 @@ function BonusCeremony({ game, event, onDone }: { game: GameState; event: FightE
               return (
                 <label key={b.id} className={cn('flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs', on ? 'border-amber-400 bg-amber-400/15' : 'hover:bg-secondary', !on && potn.length >= BONUS_CEREMONY.potnCount && 'opacity-50')}>
                   <input type="checkbox" checked={on} onChange={() => toggle(w.id)} />
-                  <RankChip rank={w.rank} />
+                  <RankChip rank={w.rank} id={w.id} />
                   <b>{w.nameKo}</b>
                   <span className="text-muted-foreground">
                     def. {game.fighters[r.loserId!]?.nameKo} · {resultLabel(r)} {resultTime(r)}

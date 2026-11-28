@@ -23,6 +23,7 @@ import { REST_CONFIG, weeksIdle } from '../engine/readiness';
 import { pickCalloutTarget } from '../engine/matchHistory';
 import { weekLabelShort } from './calendar';
 import { applyPendingWeightClassMoves, computeP4P, recordWeightMiss, relinquishPressure, syncDivisions } from './weightClass';
+import { maintainInterimChampions } from './interim';
 
 /** 훈련 캠프 리포트 주기 (주) */
 export const TRAINING_REPORT_WEEKS = 4;
@@ -120,6 +121,7 @@ export function advanceWeek(state: GameState): GameState {
   syncDivisions(s);
   s.p4pRankings = computeP4P(s);
   relinquishPressure(s);
+  maintainInterimChampions(s);
 
   // 7. 게임 오버 (샌드박스: 자금 자동 보충, 파산 없음)
   sandboxTopUp(s);

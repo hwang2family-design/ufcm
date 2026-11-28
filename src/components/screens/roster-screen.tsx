@@ -511,7 +511,7 @@ export function RosterScreen() {
                       onClick={() => select(f.id)}
                     >
                       <TD>
-                        <RankChip rank={f.rank} />
+                        <RankChip rank={f.rank} id={f.id} />
                       </TD>
                       <TD>
                         <div className="flex items-center gap-2">
@@ -663,7 +663,7 @@ export function RosterScreen() {
                         </span>
                         <span className="truncate font-medium">{f.nameKo}</span>
                         <span className="ml-auto flex items-center gap-1">
-                          <RankChip rank={f.rank} />
+                          <RankChip rank={f.rank} id={f.id} />
                           <WeightClassBadge f={f} short />
                         </span>
                       </button>
@@ -802,7 +802,7 @@ function AssistItem({
       <ul className="mt-1.5 space-y-0.5 text-xs">
         {rows.slice(0, 5).map((r) => (
           <li key={r.f.id} className="flex items-center gap-1.5">
-            <RankChip rank={r.f.rank} />
+            <RankChip rank={r.f.rank} id={r.f.id} />
             <button
               type="button"
               className="truncate hover:underline"
@@ -878,6 +878,13 @@ function ChampionBanner({
               </>
             )}
           </div>
+          {game.interimChampions?.[wc] && game.fighters[game.interimChampions[wc]!] && (
+            <button className="mt-1 flex items-center gap-2 text-left text-xs" onClick={() => onPick(game.interimChampions[wc]!)}>
+              <span className="rounded bg-orange-400 px-1 font-bold text-black">IC</span>
+              <span className="font-semibold text-orange-300 hover:underline">잠정 챔피언 {game.fighters[game.interimChampions[wc]!].nameKo}</span>
+              <span className="text-muted-foreground">· 정규 챔피언과 붙이면 통합 타이틀전 (Hype +18 · PPV +20%)</span>
+            </button>
+          )}
         </div>
         <div className="ml-auto flex items-center gap-4">
           <AreaSummary f={champ} />
@@ -898,7 +905,9 @@ function Top15Board({
   wc: WeightClass;
   onPick: (id: string) => void;
 }) {
-  const ids = game.rankings?.[wc] ?? [];
+  const icId = game.interimChampions?.[wc] ?? null;
+  // 잠정 챔피언은 정규 챔피언 바로 아래 (IC)
+  const ids = [...(icId ? [icId] : []), ...(game.rankings?.[wc] ?? []).filter((x) => x !== icId)];
   const champ = championOf(game, wc);
   return (
     <Card>
@@ -930,7 +939,7 @@ function Top15Board({
                   className="flex w-full items-center gap-2 text-left hover:underline"
                   onClick={() => onPick(id)}
                 >
-                  <RankChip rank={f.rank} />
+                  <RankChip rank={f.rank} id={f.id} />
                   <span className="truncate">{f.nameKo}</span>
                   <span className="ml-auto text-xs tabular text-muted-foreground">
                     {recordText(f)}
@@ -997,7 +1006,7 @@ function P4PBoard({
                     <Badge variant="outline">{weightClassLabel(f.weightClass)}</Badge>
                   </TD>
                   <TD>
-                    <RankChip rank={f.rank} />
+                    <RankChip rank={f.rank} id={f.id} />
                   </TD>
                   <TD>
                     {(f.titles ?? []).length ? (

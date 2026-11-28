@@ -9,6 +9,7 @@
  * 7. 계체 실패 2회 → 월장 명령/권고/유지 선택지, 예약 이동
  * 8. 같은 체급 매칭: 매치메이커 자동 편성·추천, 다른 체급 대진 거부
  * 9. 1년 자동 운영 체급 불변식
+ * 11. (15단계) 잠정 챔피언: 편성 조건 3종, 잠정 타이틀전 → IC, 통합 타이틀전(Hype +18·PPV +20%), 24주 미통합·공석 자동 승격, v7→v8 마이그레이션
  * 10. (2단계) PPV 더블 타이틀전, 혼합 자동 편성, 슈퍼파이트 추천·콜아웃 요청, RTU/TUF 개최 체급, DWCS 혼합
  * 실행: npm run check:divisions
  */
@@ -42,6 +43,8 @@ import {
 } from '../src/game/weightClass';
 import type { GameState, WeightClass } from '../src/types/game';
 import { autoPlayWeek, newStats } from './autoPlayer';
+import { applyInterimResults, INTERIM_CONFIG, interimTitleReason, maintainInterimChampions, setInterimTitle } from '../src/game/interim';
+import type { Bout } from '../src/types/game';
 
 let checks = 0;
 const ok = (cond: unknown, msg: string) => {
@@ -64,7 +67,7 @@ const bookedEvent = (s: GameState, weeksAhead = 12) => {
 // ─── 0. 표시 헬퍼 ───────────────────────────────────────────
 ok(weightClassLabel('FEATHERWEIGHT') === '페더급 (145 lb)', '체급 라벨: 페더급 (145 lb)');
 ok(weightClassLabel('LIGHTWEIGHT') === '라이트급 (155 lb)' && weightClassLabel('WELTERWEIGHT') === '웰터급 (170 lb)', '체급 라벨: 라이트급·웰터급');
-ok(SAVE_VERSION === 7, `세이브 버전 7 (${SAVE_VERSION})`);
+ok(SAVE_VERSION === 8, `세이브 버전 8 (${SAVE_VERSION})`);
 
 // ─── 1. v6 → v7 마이그레이션 ─────────────────────────────────
 {
@@ -170,16 +173,27 @@ const base = createNewGame(21, loadBuiltinRoster('ufc'));
     const w = s.fighters[winnerId];
     const l = s.fighters[winnerId === volk.id ? gaethje.id : volk.id];
     console.log(`  슈퍼파이트: ${w.nameKo} 승 (${done.result!.method} ${done.result!.endRound}R) · Hype ${done.baseHype} · PPV ${s.pastEvents[0].financials!.revenue.ppvBuys.toLocaleString('en-US')}건 · P4P 1위 ${s.fighters[s.p4pRankings[0]].nameKo}`);
-    ok(w.titles.includes('FEATHERWEIGHT') && w.titles.includes('LIGHTWEIGHT'), `슈퍼파이트 승자 ${w.nameKo} 두 벨트 보유`);
-    ok(s.champions.FEATHERWEIGHT === w.id && s.champions.LIGHTWEIGHT === w.id, '두 체급 챔피언 = 승자');
-    ok(l.titles.length === 0 && l.rank === 1, `패자 ${l.nameKo}는 자기 체급 1위로 (${l.rank})`);
+    if (w.id === volk.id) {
+      // 도전자(페더급 챔피언) 승: 라이트급 벨트만 넘어와 더블 챔피언
+      ok(w.titles.includes('FEATHERWEIGHT') && w.titles.includes('LIGHTWEIGHT'), `슈퍼파이트 승자 ${w.nameKo} 두 벨트 보유`);
+      ok(s.champions.FEATHERWEIGHT === w.id && s.champions.LIGHTWEIGHT === w.id, '두 체급 챔피언 = 승자');
+      ok(l.titles.length === 0 && l.rank === 1, `패자 ${l.nameKo}는 자기 체급 1위로 (${l.rank})`);
+      ok(s.news.some((n) => n.category === 'TITLE' && n.headline.includes('더블 챔피언')), '더블 챔피언 탄생 기사');
+      ok(s.inbox.some((m) => m.title.includes('챔피언 탄생')), '새 챔피언 받은편지함 알림 (체급명 포함)');
+    } else {
+      // 방어자(라이트급 챔피언) 승: 라이트급 벨트만 방어, 패한 도전자는 페더급 벨트 유지
+      ok(w.titles.join() === 'LIGHTWEIGHT' && s.champions.LIGHTWEIGHT === w.id, `방어 성공 ${w.nameKo}: 라이트급 벨트만`);
+      ok(l.titles.join() === 'FEATHERWEIGHT' && s.champions.FEATHERWEIGHT === l.id && l.rank === 0, `패자 ${l.nameKo}: 페더급 벨트 유지`);
+      ok(s.news.some((n) => n.category === 'TITLE' && n.headline.includes('벨트 방어')), '벨트 방어 기사');
+    }
     ok(contiguous(s, 'FEATHERWEIGHT') && contiguous(s, 'LIGHTWEIGHT'), '슈퍼파이트 후 두 체급 랭킹 연속');
-    ok(s.news.some((n) => n.category === 'TITLE' && n.headline.includes('더블 챔피언')), '더블 챔피언 탄생 기사');
-    ok(s.inbox.some((m) => m.title.includes('챔피언 탄생')), '새 챔피언 받은편지함 알림 (체급명 포함)');
 
-    // ─── 5. 32주 미방어 → 반납 압박 ───
-    const secondary = WEIGHT_CLASSES.find((wc) => wc !== w.weightClass && w.titles.includes(wc))!;
-    const p0 = clone(s);
+    // ─── 5. 32주 미방어 → 반납 압박 (더블 챔피언 상태에서) ───
+    const dcState = w.id === volk.id ? s : clone(s);
+    if (w.id !== volk.id) applySuperfightResult(dcState, volk.id, volk.id, gaethje.id, dcState.currentWeek, 'LIGHTWEIGHT');
+    const dw = dcState.fighters[volk.id];
+    const secondary = WEIGHT_CLASSES.find((wc) => wc !== dw.weightClass && dw.titles.includes(wc))!;
+    const p0 = clone(dcState);
     p0.currentWeek += WEIGHT_CLASS_CONFIG.relinquishPressureWeeks - 1;
     const n0 = p0.news.length;
     relinquishPressure(p0);
@@ -190,7 +204,7 @@ const base = createNewGame(21, loadBuiltinRoster('ufc'));
     const n1 = p0.news.length;
     relinquishPressure(p0);
     ok(p0.news.length === n1, '압박 기사는 8주 간격으로만');
-    ok(p0.titleReigns[secondary]?.championId === w.id, '반납 압박만으로 벨트가 사라지지는 않음');
+    ok(p0.titleReigns[secondary]?.championId === dw.id, '반납 압박만으로 벨트가 사라지지는 않음');
   } else {
     console.log('  (슈퍼파이트 무승부: 벨트 유지)');
     ok(s.champions.FEATHERWEIGHT === volk.id && s.champions.LIGHTWEIGHT === gaethje.id, '무승부면 각자 벨트 유지');
@@ -198,7 +212,19 @@ const base = createNewGame(21, loadBuiltinRoster('ufc'));
 
   // 승패를 고정해서 슈퍼파이트 결과 반영을 직접 확인 (볼카노프스키 승)
   const d = clone(base);
-  applySuperfightResult(d, volk.id, volk.id, gaethje.id, d.currentWeek);
+  applySuperfightResult(d, volk.id, volk.id, gaethje.id, d.currentWeek, 'LIGHTWEIGHT');
+  // 버그 회귀 방지: 방어자(윗 체급 챔피언) 승리 시 경기 체급 벨트만 방어, 도전자는 자기 벨트 유지
+  {
+    const e = clone(base);
+    applySuperfightResult(e, gaethje.id, volk.id, gaethje.id, e.currentWeek, 'LIGHTWEIGHT');
+    ok(e.fighters[gaethje.id].titles.join() === 'LIGHTWEIGHT' && e.champions.LIGHTWEIGHT === gaethje.id, '게이치 승(방어): 라이트급 벨트만 보유, 페더급 벨트 탈취 없음');
+    ok(e.champions.FEATHERWEIGHT === volk.id && e.fighters[volk.id].titles.join() === 'FEATHERWEIGHT' && e.fighters[volk.id].rank === 0, '패한 도전자 볼카노프스키: 페더급 벨트·챔피언 지위 유지');
+    ok((e.titleReigns.LIGHTWEIGHT?.defenses ?? 0) === (base.titleReigns.LIGHTWEIGHT?.defenses ?? 0) + 1, '방어 성공: 라이트급 방어 +1');
+    // 경기 체급이 아닌 벨트는 절대 넘어가지 않음 (더블 챔피언이 지더라도 경기 체급 벨트만)
+    const f = clone(d);
+    applySuperfightResult(f, gaethje.id, volk.id, gaethje.id, f.currentWeek, 'LIGHTWEIGHT');
+    ok(f.fighters[volk.id].titles.join() === 'FEATHERWEIGHT' && f.champions.LIGHTWEIGHT === gaethje.id && !f.fighters[gaethje.id].titles.includes('FEATHERWEIGHT'), '더블 챔피언이 라이트급 경기에서 져도 페더급 벨트는 유지');
+  }
   ok(d.champions.LIGHTWEIGHT === volk.id && d.fighters[volk.id].titles.join() === 'FEATHERWEIGHT,LIGHTWEIGHT', '볼카노프스키 승: 페더급 + 라이트급 벨트');
   ok(d.fighters[gaethje.id].rank === 1 && d.rankings.LIGHTWEIGHT[0] === gaethje.id && contiguous(d, 'LIGHTWEIGHT'), '게이치는 라이트급 1위, 랭킹 연속');
   // 더블 챔피언의 라이트급 벨트 방어전: 라이트급 랭커와 타이틀전
@@ -418,6 +444,164 @@ const base = createNewGame(21, loadBuiltinRoster('ufc'));
     ok(classesSeen.size === 3 && dw.bouts.every((b) => d.fighters[b.fighterAId].weightClass === d.fighters[b.fighterBId].weightClass), `DWCS 세 체급 혼합 (${dw.bouts.length}경기), 같은 체급끼리`);
     const signed = dw.offers.filter((o) => o.status === 'SIGNED').map((o) => d.fighters[o.fighterId]);
     ok(signed.every((f) => f.status !== 'FREE_AGENT' && WEIGHT_CLASSES.includes(f.weightClass)), `DWCS 계약 선수는 자기 체급 로스터로 (${signed.length}명)`);
+  }
+}
+
+// ─── 11. 잠정 챔피언 & 타이틀 통합전 ────────────────────────
+{
+  const wc = 'LIGHTWEIGHT' as const;
+  const champId = base.champions[wc]!;
+  const top = (s: GameState, n: number) => s.rankings[wc][n - 1];
+  const injure = (s: GameState, id: string, weeks: number) => {
+    s.fighters[id] = { ...s.fighters[id], status: 'INJURED', injury: { description: '무릎 인대 파열', weeksOut: weeks, sinceWeek: s.currentWeek } };
+  };
+  const heal = (s: GameState, id: string) => {
+    s.fighters[id] = { ...s.fighters[id], status: 'ACTIVE', injury: null };
+  };
+  const fakeResult = (b: Bout, winnerId: string): Bout => ({ ...b, status: 'COMPLETED', result: { winnerId, loserId: winnerId === b.fighterAId ? b.fighterBId : b.fighterAId } as Bout['result'] });
+  ok(WEIGHT_CLASSES.every((w) => base.interimChampions[w] === null && base.interimSinceWeek[w] === null), '새 게임: 전 체급 잠정 챔피언 없음');
+  ok(interimTitleReason(base, wc) === null, '챔피언이 활동 중이면 잠정 타이틀전 불가');
+  {
+    const { s, ev } = bookedEvent(base);
+    let threw = false;
+    try {
+      setBout(s, ev.id, 0, top(s, 1), top(s, 2), { interim: true });
+    } catch {
+      threw = true;
+    }
+    ok(threw, '조건 미충족 체급은 잠정 타이틀전 편성 거부');
+  }
+  // 조건 ①: 12주 이상 장기 부상
+  const inj = clone(base);
+  injure(inj, champId, INTERIM_CONFIG.injuryWeeks - 1);
+  ok(interimTitleReason(inj, wc) === null, '부상 11주: 잠정 타이틀전 불가');
+  injure(inj, champId, 30);
+  ok(interimTitleReason(inj, wc)?.includes('부상'), `부상 30주: 잠정 타이틀전 허용 (${interimTitleReason(inj, wc)})`);
+  // 조건 ③: 28주 미방어
+  {
+    const idle = clone(base);
+    idle.titleReigns[wc]!.lastTitleFightWeek = idle.currentWeek - INTERIM_CONFIG.idleWeeks;
+    ok(interimTitleReason(idle, wc)?.includes('방어전 없음'), '28주 미방어: 잠정 타이틀전 허용');
+  }
+  // 조건 ②: 다른 체급 더블챔프 슈퍼파이트 확정
+  {
+    const { s, ev } = bookedEvent(base);
+    const sf = setBout(s, ev.id, 0, base.champions.FEATHERWEIGHT!, champId);
+    ok(findEvent(sf, ev.id)!.bouts[0].isSuperfight, '(준비) 페더↔라이트 슈퍼파이트 확정');
+    ok(interimTitleReason(sf, 'FEATHERWEIGHT')?.includes('슈퍼파이트'), `페더급 챔피언이 라이트급 슈퍼파이트 출전 → 페더급 잠정 타이틀전 허용`);
+    ok(interimTitleReason(sf, wc) === null, '경기가 열리는 라이트급은 잠정 타이틀 대상 아님');
+  }
+  // 편성: Top 1~4위만, 체크박스 토글
+  const { s: e0, ev } = bookedEvent(inj);
+  let t = setBout(e0, ev.id, 0, top(e0, 1), top(e0, 2), { interim: true });
+  let main = findEvent(t, ev.id)!.bouts[0];
+  ok(main.isInterimTitle && main.isTitleFight && main.rounds === 5 && !main.isUnification, '1위 vs 2위 잠정 타이틀전 편성 (5라운드)');
+  t = setInterimTitle(t, ev.id, 0, false);
+  main = findEvent(t, ev.id)!.bouts[0];
+  ok(!main.isInterimTitle && !main.isTitleFight, '[잠정 타이틀전으로 지정] 해제');
+  t = setInterimTitle(t, ev.id, 0, true);
+  ok(findEvent(t, ev.id)!.bouts[0].isInterimTitle, '[잠정 타이틀전으로 지정] 다시 켜기');
+  {
+    let threw = false;
+    try {
+      setBout(e0, ev.id, 0, top(e0, 1), top(e0, 5), { interim: true });
+    } catch {
+      threw = true;
+    }
+    ok(threw, '5위는 잠정 타이틀전 불가 (Top 1~4)');
+  }
+  // 매치메이커 자동 추천: 세 체급 챔피언 모두 장기 부상이면 타이틀 슬롯 추천은 잠정 타이틀전
+  {
+    const all = clone(base);
+    for (const w of WEIGHT_CLASSES) injure(all, all.champions[w]!, 30);
+    const b2 = bookedEvent(all);
+    const recs = recommendMatches(b2.s, b2.ev.id, 0);
+    const r = recs.find((x) => x.interim);
+    ok(r && b2.s.fighters[r.aId].rank! <= 4 && b2.s.fighters[r.bId].rank! <= 4 && r.reason.includes('잠정 타이틀전'), `매치메이커 잠정 타이틀전 추천 (${r?.reason.slice(0, 40)})`);
+    const filled = autoFillCard(b2.s, b2.ev.id, 'MATCHMAKER').state;
+    ok(findEvent(filled, b2.ev.id)!.bouts.some((x) => x.isInterimTitle), '수석 매치메이커 자동 편성에 잠정 타이틀전 포함');
+  }
+  // 실제 대회: 잠정 타이틀전 → IC 등록
+  t = autoFillCard(t, ev.id, 'RANKING').state;
+  t = announceEvent(t, ev.id);
+  t = { ...t, currentWeek: findEvent(t, ev.id)!.week };
+  t = finalizeFightNight(startFightNight(t, ev.id), ev.id);
+  const ib = t.pastEvents[0].bouts.find((x) => x.isInterimTitle)!;
+  let ic: GameState;
+  if (ib.result?.winnerId) {
+    const icId = ib.result.winnerId;
+    ok(t.interimChampions[wc] === icId && t.fighters[icId].rank === 1 && t.champions[wc] === champId, `잠정 타이틀전 승자 ${t.fighters[icId].nameKo} = 잠정 챔피언(IC), 랭킹 1위 자리`);
+    ok(contiguous(t, wc), '잠정 챔피언 등록 후 랭킹 연속');
+    ok(t.news.some((n) => n.headline.includes('잠정 챔피언 등극')), '잠정 챔피언 등극 기사');
+    ok(interimTitleReason(t, wc) === null, '잠정 챔피언이 있으면 또 잠정 타이틀전 불가');
+    ic = t;
+  } else {
+    console.log('  (잠정 타이틀전 무승부: 결과 고정으로 이어서 확인)');
+    ic = clone(t);
+    applyInterimResults(ic, [fakeResult(ib, ib.fighterAId)], 'test');
+  }
+  const icId = ic.interimChampions[wc]!;
+  // 통합 타이틀전: 정규 챔피언 복귀 후 C vs IC
+  const back = clone(ic);
+  heal(back, champId);
+  const u = bookedEvent(back, 20);
+  const ut = setBout(u.s, u.ev.id, 0, champId, icId);
+  const ub = findEvent(ut, u.ev.id)!.bouts[0];
+  ok(ub.isUnification && ub.isTitleFight && !ub.isInterimTitle && ub.rounds === 5, 'C vs IC = 통합 타이틀전 자동 지정');
+  const hu = calculateBoutHype(ut.fighters[champId], ut.fighters[icId], { isTitleFight: true, isUnification: true }).total;
+  const hn = calculateBoutHype(ut.fighters[champId], ut.fighters[icId], { isTitleFight: true }).total;
+  ok(hu === 100 || Math.abs(hu - hn - 18) < 0.51, `통합 타이틀전 Hype +18 (${Math.round(hn)} → ${Math.round(hu)})`);
+  const uv = back.venues[0];
+  const rp0 = calculateRevenue(80, back.promotion, uv, 70, 300, 'NUMBERED_PPV', false, false);
+  const rp1 = calculateRevenue(80, back.promotion, uv, 70, 300, 'NUMBERED_PPV', false, true);
+  ok(Math.abs(rp1.ppvBuys / rp0.ppvBuys - 1.2) < 0.01, `통합 타이틀전 PPV 구매 +20% (${rp0.ppvBuys} → ${rp1.ppvBuys})`);
+  for (const winner of [champId, icId]) {
+    const r = clone(ut);
+    applyInterimResults(r, [fakeResult(ub, winner)], 'test');
+    ok(r.interimChampions[wc] === null && r.interimSinceWeek[wc] === null, `통합전 ${winner === champId ? '정규 챔피언' : '잠정 챔피언'} 승: 잠정 벨트 해제`);
+  }
+  ok(ut.fighters[champId].status === 'ACTIVE', '(준비) 정규 챔피언 복귀');
+  // 24주 미통합 → IC 자동 승격 (통합전이 잡혀 있으면 승격 안 함)
+  {
+    const wait = clone(back);
+    wait.currentWeek = (wait.interimSinceWeek[wc] ?? wait.currentWeek) + INTERIM_CONFIG.autoPromoteWeeks - 1;
+    maintainInterimChampions(wait);
+    ok(wait.interimChampions[wc] === icId, '23주: 아직 잠정 챔피언');
+    const booked = clone(ut);
+    booked.currentWeek = (booked.interimSinceWeek[wc] ?? booked.currentWeek) + INTERIM_CONFIG.autoPromoteWeeks + 2;
+    maintainInterimChampions(booked);
+    ok(booked.interimChampions[wc] === icId, '통합전이 잡혀 있으면 24주가 지나도 승격 보류');
+    wait.currentWeek += 1;
+    maintainInterimChampions(wait);
+    ok(wait.champions[wc] === icId && wait.fighters[icId].rank === 0 && wait.interimChampions[wc] === null, '24주 미통합: IC → 정규 챔피언 자동 승격');
+    ok(wait.fighters[champId].rank === 1 && !wait.fighters[champId].titles.includes(wc) && contiguous(wait, wc), '기존 챔피언은 벨트를 잃고 1위로');
+    ok(wait.news.some((n) => n.headline.includes('정규 챔피언으로 승격')), '자동 승격 기사');
+  }
+  // 정규 챔피언 벨트 반납(공석) → IC 승격
+  {
+    const vac = clone(ic);
+    vac.fighters[champId] = { ...vac.fighters[champId], status: 'FREE_AGENT' };
+    syncDivisions(vac);
+    maintainInterimChampions(vac);
+    ok(vac.champions[wc] === icId && vac.interimChampions[wc] === null && vac.news.some((n) => n.headline.includes('정규 챔피언으로 승격')), '정규 챔피언 공석: IC 승격 + 기사');
+  }
+  // 장기 부상 중이면 24주가 지나도 자동 승격 없음
+  {
+    const still = clone(ic);
+    injure(still, champId, 60);
+    still.currentWeek += INTERIM_CONFIG.autoPromoteWeeks + 5;
+    maintainInterimChampions(still);
+    ok(still.interimChampions[wc] === icId, '정규 챔피언 부상 중: 24주가 지나도 IC 유지');
+  }
+  // 세이브 마이그레이션 v7 → v8
+  {
+    const old = clone(base) as Partial<GameState> & GameState;
+    delete (old as Partial<GameState>).interimChampions;
+    delete (old as Partial<GameState>).interimSinceWeek;
+    const m = migrateGameState({ ...old, saveVersion: 7 }, 7);
+    ok(m.saveVersion === 8 && WEIGHT_CLASSES.every((w) => m.interimChampions[w] === null && m.interimSinceWeek[w] === null), 'v7 세이브 → v8: interimChampions 기본값 { FW: null, LW: null, WW: null }');
+    const keep = migrateGameState({ ...clone(ic), saveVersion: 7 }, 7);
+    ok(keep.interimChampions[wc] === icId, '마이그레이션: 기존 잠정 챔피언 유지');
   }
 }
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { interimPairIssue, interimSlotIssue, interimTitleReason } from '@/game/interim';
 import { useMemo, useState } from 'react';
 import { Brain, Briefcase, ChevronDown, ChevronRight, Flame, FlaskConical, Loader2, Lock, Megaphone, Plus, Scale, Siren, Sparkles, Trash2, Tv, Wand2, X, Zap } from 'lucide-react';
 import { CALLOUT_BOARD_CONFIG, CALLOUT_SOURCE_KO, calloutBoard, type CalloutSource } from '@/game/calloutBoard';
@@ -602,6 +603,7 @@ function fighterOption(f: Fighter) {
 
 function BoutSlotCard({ game, event, order, bout, compact = false }: { game: GameState; event: FightEvent; order: number; bout?: Bout; compact?: boolean }) {
   const setBout = useGameStore((s) => s.setBout);
+  const setInterim = useGameStore((s) => s.setInterimTitle);
   const clearBout = useGameStore((s) => s.clearBout);
   const [selA, setA] = useState(bout?.fighterAId ?? '');
   const [selB, setB] = useState(bout?.fighterBId ?? '');
@@ -650,12 +652,16 @@ function BoutSlotCard({ game, event, order, bout, compact = false }: { game: Gam
   const complainers = fa && fb ? prelimComplainers([fa, fb], slot) : [];
   const hierarchyIssue = fa && fb ? pairSlotIssue(fa, fb, slot, event.tier, 0) : null;
 
-  const pick = (na: string, nb: string) => {
+  const pick = (na: string, nb: string, interim?: boolean) => {
     setA(na);
     setB(nb);
     setBriefing(null);
-    if (na && nb && na !== nb) setBout(event.id, order, na, nb);
+    if (na && nb && na !== nb) setBout(event.id, order, na, nb, interim);
   };
+  // 잠정 타이틀전: 정규 챔피언 부재(장기 부상·타 체급 슈퍼파이트·28주 미방어) 체급의 Top 1~4위끼리
+  const interimReady =
+    planning && bout && fa && fb && !bout.isSuperfight && (bout.isInterimTitle || (!bout.isTitleFight && !interimPairIssue(game, fa, fb) && !interimSlotIssue(event, bout)));
+  const interimWhy = fa && interimReady ? interimTitleReason(game, fa.weightClass) : null;
 
   return (
     <Card className={cn(slot === 'MAIN_EVENT' && 'border-primary/40', bout?.status === 'CANCELLED' && 'opacity-50')}>
@@ -682,7 +688,13 @@ function BoutSlotCard({ game, event, order, bout, compact = false }: { game: Gam
               벨트 {[fa, fb].flatMap((x) => x?.titles ?? []).map((t) => WEIGHT_CLASS_INFO[t].short).join(' + ')}
             </span>
           )}
-          {bout?.isTitleFight && !bout.isSuperfight && <Badge className="bg-amber-400/20 text-amber-300">타이틀전</Badge>}
+          {bout?.isTitleFight && !bout.isSuperfight && !bout.isInterimTitle && !bout.isUnification && <Badge className="bg-amber-400/20 text-amber-300">타이틀전</Badge>}
+          {bout?.isInterimTitle && <Badge className="bg-orange-400/20 text-orange-300">잠정 타이틀전</Badge>}
+          {bout?.isUnification && (
+            <Badge className="bg-amber-400/30 text-amber-200" title="정규 챔피언 vs 잠정 챔피언: Hype +18, PPV 구매 +20%. 승자가 유일한 챔피언">
+              통합 타이틀전 (TITLE UNIFICATION)
+            </Badge>
+          )}
           {bout?.isShortNotice && <Badge variant="warning">긴급 대체</Badge>}
           {bout?.status === 'CANCELLED' && <Badge variant="destructive">취소됨</Badge>}
           {incident && incident.resolution === 'PENDING' && <Badge variant="destructive">돌발 상황: 받은편지함 확인</Badge>}
@@ -700,6 +712,13 @@ function BoutSlotCard({ game, event, order, bout, compact = false }: { game: Gam
           {bout && <span className="ml-auto text-xs text-muted-foreground">경기 Hype {bout.baseHype}</span>}
         </div>
         {fa && fb && <MatchupBadges a={fa} b={fb} isTitleFight={bout?.isTitleFight} showStory />}
+        {interimReady && (
+          <label className="flex w-fit cursor-pointer items-center gap-2 rounded-md border border-orange-400/40 bg-orange-400/5 px-2 py-1 text-xs">
+            <input type="checkbox" className="accent-orange-400" checked={!!bout?.isInterimTitle} onChange={(e) => setInterim(event.id, order, e.target.checked)} />
+            <span className="font-semibold text-orange-300">[잠정 타이틀전으로 지정]</span>
+            {interimWhy && <span className="text-muted-foreground">{interimWhy}</span>}
+          </label>
+        )}
 
         {planning && multi && (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -742,7 +761,7 @@ function BoutSlotCard({ game, event, order, bout, compact = false }: { game: Gam
             <Button variant={recOpen ? 'secondary' : 'outline'} size="sm" onClick={() => setRecOpen((v) => !v)}>
               <Wand2 /> 매치 추천
             </Button>
-            {recOpen && <MatchRecs game={game} event={event} order={order} compact={compact} onApply={(x, y) => (pick(x, y), setRecOpen(false))} />}
+            {recOpen && <MatchRecs game={game} event={event} order={order} compact={compact} onApply={(x, y, interim) => (pick(x, y, interim), setRecOpen(false))} />}
           </div>
         )}
 
@@ -794,7 +813,7 @@ const REC_STYLE: Record<MatchRecKind, string> = {
 };
 
 /** 수석 매치메이커의 슬롯별 추천 3종 (흥행 극대화 / 명경기 보장 / 보호 육성) */
-function MatchRecs({ game, event, order, compact, onApply }: { game: GameState; event: FightEvent; order: number; compact?: boolean; onApply: (a: string, b: string) => void }) {
+function MatchRecs({ game, event, order, compact, onApply }: { game: GameState; event: FightEvent; order: number; compact?: boolean; onApply: (a: string, b: string, interim?: boolean) => void }) {
   const recs = useMemo(() => recommendMatches(game, event.id, order), [game, event.id, order]);
   const mm = matchmakerName(game);
   if (!recs.length) return <p className="mt-2 text-xs text-muted-foreground">추천할 수 있는 대진이 없습니다 (출전 가능 선수 부족).</p>;
@@ -830,8 +849,8 @@ function MatchRecs({ game, event, order, compact, onApply }: { game: GameState; 
                 <span>피니시 {r.finishChance}%</span>
               </div>
               {r.warning && <p className="text-warning">⚠ {r.warning}</p>}
-              <Button size="sm" className="mt-auto" onClick={() => onApply(r.aId, r.bId)}>
-                이 대진 적용
+              <Button size="sm" className="mt-auto" onClick={() => onApply(r.aId, r.bId, r.interim)}>
+                {r.interim ? '잠정 타이틀전으로 적용' : '이 대진 적용'}
               </Button>
             </div>
           );

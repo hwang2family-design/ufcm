@@ -1,6 +1,7 @@
 /**
  * 대회 편성: 대회 생성(PPV 10경기 / 파이트 나이트 8경기) → 슬롯 배치 → 검증 → 대진 확정
  */
+import { interimPairIssue, interimSlotIssue, isUnificationPair } from './interim';
 import type { Bout, BoutSlot, EventTier, FightEvent, GameState, ID, MediaDayResult, MediaStance } from '../types/game';
 import { createRng, deriveSeed } from '../engine/rng';
 import { mainEventRoles, STANCE_INFO, templateMediaDay } from './narrativeTemplates';
@@ -121,7 +122,11 @@ export const isAvailable = (s: GameState, event: FightEvent, fighterId: ID, igno
  * 슬롯에 대진 배치. manual=true(플레이어가 직접 배치)면 카드 위계 위반 페널티:
  * 랭킹 1~8위를 프릴림에 넣으면 그 선수가 즉시 불만을 제기하고 사기 -12
  */
-export function setBout(state: GameState, eventId: ID, order: number, fighterAId: ID, fighterBId: ID, opts: { requestBonus?: number; manual?: boolean; dreamMatch?: boolean } = {}): GameState {
+/**
+ * opts.interim: 정규 챔피언 부재(장기 부상·타 체급 슈퍼파이트·28주 미방어) 체급의 Top 1~4위끼리 잠정 타이틀전으로 잡음
+ * 정규 챔피언 vs 잠정 챔피언은 자동으로 통합 타이틀전
+ */
+export function setBout(state: GameState, eventId: ID, order: number, fighterAId: ID, fighterBId: ID, opts: { requestBonus?: number; manual?: boolean; dreamMatch?: boolean; interim?: boolean } = {}): GameState {
   const s = clone(state);
   const event = findEvent(s, eventId);
   if (!event || event.status !== 'PLANNING') throw new Error('편성 중인 대회가 아닙니다');
@@ -141,7 +146,14 @@ export function setBout(state: GameState, eventId: ID, order: number, fighterAId
   if (champion && !titleSlot && !opts.dreamMatch) throw new Error('챔피언은 메인 이벤트(넘버링 PPV는 코메인까지) 타이틀전에만 배정할 수 있습니다');
   if (pairing.superfight && !titleSlot) throw new Error('슈퍼파이트는 메인 이벤트(넘버링 PPV는 코메인까지)로만 잡을 수 있습니다');
   const prev = event.bouts.find((b) => b.order === order);
-  const isTitleFight = pairing.title && titleSlot;
+  let isInterimTitle = false;
+  if (opts.interim && !pairing.title && !pairing.superfight) {
+    const issue = interimPairIssue(s, s.fighters[fighterAId], s.fighters[fighterBId]) ?? interimSlotIssue(event, { order, slot, weightClass: pairing.weightClass });
+    if (issue) throw new Error(issue);
+    isInterimTitle = true;
+  }
+  const isTitleFight = (pairing.title && titleSlot) || isInterimTitle;
+  const isUnification = isTitleFight && !pairing.superfight && !isInterimTitle && isUnificationPair(s, s.fighters[fighterAId], s.fighters[fighterBId], pairing.weightClass);
   if (isTitleFight) {
     const clash = event.bouts.find((b) => b.order !== order && b.isTitleFight && b.status !== 'CANCELLED' && (b.weightClass === pairing.weightClass || (b.isSuperfight && pairing.superfight)));
     if (clash) throw new Error(`이 대회에는 이미 ${clash.isSuperfight ? '슈퍼파이트가' : '같은 체급 타이틀전이'} 있습니다`);
@@ -160,6 +172,8 @@ export function setBout(state: GameState, eventId: ID, order: number, fighterAId
     ...(opts.dreamMatch ? { dreamMatch: true } : {}),
     weightClass: pairing.weightClass,
     ...(pairing.superfight && isTitleFight ? { isSuperfight: true } : {}),
+    ...(isInterimTitle ? { isInterimTitle: true } : {}),
+    ...(isUnification ? { isUnification: true } : {}),
     status: 'SCHEDULED',
   };
   event.bouts = event.bouts.filter((b) => b.order !== order).concat(bout).sort((a, b) => a.order - b.order);

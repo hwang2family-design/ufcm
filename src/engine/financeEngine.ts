@@ -62,6 +62,9 @@ export const FINANCE_CONFIG = {
   /** 더블 챔피언 슈퍼파이트: 경기 Hype +20, PPV 판매량 ×1.25 */
   superfightHype: 20,
   superfightPpvMult: 1.25,
+  /** 정규 챔피언 vs 잠정 챔피언 통합 타이틀전 */
+  unificationHype: 18,
+  unificationPpvMult: 1.2,
 } as const;
 
 /** 대회 등급별 경기 수: 메인 카드 5 + 프릴림 (PPV 5 / 파이트 나이트 3) */
@@ -104,7 +107,7 @@ export interface BoutHype {
 }
 
 /** 경기 하나의 기본 Hype (0~100) */
-export function calculateBoutHype(a: Fighter, b: Fighter, bout: Pick<Bout, 'isTitleFight'> & { isSuperfight?: boolean }): BoutHype {
+export function calculateBoutHype(a: Fighter, b: Fighter, bout: Pick<Bout, 'isTitleFight'> & { isSuperfight?: boolean; isUnification?: boolean }): BoutHype {
   const popAvg = (a.popularity + b.popularity) / 2;
   const popMax = Math.max(a.popularity, b.popularity);
   let matchup = popAvg * 0.4 + popMax * 0.1;
@@ -130,6 +133,8 @@ export function calculateBoutHype(a: Fighter, b: Fighter, bout: Pick<Bout, 'isTi
   if (a.retirement?.farewellFight || b.retirement?.farewellFight) starPower += 6;
   // 더블 챔피언 결정 슈퍼파이트
   if (bout.isSuperfight) starPower += FINANCE_CONFIG.superfightHype;
+  // 정규 챔피언 vs 잠정 챔피언 통합 타이틀전
+  if (bout.isUnification) starPower += FINANCE_CONFIG.unificationHype;
 
   const total = clamp(matchup + rivalry + starPower, 0, 100);
   return { matchup, rivalry, starPower, total };
@@ -206,6 +211,8 @@ export function calculateSponsorship(promotion: Pick<Promotion, 'sponsors' | 'pr
 
 /** 취소되지 않은 슈퍼파이트가 있으면 PPV 판매량 +25% */
 const hasSuperfight = (bouts: Bout[]) => bouts.some((b) => b.isSuperfight && b.status !== 'CANCELLED');
+/** 취소되지 않은 통합 타이틀전이 있으면 PPV 판매량 +20% */
+const hasUnification = (bouts: Bout[]) => bouts.some((b) => b.isUnification && b.status !== 'CANCELLED');
 
 export function calculateRevenue(
   hype: number,
@@ -215,10 +222,11 @@ export function calculateRevenue(
   ticketPrice: Money,
   tier: EventTier = 'NUMBERED_PPV',
   superfight = false,
+  unification = false,
 ): EventRevenue {
   // 파이트 나이트: PPV 대신 평판 비례 고정 중계권료
   const ppvBuys =
-    tier === 'FIGHT_NIGHT' ? 0 : Math.round(estimatePpvBuys(hype, promotion.prestige, ppvPrice, promotion.facilities?.marketing ?? 1) * (superfight ? FINANCE_CONFIG.superfightPpvMult : 1));
+    tier === 'FIGHT_NIGHT' ? 0 : Math.round(estimatePpvBuys(hype, promotion.prestige, ppvPrice, promotion.facilities?.marketing ?? 1) * (superfight ? FINANCE_CONFIG.superfightPpvMult : 1) * (unification ? FINANCE_CONFIG.unificationPpvMult : 1));
   const ticketsSold = estimateTicketSales(venue, hype, promotion.prestige, ticketPrice);
   return {
     broadcast: tier === 'FIGHT_NIGHT' ? broadcastRevenue(promotion.prestige) : 0,
@@ -262,7 +270,7 @@ export function projectEventFinancials(
   const active = event.bouts.filter((b) => b.status !== 'CANCELLED');
 
   const fixed = (h: number) => {
-    const revenue = calculateRevenue(h, promotion, venue, event.ppvPrice, event.ticketPrice, event.tier, hasSuperfight(event.bouts));
+    const revenue = calculateRevenue(h, promotion, venue, event.ppvPrice, event.ticketPrice, event.tier, hasSuperfight(event.bouts), hasUnification(event.bouts));
     let fightPurses = 0;
     let winBonuses = 0;
     let ppvRoyalties = 0;
@@ -326,7 +334,7 @@ export function settleEvent(
 ): EventFinancials {
   const hype = event.hype.total;
   const tier = event.tier ?? 'NUMBERED_PPV';
-  const revenue = calculateRevenue(hype, promotion, venue, event.ppvPrice, event.ticketPrice, tier, hasSuperfight(event.bouts));
+  const revenue = calculateRevenue(hype, promotion, venue, event.ppvPrice, event.ticketPrice, tier, hasSuperfight(event.bouts), hasUnification(event.bouts));
   const payouts: FighterPayout[] = [];
   const notes: string[] = [];
 

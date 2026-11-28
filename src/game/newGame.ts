@@ -76,6 +76,8 @@ export function createNewGame(seed: number = Date.now() % 2147483647, roster: Ro
     rankings: emptyDivisionRecord(() => []),
     p4pRankings: [],
     titleReigns: emptyDivisionRecord(() => null),
+    interimChampions: emptyDivisionRecord(() => null),
+    interimSinceWeek: emptyDivisionRecord(() => null),
   };
 
   // 8~10경기 풀 카드를 돌릴 수 있도록, 소속 선수가 적은 로스터(가상 20명 등)는 육성 선수로 채움

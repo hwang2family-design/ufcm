@@ -81,7 +81,10 @@
         "mmaTranslation": 15,
         "ambition": 17
       },
-      "traits": [],
+      "traits": [
+        "CALF_KICK_SPECIALIST",
+        "COUNTER_SNIPER"
+      ],
       "potential": 17,
       "physical": {
         "heightCm": 168,
@@ -204,7 +207,10 @@
         "mmaTranslation": 15,
         "ambition": 17
       },
-      "traits": [],
+      "traits": [
+        "CLINCH_MAULER",
+        "LEVEL_CHANGE_OVERHAND"
+      ],
       "potential": 17,
       "physical": {
         "heightCm": 170,
@@ -324,7 +330,8 @@
         "ambition": 18
       },
       "traits": [
-        "PHONE_BOOTH_BRAWLER"
+        "FIRST_ROUND_BLITZ",
+        "LEG_LOCK_HUNTER"
       ],
       "potential": 16,
       "physical": {
@@ -445,7 +452,10 @@
         "mmaTranslation": 17,
         "ambition": 17
       },
-      "traits": [],
+      "traits": [
+        "FIRST_ROUND_BLITZ",
+        "PHONE_BOOTH_BRAWLER"
+      ],
       "potential": 17,
       "physical": {
         "heightCm": 173,
@@ -557,7 +567,9 @@
         "mmaTranslation": 15,
         "ambition": 14
       },
-      "traits": [],
+      "traits": [
+        "COUNTER_SNIPER"
+      ],
       "potential": 16,
       "physical": {
         "heightCm": 175,
@@ -676,7 +688,8 @@
         "ambition": 18
       },
       "traits": [
-        "PHONE_BOOTH_BRAWLER"
+        "FIRST_ROUND_BLITZ",
+        "COUNTER_SNIPER"
       ],
       "potential": 16,
       "physical": {
@@ -795,7 +808,9 @@
         "mmaTranslation": 15,
         "ambition": 17
       },
-      "traits": [],
+      "traits": [
+        "CLINCH_MAULER"
+      ],
       "potential": 15,
       "physical": {
         "heightCm": 170,
@@ -913,7 +928,9 @@
         "mmaTranslation": 15,
         "ambition": 12
       },
-      "traits": [],
+      "traits": [
+        "COUNTER_SNIPER"
+      ],
       "potential": 16,
       "physical": {
         "heightCm": 173,
@@ -1027,7 +1044,9 @@
         "mmaTranslation": 17,
         "ambition": 12
       },
-      "traits": [],
+      "traits": [
+        "CLINCH_MAULER"
+      ],
       "potential": 15,
       "physical": {
         "heightCm": 173,
@@ -1139,7 +1158,9 @@
         "mmaTranslation": 15,
         "ambition": 17
       },
-      "traits": [],
+      "traits": [
+        "COUNTER_SNIPER"
+      ],
       "potential": 16,
       "physical": {
         "heightCm": 178,
@@ -1254,7 +1275,10 @@
         "mmaTranslation": 16,
         "ambition": 18
       },
-      "traits": [],
+      "traits": [
+        "LEVEL_CHANGE_OVERHAND",
+        "FIRST_ROUND_BLITZ"
+      ],
       "potential": 16,
       "physical": {
         "heightCm": 170,
@@ -1370,7 +1394,10 @@
         "mmaTranslation": 17,
         "ambition": 14
       },
-      "traits": [],
+      "traits": [
+        "FIRST_ROUND_BLITZ",
+        "LEVEL_CHANGE_OVERHAND"
+      ],
       "potential": 15,
       "physical": {
         "heightCm": 170,
@@ -1482,7 +1509,10 @@
         "mmaTranslation": 17,
         "ambition": 14
       },
-      "traits": [],
+      "traits": [
+        "PHONE_BOOTH_BRAWLER",
+        "FIRST_ROUND_BLITZ"
+      ],
       "potential": 15,
       "physical": {
         "heightCm": 183,
@@ -1594,7 +1624,9 @@
         "mmaTranslation": 17,
         "ambition": 11
       },
-      "traits": [],
+      "traits": [
+        "COUNTER_SNIPER"
+      ],
       "potential": 15,
       "physical": {
         "heightCm": 180,
@@ -1706,7 +1738,10 @@
         "mmaTranslation": 17,
         "ambition": 12
       },
-      "traits": [],
+      "traits": [
+        "COUNTER_SNIPER",
+        "CALF_KICK_SPECIALIST"
+      ],
       "potential": 15,
       "physical": {
         "heightCm": 165,
@@ -1820,7 +1855,9 @@
         "mmaTranslation": 15,
         "ambition": 14
       },
-      "traits": [],
+      "traits": [
+        "CALF_KICK_SPECIALIST"
+      ],
       "potential": 15,
       "physical": {
         "heightCm": 168,
@@ -1879,14 +1916,14 @@
           "clinchStriking": 15,
           "groundAndPound": 14,
           "punchPower": 14,
-          "kickPower": 17,
+          "kickPower": 18,
           "headMovement": 15,
           "blocking": 14,
           "counterStriking": 13
         },
         "grappling": {
           "takedownOffense": 11,
-          "takedownDefense": 13,
+          "takedownDefense": 12,
           "chainWrestling": 10,
           "clinchControl": 13,
           "cageEscape": 15,
@@ -1901,7 +1938,7 @@
           "aggression": 15,
           "composure": 17,
           "fightIQ": 15,
-          "distanceControl": 16,
+          "distanceControl": 18,
           "heart": 13,
           "adaptability": 15,
           "killerInstinct": 15,
@@ -1932,7 +1969,9 @@
         "mmaTranslation": 17,
         "ambition": 12
       },
-      "traits": [],
+      "traits": [
+        "COUNTER_SNIPER"
+      ],
       "potential": 15,
       "physical": {
         "heightCm": 180,
@@ -2010,9 +2049,9 @@
           "cageEscape": 14,
           "topControl": 14,
           "guardPassing": 18,
-          "guardPlay": 18,
+          "guardPlay": 19,
           "scrambling": 15,
-          "submissionOffense": 18,
+          "submissionOffense": 19,
           "submissionDefense": 15
         },
         "mental": {
@@ -2034,7 +2073,7 @@
           "explosiveness": 15,
           "strength": 15,
           "cardio": 15,
-          "chin": 16,
+          "chin": 17,
           "bodyDurability": 15,
           "legDurability": 15,
           "flexibility": 16,
@@ -2050,7 +2089,9 @@
         "mmaTranslation": 15,
         "ambition": 14
       },
-      "traits": [],
+      "traits": [
+        "BRAWL_WHEN_TIRED"
+      ],
       "potential": 15,
       "physical": {
         "heightCm": 173,
@@ -2114,7 +2155,7 @@
           "bodyWork": 13,
           "clinchStriking": 15,
           "groundAndPound": 13,
-          "punchPower": 18,
+          "punchPower": 19,
           "kickPower": 13,
           "headMovement": 16,
           "blocking": 13,
@@ -2149,10 +2190,10 @@
         "physical": {
           "footwork": 12,
           "handSpeed": 12,
-          "explosiveness": 13,
+          "explosiveness": 18,
           "strength": 13,
           "cardio": 10,
-          "chin": 15,
+          "chin": 13,
           "bodyDurability": 15,
           "legDurability": 15,
           "flexibility": 13,
@@ -2168,7 +2209,10 @@
         "mmaTranslation": 16,
         "ambition": 12
       },
-      "traits": [],
+      "traits": [
+        "FIRST_ROUND_BLITZ",
+        "PHONE_BOOTH_BRAWLER"
+      ],
       "potential": 15,
       "physical": {
         "heightCm": 168,
@@ -2222,13 +2266,13 @@
       "origin": "HOMEGROWN",
       "stats": {
         "striking": {
-          "boxing": 15,
+          "boxing": 16,
           "combinations": 15,
           "kicking": 16,
           "bodyWork": 15,
           "clinchStriking": 15,
           "groundAndPound": 13,
-          "punchPower": 15,
+          "punchPower": 16,
           "kickPower": 13,
           "headMovement": 15,
           "blocking": 13,
@@ -2266,7 +2310,7 @@
           "explosiveness": 12,
           "strength": 15,
           "cardio": 13,
-          "chin": 16,
+          "chin": 17,
           "bodyDurability": 15,
           "legDurability": 13,
           "flexibility": 15,
@@ -2282,7 +2326,10 @@
         "mmaTranslation": 17,
         "ambition": 12
       },
-      "traits": [],
+      "traits": [
+        "PHONE_BOOTH_BRAWLER",
+        "BRAWL_WHEN_TIRED"
+      ],
       "potential": 15,
       "physical": {
         "heightCm": 170,
@@ -2345,7 +2392,7 @@
           "bodyWork": 16,
           "clinchStriking": 15,
           "groundAndPound": 13,
-          "punchPower": 12,
+          "punchPower": 17,
           "kickPower": 13,
           "headMovement": 15,
           "blocking": 13,
@@ -2365,7 +2412,7 @@
           "submissionDefense": 13
         },
         "mental": {
-          "aggression": 13,
+          "aggression": 17,
           "composure": 16,
           "fightIQ": 16,
           "distanceControl": 15,
@@ -2382,7 +2429,7 @@
           "handSpeed": 15,
           "explosiveness": 14,
           "strength": 14,
-          "cardio": 18,
+          "cardio": 13,
           "chin": 15,
           "bodyDurability": 15,
           "legDurability": 15,
@@ -2399,7 +2446,10 @@
         "mmaTranslation": 15,
         "ambition": 13
       },
-      "traits": [],
+      "traits": [
+        "FIRST_ROUND_BLITZ",
+        "BRAWL_WHEN_TIRED"
+      ],
       "potential": 15,
       "physical": {
         "heightCm": 180,
@@ -2453,8 +2503,8 @@
       "origin": "HOMEGROWN",
       "stats": {
         "striking": {
-          "boxing": 18,
-          "combinations": 16,
+          "boxing": 17,
+          "combinations": 17,
           "kicking": 11,
           "bodyWork": 14,
           "clinchStriking": 12,
@@ -2483,7 +2533,7 @@
           "composure": 16,
           "fightIQ": 14,
           "distanceControl": 15,
-          "heart": 17,
+          "heart": 18,
           "adaptability": 12,
           "killerInstinct": 14,
           "paceControl": 12,
@@ -2496,10 +2546,10 @@
           "handSpeed": 14,
           "explosiveness": 11,
           "strength": 14,
-          "cardio": 11,
-          "chin": 16,
+          "cardio": 12,
+          "chin": 17,
           "bodyDurability": 14,
-          "legDurability": 14,
+          "legDurability": 11,
           "flexibility": 14,
           "weightCut": 12,
           "naturalFitness": 12
@@ -2513,7 +2563,10 @@
         "mmaTranslation": 17,
         "ambition": 12
       },
-      "traits": [],
+      "traits": [
+        "PHONE_BOOTH_BRAWLER",
+        "BRAWL_WHEN_TIRED"
+      ],
       "potential": 14,
       "physical": {
         "heightCm": 180,
@@ -2524,13 +2577,13 @@
       "morale": 60,
       "rank": null,
       "record": {
-        "wins": 24,
-        "losses": 9,
+        "wins": 23,
+        "losses": 10,
         "draws": 0,
-        "koWins": 10,
+        "koWins": 11,
         "submissionWins": 2,
-        "decisionWins": 12,
-        "streak": -1
+        "decisionWins": 10,
+        "streak": -4
       },
       "rivalries": {
         "ufc-choidooho": 30
@@ -2568,53 +2621,53 @@
       "stats": {
         "striking": {
           "boxing": 12,
-          "combinations": 14,
+          "combinations": 15,
           "kicking": 18,
-          "bodyWork": 14,
-          "clinchStriking": 12,
-          "groundAndPound": 13,
-          "punchPower": 13,
-          "kickPower": 16,
-          "headMovement": 14,
-          "blocking": 14,
-          "counterStriking": 14
+          "bodyWork": 18,
+          "clinchStriking": 13,
+          "groundAndPound": 14,
+          "punchPower": 14,
+          "kickPower": 18,
+          "headMovement": 15,
+          "blocking": 15,
+          "counterStriking": 15
         },
         "grappling": {
-          "takedownOffense": 13,
-          "takedownDefense": 14,
-          "chainWrestling": 14,
-          "clinchControl": 12,
-          "cageEscape": 14,
-          "topControl": 14,
-          "guardPassing": 12,
-          "guardPlay": 12,
-          "scrambling": 14,
-          "submissionOffense": 12,
-          "submissionDefense": 14
+          "takedownOffense": 14,
+          "takedownDefense": 15,
+          "chainWrestling": 15,
+          "clinchControl": 13,
+          "cageEscape": 15,
+          "topControl": 15,
+          "guardPassing": 13,
+          "guardPlay": 13,
+          "scrambling": 15,
+          "submissionOffense": 13,
+          "submissionDefense": 15
         },
         "mental": {
-          "aggression": 12,
-          "composure": 14,
-          "fightIQ": 14,
-          "distanceControl": 18,
-          "heart": 13,
-          "adaptability": 12,
-          "killerInstinct": 12,
-          "paceControl": 12,
-          "discipline": 11,
+          "aggression": 13,
+          "composure": 15,
+          "fightIQ": 15,
+          "distanceControl": 16,
+          "heart": 14,
+          "adaptability": 13,
+          "killerInstinct": 13,
+          "paceControl": 13,
+          "discipline": 12,
           "feinting": 14,
           "showmanship": 9
         },
         "physical": {
-          "footwork": 15,
+          "footwork": 16,
           "handSpeed": 13,
           "explosiveness": 11,
           "strength": 13,
-          "cardio": 13,
-          "chin": 11,
-          "bodyDurability": 12,
-          "legDurability": 13,
-          "flexibility": 14,
+          "cardio": 12,
+          "chin": 12,
+          "bodyDurability": 13,
+          "legDurability": 14,
+          "flexibility": 15,
           "weightCut": 12,
           "naturalFitness": 11
         }
@@ -2627,8 +2680,10 @@
         "mmaTranslation": 15,
         "ambition": 10
       },
-      "traits": [],
-      "potential": 14,
+      "traits": [
+        "COUNTER_SNIPER"
+      ],
+      "potential": 15,
       "physical": {
         "heightCm": 183,
         "reachCm": 188,
@@ -2638,13 +2693,13 @@
       "morale": 60,
       "rank": null,
       "record": {
-        "wins": 16,
-        "losses": 5,
+        "wins": 15,
+        "losses": 7,
         "draws": 0,
-        "koWins": 10,
+        "koWins": 9,
         "submissionWins": 1,
         "decisionWins": 5,
-        "streak": -1
+        "streak": -3
       },
       "rivalries": {},
       "contract": {
@@ -2681,52 +2736,52 @@
         "striking": {
           "boxing": 8,
           "combinations": 8,
-          "kicking": 7,
-          "bodyWork": 12,
-          "clinchStriking": 12,
+          "kicking": 8,
+          "bodyWork": 13,
+          "clinchStriking": 13,
           "groundAndPound": 16,
           "punchPower": 10,
-          "kickPower": 8,
-          "headMovement": 10,
+          "kickPower": 9,
+          "headMovement": 11,
           "blocking": 13,
-          "counterStriking": 9
+          "counterStriking": 10
         },
         "grappling": {
-          "takedownOffense": 14,
+          "takedownOffense": 16,
           "takedownDefense": 14,
-          "chainWrestling": 15,
+          "chainWrestling": 16,
           "clinchControl": 17,
           "cageEscape": 16,
-          "topControl": 16,
-          "guardPassing": 15,
-          "guardPlay": 14,
+          "topControl": 18,
+          "guardPassing": 17,
+          "guardPlay": 15,
           "scrambling": 15,
-          "submissionOffense": 17,
-          "submissionDefense": 14
+          "submissionOffense": 18,
+          "submissionDefense": 15
         },
         "mental": {
-          "aggression": 13,
+          "aggression": 14,
           "composure": 15,
           "fightIQ": 15,
-          "distanceControl": 13,
-          "heart": 14,
-          "adaptability": 14,
-          "killerInstinct": 14,
-          "paceControl": 14,
-          "discipline": 13,
+          "distanceControl": 14,
+          "heart": 15,
+          "adaptability": 15,
+          "killerInstinct": 15,
+          "paceControl": 15,
+          "discipline": 14,
           "feinting": 11,
           "showmanship": 13
         },
         "physical": {
-          "footwork": 14,
-          "handSpeed": 12,
-          "explosiveness": 12,
+          "footwork": 15,
+          "handSpeed": 13,
+          "explosiveness": 13,
           "strength": 15,
-          "cardio": 13,
+          "cardio": 14,
           "chin": 10,
-          "bodyDurability": 13,
-          "legDurability": 12,
-          "flexibility": 17,
+          "bodyDurability": 14,
+          "legDurability": 13,
+          "flexibility": 18,
           "weightCut": 12,
           "naturalFitness": 12
         }
@@ -2739,8 +2794,10 @@
         "mmaTranslation": 15,
         "ambition": 12
       },
-      "traits": [],
-      "potential": 14,
+      "traits": [
+        "LEVEL_CHANGE_OVERHAND"
+      ],
+      "potential": 15,
       "physical": {
         "heightCm": 178,
         "reachCm": 178,
@@ -2750,12 +2807,12 @@
       "morale": 72,
       "rank": null,
       "record": {
-        "wins": 17,
-        "losses": 3,
+        "wins": 19,
+        "losses": 4,
         "draws": 0,
         "koWins": 1,
-        "submissionWins": 8,
-        "decisionWins": 8,
+        "submissionWins": 11,
+        "decisionWins": 7,
         "streak": 1
       },
       "rivalries": {
@@ -2793,21 +2850,21 @@
       "origin": "HOMEGROWN",
       "stats": {
         "striking": {
-          "boxing": 11,
+          "boxing": 12,
           "combinations": 13,
-          "kicking": 18,
-          "bodyWork": 14,
+          "kicking": 19,
+          "bodyWork": 18,
           "clinchStriking": 12,
           "groundAndPound": 13,
           "punchPower": 14,
-          "kickPower": 18,
+          "kickPower": 19,
           "headMovement": 14,
           "blocking": 14,
           "counterStriking": 12
         },
         "grappling": {
           "takedownOffense": 12,
-          "takedownDefense": 13,
+          "takedownDefense": 14,
           "chainWrestling": 13,
           "clinchControl": 13,
           "cageEscape": 12,
@@ -2822,22 +2879,22 @@
           "aggression": 13,
           "composure": 14,
           "fightIQ": 14,
-          "distanceControl": 14,
+          "distanceControl": 15,
           "heart": 12,
           "adaptability": 13,
           "killerInstinct": 12,
           "paceControl": 14,
           "discipline": 13,
-          "feinting": 15,
+          "feinting": 16,
           "showmanship": 8
         },
         "physical": {
-          "footwork": 11,
-          "handSpeed": 9,
+          "footwork": 12,
+          "handSpeed": 10,
           "explosiveness": 9,
           "strength": 12,
-          "cardio": 10,
-          "chin": 10,
+          "cardio": 11,
+          "chin": 12,
           "bodyDurability": 12,
           "legDurability": 15,
           "flexibility": 14,
@@ -2853,7 +2910,9 @@
         "mmaTranslation": 17,
         "ambition": 11
       },
-      "traits": [],
+      "traits": [
+        "CALF_KICK_SPECIALIST"
+      ],
       "potential": 14,
       "physical": {
         "heightCm": 180,
@@ -2865,12 +2924,12 @@
       "rank": null,
       "record": {
         "wins": 24,
-        "losses": 12,
+        "losses": 13,
         "draws": 0,
-        "koWins": 13,
+        "koWins": 14,
         "submissionWins": 1,
-        "decisionWins": 10,
-        "streak": -1
+        "decisionWins": 9,
+        "streak": -2
       },
       "rivalries": {},
       "contract": {
@@ -2906,25 +2965,25 @@
       "stats": {
         "striking": {
           "boxing": 18,
-          "combinations": 15,
+          "combinations": 16,
           "kicking": 11,
           "bodyWork": 14,
           "clinchStriking": 12,
           "groundAndPound": 13,
-          "punchPower": 14,
+          "punchPower": 16,
           "kickPower": 10,
           "headMovement": 16,
-          "blocking": 12,
-          "counterStriking": 13
+          "blocking": 13,
+          "counterStriking": 14
         },
         "grappling": {
           "takedownOffense": 11,
           "takedownDefense": 13,
           "chainWrestling": 9,
-          "clinchControl": 10,
+          "clinchControl": 11,
           "cageEscape": 12,
-          "topControl": 9,
-          "guardPassing": 11,
+          "topControl": 10,
+          "guardPassing": 12,
           "guardPlay": 10,
           "scrambling": 12,
           "submissionOffense": 9,
@@ -2948,10 +3007,10 @@
           "handSpeed": 16,
           "explosiveness": 14,
           "strength": 12,
-          "cardio": 14,
+          "cardio": 13,
           "chin": 12,
           "bodyDurability": 14,
-          "legDurability": 14,
+          "legDurability": 16,
           "flexibility": 12,
           "weightCut": 13,
           "naturalFitness": 14
@@ -2965,7 +3024,9 @@
         "mmaTranslation": 15,
         "ambition": 14
       },
-      "traits": [],
+      "traits": [
+        "CALF_KICK_SPECIALIST"
+      ],
       "potential": 14,
       "physical": {
         "heightCm": 175,
@@ -2973,16 +3034,16 @@
         "stance": "ORTHODOX"
       },
       "popularity": 30,
-      "morale": 72,
+      "morale": 60,
       "rank": null,
       "record": {
-        "wins": 14,
-        "losses": 4,
+        "wins": 13,
+        "losses": 5,
         "draws": 0,
-        "koWins": 5,
-        "submissionWins": 2,
-        "decisionWins": 7,
-        "streak": 1
+        "koWins": 6,
+        "submissionWins": 1,
+        "decisionWins": 6,
+        "streak": -3
       },
       "rivalries": {},
       "contract": {
@@ -3017,26 +3078,26 @@
       "origin": "HOMEGROWN",
       "stats": {
         "striking": {
-          "boxing": 14,
-          "combinations": 15,
+          "boxing": 16,
+          "combinations": 16,
           "kicking": 13,
-          "bodyWork": 12,
+          "bodyWork": 17,
           "clinchStriking": 14,
           "groundAndPound": 11,
           "punchPower": 16,
           "kickPower": 12,
-          "headMovement": 10,
-          "blocking": 12,
+          "headMovement": 11,
+          "blocking": 13,
           "counterStriking": 14
         },
         "grappling": {
           "takedownOffense": 11,
           "takedownDefense": 12,
           "chainWrestling": 11,
-          "clinchControl": 11,
+          "clinchControl": 12,
           "cageEscape": 12,
-          "topControl": 10,
-          "guardPassing": 11,
+          "topControl": 11,
+          "guardPassing": 12,
           "guardPlay": 10,
           "scrambling": 11,
           "submissionOffense": 11,
@@ -3044,8 +3105,8 @@
         },
         "mental": {
           "aggression": 17,
-          "composure": 11,
-          "fightIQ": 14,
+          "composure": 12,
+          "fightIQ": 15,
           "distanceControl": 14,
           "heart": 17,
           "adaptability": 14,
@@ -3077,7 +3138,9 @@
         "mmaTranslation": 17,
         "ambition": 12
       },
-      "traits": [],
+      "traits": [
+        "PHONE_BOOTH_BRAWLER"
+      ],
       "potential": 14,
       "physical": {
         "heightCm": 178,
@@ -3089,7 +3152,7 @@
       "rank": null,
       "record": {
         "wins": 21,
-        "losses": 10,
+        "losses": 11,
         "draws": 1,
         "koWins": 13,
         "submissionWins": 3,
@@ -3129,39 +3192,39 @@
       "origin": "HOMEGROWN",
       "stats": {
         "striking": {
-          "boxing": 15,
-          "combinations": 13,
+          "boxing": 16,
+          "combinations": 14,
           "kicking": 13,
           "bodyWork": 12,
           "clinchStriking": 12,
           "groundAndPound": 12,
-          "punchPower": 18,
+          "punchPower": 16,
           "kickPower": 14,
-          "headMovement": 14,
-          "blocking": 14,
+          "headMovement": 15,
+          "blocking": 15,
           "counterStriking": 14
         },
         "grappling": {
           "takedownOffense": 11,
           "takedownDefense": 14,
           "chainWrestling": 9,
-          "clinchControl": 12,
+          "clinchControl": 13,
           "cageEscape": 12,
-          "topControl": 11,
-          "guardPassing": 9,
+          "topControl": 12,
+          "guardPassing": 10,
           "guardPlay": 10,
           "scrambling": 11,
           "submissionOffense": 11,
           "submissionDefense": 14
         },
         "mental": {
-          "aggression": 12,
-          "composure": 15,
-          "fightIQ": 13,
+          "aggression": 17,
+          "composure": 16,
+          "fightIQ": 14,
           "distanceControl": 13,
           "heart": 12,
           "adaptability": 13,
-          "killerInstinct": 16,
+          "killerInstinct": 17,
           "paceControl": 12,
           "discipline": 13,
           "feinting": 12,
@@ -3172,8 +3235,8 @@
           "handSpeed": 12,
           "explosiveness": 14,
           "strength": 14,
-          "cardio": 10,
-          "chin": 13,
+          "cardio": 11,
+          "chin": 12,
           "bodyDurability": 12,
           "legDurability": 12,
           "flexibility": 12,
@@ -3189,24 +3252,26 @@
         "mmaTranslation": 17,
         "ambition": 14
       },
-      "traits": [],
-      "potential": 13,
+      "traits": [
+        "FIRST_ROUND_BLITZ"
+      ],
+      "potential": 14,
       "physical": {
         "heightCm": 173,
         "reachCm": 178,
         "stance": "ORTHODOX"
       },
       "popularity": 20,
-      "morale": 72,
+      "morale": 60,
       "rank": null,
       "record": {
-        "wins": 16,
+        "wins": 15,
         "losses": 4,
         "draws": 0,
-        "koWins": 11,
-        "submissionWins": 1,
-        "decisionWins": 4,
-        "streak": 0
+        "koWins": 10,
+        "submissionWins": 5,
+        "decisionWins": 0,
+        "streak": -1
       },
       "rivalries": {},
       "contract": {
@@ -3242,25 +3307,25 @@
       "stats": {
         "striking": {
           "boxing": 15,
-          "combinations": 13,
-          "kicking": 16,
+          "combinations": 14,
+          "kicking": 17,
           "bodyWork": 13,
           "clinchStriking": 14,
           "groundAndPound": 13,
           "punchPower": 15,
-          "kickPower": 14,
-          "headMovement": 14,
-          "blocking": 12,
+          "kickPower": 17,
+          "headMovement": 15,
+          "blocking": 13,
           "counterStriking": 12
         },
         "grappling": {
           "takedownOffense": 11,
           "takedownDefense": 12,
           "chainWrestling": 9,
-          "clinchControl": 12,
+          "clinchControl": 13,
           "cageEscape": 13,
-          "topControl": 10,
-          "guardPassing": 11,
+          "topControl": 11,
+          "guardPassing": 12,
           "guardPlay": 10,
           "scrambling": 11,
           "submissionOffense": 10,
@@ -3276,11 +3341,11 @@
           "killerInstinct": 12,
           "paceControl": 14,
           "discipline": 13,
-          "feinting": 13,
+          "feinting": 14,
           "showmanship": 9
         },
         "physical": {
-          "footwork": 15,
+          "footwork": 16,
           "handSpeed": 12,
           "explosiveness": 14,
           "strength": 13,
@@ -3301,24 +3366,26 @@
         "mmaTranslation": 17,
         "ambition": 14
       },
-      "traits": [],
-      "potential": 13,
+      "traits": [
+        "COUNTER_SNIPER"
+      ],
+      "potential": 14,
       "physical": {
         "heightCm": 175,
         "reachCm": 180,
         "stance": "ORTHODOX"
       },
       "popularity": 20,
-      "morale": 72,
+      "morale": 60,
       "rank": null,
       "record": {
-        "wins": 10,
+        "wins": 8,
         "losses": 3,
         "draws": 0,
-        "koWins": 7,
+        "koWins": 5,
         "submissionWins": 0,
         "decisionWins": 3,
-        "streak": 0
+        "streak": -1
       },
       "rivalries": {},
       "contract": {
@@ -3353,54 +3420,54 @@
       "origin": "HOMEGROWN",
       "stats": {
         "striking": {
-          "boxing": 14,
-          "combinations": 16,
-          "kicking": 10,
-          "bodyWork": 12,
-          "clinchStriking": 14,
-          "groundAndPound": 12,
-          "punchPower": 16,
-          "kickPower": 11,
-          "headMovement": 15,
-          "blocking": 14,
-          "counterStriking": 17
+          "boxing": 17,
+          "combinations": 17,
+          "kicking": 11,
+          "bodyWork": 13,
+          "clinchStriking": 15,
+          "groundAndPound": 13,
+          "punchPower": 18,
+          "kickPower": 12,
+          "headMovement": 16,
+          "blocking": 15,
+          "counterStriking": 18
         },
         "grappling": {
-          "takedownOffense": 14,
-          "takedownDefense": 14,
-          "chainWrestling": 12,
-          "clinchControl": 14,
-          "cageEscape": 13,
-          "topControl": 13,
-          "guardPassing": 14,
-          "guardPlay": 13,
-          "scrambling": 12,
-          "submissionOffense": 12,
-          "submissionDefense": 14
+          "takedownOffense": 15,
+          "takedownDefense": 15,
+          "chainWrestling": 13,
+          "clinchControl": 15,
+          "cageEscape": 14,
+          "topControl": 14,
+          "guardPassing": 15,
+          "guardPlay": 14,
+          "scrambling": 13,
+          "submissionOffense": 13,
+          "submissionDefense": 15
         },
         "mental": {
-          "aggression": 10,
-          "composure": 17,
-          "fightIQ": 15,
-          "distanceControl": 14,
-          "heart": 12,
-          "adaptability": 12,
-          "killerInstinct": 14,
-          "paceControl": 15,
-          "discipline": 11,
-          "feinting": 12,
+          "aggression": 11,
+          "composure": 18,
+          "fightIQ": 16,
+          "distanceControl": 15,
+          "heart": 13,
+          "adaptability": 13,
+          "killerInstinct": 18,
+          "paceControl": 16,
+          "discipline": 12,
+          "feinting": 13,
           "showmanship": 9
         },
         "physical": {
           "footwork": 12,
-          "handSpeed": 13,
-          "explosiveness": 13,
-          "strength": 12,
-          "cardio": 10,
-          "chin": 11,
-          "bodyDurability": 12,
-          "legDurability": 12,
-          "flexibility": 12,
+          "handSpeed": 17,
+          "explosiveness": 14,
+          "strength": 13,
+          "cardio": 11,
+          "chin": 13,
+          "bodyDurability": 13,
+          "legDurability": 13,
+          "flexibility": 13,
           "weightCut": 13,
           "naturalFitness": 12
         }
@@ -3414,25 +3481,26 @@
         "ambition": 14
       },
       "traits": [
-        "COUNTER_SNIPER"
+        "COUNTER_SNIPER",
+        "FIRST_ROUND_BLITZ"
       ],
-      "potential": 14,
+      "potential": 15,
       "physical": {
         "heightCm": 178,
         "reachCm": 180,
         "stance": "ORTHODOX"
       },
       "popularity": 55,
-      "morale": 72,
+      "morale": 60,
       "rank": null,
       "record": {
-        "wins": 16,
-        "losses": 4,
+        "wins": 17,
+        "losses": 6,
         "draws": 1,
-        "koWins": 12,
-        "submissionWins": 0,
-        "decisionWins": 4,
-        "streak": 1
+        "koWins": 14,
+        "submissionWins": 1,
+        "decisionWins": 2,
+        "streak": -1
       },
       "rivalries": {
         "ufc-kattar": 30
@@ -3472,54 +3540,54 @@
       "origin": "HOMEGROWN",
       "stats": {
         "striking": {
-          "boxing": 16,
+          "boxing": 17,
           "combinations": 16,
-          "kicking": 10,
-          "bodyWork": 11,
-          "clinchStriking": 13,
-          "groundAndPound": 12,
-          "punchPower": 13,
-          "kickPower": 10,
-          "headMovement": 13,
+          "kicking": 11,
+          "bodyWork": 12,
+          "clinchStriking": 14,
+          "groundAndPound": 13,
+          "punchPower": 16,
+          "kickPower": 11,
+          "headMovement": 12,
           "blocking": 14,
           "counterStriking": 13
         },
         "grappling": {
-          "takedownOffense": 10,
-          "takedownDefense": 13,
-          "chainWrestling": 10,
+          "takedownOffense": 11,
+          "takedownDefense": 14,
+          "chainWrestling": 11,
           "clinchControl": 10,
-          "cageEscape": 12,
+          "cageEscape": 13,
           "topControl": 11,
           "guardPassing": 11,
-          "guardPlay": 11,
-          "scrambling": 12,
-          "submissionOffense": 8,
-          "submissionDefense": 11
+          "guardPlay": 12,
+          "scrambling": 13,
+          "submissionOffense": 16,
+          "submissionDefense": 12
         },
         "mental": {
-          "aggression": 13,
+          "aggression": 14,
           "composure": 14,
           "fightIQ": 13,
-          "distanceControl": 13,
-          "heart": 13,
-          "adaptability": 11,
-          "killerInstinct": 13,
-          "paceControl": 13,
-          "discipline": 12,
-          "feinting": 12,
+          "distanceControl": 14,
+          "heart": 14,
+          "adaptability": 12,
+          "killerInstinct": 16,
+          "paceControl": 14,
+          "discipline": 13,
+          "feinting": 13,
           "showmanship": 9
         },
         "physical": {
-          "footwork": 13,
-          "handSpeed": 15,
-          "explosiveness": 12,
-          "strength": 13,
-          "cardio": 11,
-          "chin": 13,
-          "bodyDurability": 13,
-          "legDurability": 11,
-          "flexibility": 13,
+          "footwork": 14,
+          "handSpeed": 16,
+          "explosiveness": 13,
+          "strength": 14,
+          "cardio": 12,
+          "chin": 14,
+          "bodyDurability": 14,
+          "legDurability": 12,
+          "flexibility": 14,
           "weightCut": 14,
           "naturalFitness": 12
         }
@@ -3532,24 +3600,26 @@
         "mmaTranslation": 16,
         "ambition": 12
       },
-      "traits": [],
-      "potential": 13,
+      "traits": [
+        "FIRST_ROUND_BLITZ"
+      ],
+      "potential": 14,
       "physical": {
         "heightCm": 175,
         "reachCm": 178,
         "stance": "ORTHODOX"
       },
       "popularity": 30,
-      "morale": 72,
+      "morale": 60,
       "rank": null,
       "record": {
-        "wins": 12,
-        "losses": 2,
+        "wins": 11,
+        "losses": 3,
         "draws": 0,
-        "koWins": 8,
-        "submissionWins": 1,
-        "decisionWins": 3,
-        "streak": 0
+        "koWins": 4,
+        "submissionWins": 5,
+        "decisionWins": 2,
+        "streak": -2
       },
       "rivalries": {},
       "contract": {
@@ -3586,54 +3656,54 @@
       "origin": "HOMEGROWN",
       "stats": {
         "striking": {
-          "boxing": 13,
+          "boxing": 16,
           "combinations": 15,
-          "kicking": 12,
-          "bodyWork": 13,
-          "clinchStriking": 12,
-          "groundAndPound": 11,
-          "punchPower": 15,
-          "kickPower": 13,
+          "kicking": 13,
+          "bodyWork": 14,
+          "clinchStriking": 13,
+          "groundAndPound": 12,
+          "punchPower": 16,
+          "kickPower": 14,
           "headMovement": 13,
           "blocking": 12,
           "counterStriking": 16
         },
         "grappling": {
-          "takedownOffense": 8,
-          "takedownDefense": 11,
-          "chainWrestling": 10,
+          "takedownOffense": 9,
+          "takedownDefense": 12,
+          "chainWrestling": 11,
           "clinchControl": 12,
-          "cageEscape": 13,
+          "cageEscape": 14,
           "topControl": 10,
           "guardPassing": 9,
-          "guardPlay": 10,
-          "scrambling": 10,
-          "submissionOffense": 8,
-          "submissionDefense": 11
+          "guardPlay": 11,
+          "scrambling": 11,
+          "submissionOffense": 9,
+          "submissionDefense": 12
         },
         "mental": {
-          "aggression": 9,
-          "composure": 14,
+          "aggression": 10,
+          "composure": 15,
           "fightIQ": 14,
-          "distanceControl": 14,
-          "heart": 13,
-          "adaptability": 12,
-          "killerInstinct": 15,
-          "paceControl": 12,
-          "discipline": 10,
-          "feinting": 11,
+          "distanceControl": 15,
+          "heart": 14,
+          "adaptability": 13,
+          "killerInstinct": 16,
+          "paceControl": 13,
+          "discipline": 11,
+          "feinting": 12,
           "showmanship": 7
         },
         "physical": {
-          "footwork": 12,
-          "handSpeed": 13,
-          "explosiveness": 13,
-          "strength": 13,
+          "footwork": 16,
+          "handSpeed": 16,
+          "explosiveness": 14,
+          "strength": 14,
           "cardio": 11,
-          "chin": 11,
-          "bodyDurability": 13,
-          "legDurability": 13,
-          "flexibility": 12,
+          "chin": 12,
+          "bodyDurability": 14,
+          "legDurability": 14,
+          "flexibility": 13,
           "weightCut": 13,
           "naturalFitness": 14
         }
@@ -3646,24 +3716,26 @@
         "mmaTranslation": 15,
         "ambition": 14
       },
-      "traits": [],
-      "potential": 13,
+      "traits": [
+        "COUNTER_SNIPER"
+      ],
+      "potential": 14,
       "physical": {
         "heightCm": 178,
         "reachCm": 180,
         "stance": "ORTHODOX"
       },
       "popularity": 35,
-      "morale": 60,
+      "morale": 72,
       "rank": null,
       "record": {
         "wins": 9,
         "losses": 1,
         "draws": 0,
-        "koWins": 7,
-        "submissionWins": 0,
-        "decisionWins": 2,
-        "streak": -1
+        "koWins": 4,
+        "submissionWins": 1,
+        "decisionWins": 4,
+        "streak": 1
       },
       "rivalries": {
         "ufc-saragih": 30
@@ -3703,53 +3775,53 @@
       "stats": {
         "striking": {
           "boxing": 12,
-          "combinations": 13,
-          "kicking": 15,
-          "bodyWork": 11,
-          "clinchStriking": 12,
-          "groundAndPound": 13,
-          "punchPower": 13,
+          "combinations": 14,
+          "kicking": 16,
+          "bodyWork": 12,
+          "clinchStriking": 16,
+          "groundAndPound": 14,
+          "punchPower": 14,
           "kickPower": 14,
-          "headMovement": 13,
-          "blocking": 11,
-          "counterStriking": 13
+          "headMovement": 14,
+          "blocking": 12,
+          "counterStriking": 14
         },
         "grappling": {
-          "takedownOffense": 12,
-          "takedownDefense": 11,
-          "chainWrestling": 11,
-          "clinchControl": 11,
-          "cageEscape": 13,
-          "topControl": 11,
-          "guardPassing": 11,
-          "guardPlay": 12,
-          "scrambling": 13,
-          "submissionOffense": 13,
-          "submissionDefense": 11
+          "takedownOffense": 13,
+          "takedownDefense": 12,
+          "chainWrestling": 12,
+          "clinchControl": 12,
+          "cageEscape": 14,
+          "topControl": 12,
+          "guardPassing": 12,
+          "guardPlay": 13,
+          "scrambling": 14,
+          "submissionOffense": 14,
+          "submissionDefense": 12
         },
         "mental": {
-          "aggression": 11,
-          "composure": 13,
-          "fightIQ": 13,
-          "distanceControl": 17,
-          "heart": 13,
-          "adaptability": 11,
-          "killerInstinct": 12,
-          "paceControl": 13,
-          "discipline": 12,
+          "aggression": 12,
+          "composure": 14,
+          "fightIQ": 14,
+          "distanceControl": 16,
+          "heart": 14,
+          "adaptability": 12,
+          "killerInstinct": 13,
+          "paceControl": 14,
+          "discipline": 13,
           "feinting": 15,
           "showmanship": 8
         },
         "physical": {
-          "footwork": 15,
-          "handSpeed": 13,
-          "explosiveness": 11,
+          "footwork": 16,
+          "handSpeed": 14,
+          "explosiveness": 12,
           "strength": 13,
-          "cardio": 13,
-          "chin": 12,
-          "bodyDurability": 13,
-          "legDurability": 13,
-          "flexibility": 11,
+          "cardio": 14,
+          "chin": 11,
+          "bodyDurability": 14,
+          "legDurability": 14,
+          "flexibility": 12,
           "weightCut": 13,
           "naturalFitness": 14
         }
@@ -3762,24 +3834,26 @@
         "mmaTranslation": 17,
         "ambition": 13
       },
-      "traits": [],
-      "potential": 13,
+      "traits": [
+        "COUNTER_SNIPER"
+      ],
+      "potential": 14,
       "physical": {
         "heightCm": 183,
         "reachCm": 190,
         "stance": "ORTHODOX"
       },
       "popularity": 28,
-      "morale": 72,
+      "morale": 60,
       "rank": null,
       "record": {
-        "wins": 12,
-        "losses": 6,
+        "wins": 11,
+        "losses": 8,
         "draws": 0,
         "koWins": 6,
         "submissionWins": 0,
-        "decisionWins": 6,
-        "streak": 0
+        "decisionWins": 5,
+        "streak": -2
       },
       "rivalries": {},
       "contract": {
@@ -3814,54 +3888,54 @@
       "origin": "HOMEGROWN",
       "stats": {
         "striking": {
-          "boxing": 9,
-          "combinations": 11,
-          "kicking": 9,
-          "bodyWork": 13,
-          "clinchStriking": 11,
-          "groundAndPound": 13,
-          "punchPower": 11,
-          "kickPower": 8,
-          "headMovement": 10,
-          "blocking": 13,
-          "counterStriking": 10
+          "boxing": 10,
+          "combinations": 12,
+          "kicking": 10,
+          "bodyWork": 14,
+          "clinchStriking": 12,
+          "groundAndPound": 14,
+          "punchPower": 16,
+          "kickPower": 9,
+          "headMovement": 11,
+          "blocking": 14,
+          "counterStriking": 11
         },
         "grappling": {
           "takedownOffense": 16,
-          "takedownDefense": 15,
-          "chainWrestling": 14,
-          "clinchControl": 14,
-          "cageEscape": 15,
-          "topControl": 15,
-          "guardPassing": 13,
-          "guardPlay": 11,
-          "scrambling": 12,
-          "submissionOffense": 10,
-          "submissionDefense": 13
+          "takedownDefense": 16,
+          "chainWrestling": 15,
+          "clinchControl": 15,
+          "cageEscape": 16,
+          "topControl": 16,
+          "guardPassing": 14,
+          "guardPlay": 12,
+          "scrambling": 13,
+          "submissionOffense": 11,
+          "submissionDefense": 14
         },
         "mental": {
-          "aggression": 13,
-          "composure": 14,
-          "fightIQ": 13,
-          "distanceControl": 13,
-          "heart": 11,
-          "adaptability": 13,
-          "killerInstinct": 13,
-          "paceControl": 12,
-          "discipline": 12,
-          "feinting": 12,
+          "aggression": 16,
+          "composure": 15,
+          "fightIQ": 14,
+          "distanceControl": 14,
+          "heart": 12,
+          "adaptability": 14,
+          "killerInstinct": 14,
+          "paceControl": 13,
+          "discipline": 13,
+          "feinting": 13,
           "showmanship": 7
         },
         "physical": {
-          "footwork": 12,
-          "handSpeed": 12,
-          "explosiveness": 13,
-          "strength": 15,
-          "cardio": 14,
-          "chin": 12,
-          "bodyDurability": 13,
-          "legDurability": 11,
-          "flexibility": 13,
+          "footwork": 13,
+          "handSpeed": 13,
+          "explosiveness": 16,
+          "strength": 16,
+          "cardio": 15,
+          "chin": 13,
+          "bodyDurability": 14,
+          "legDurability": 12,
+          "flexibility": 14,
           "weightCut": 14,
           "naturalFitness": 14
         }
@@ -3874,8 +3948,10 @@
         "mmaTranslation": 15,
         "ambition": 13
       },
-      "traits": [],
-      "potential": 13,
+      "traits": [
+        "LEVEL_CHANGE_OVERHAND"
+      ],
+      "potential": 15,
       "physical": {
         "heightCm": 175,
         "reachCm": 178,
@@ -3885,13 +3961,13 @@
       "morale": 72,
       "rank": null,
       "record": {
-        "wins": 12,
+        "wins": 13,
         "losses": 3,
         "draws": 0,
-        "koWins": 5,
-        "submissionWins": 4,
-        "decisionWins": 3,
-        "streak": 0
+        "koWins": 6,
+        "submissionWins": 2,
+        "decisionWins": 5,
+        "streak": 2
       },
       "rivalries": {},
       "contract": {
@@ -3926,54 +4002,54 @@
       "origin": "HOMEGROWN",
       "stats": {
         "striking": {
-          "boxing": 14,
-          "combinations": 16,
-          "kicking": 12,
-          "bodyWork": 15,
-          "clinchStriking": 14,
-          "groundAndPound": 14,
-          "punchPower": 11,
-          "kickPower": 14,
-          "headMovement": 12,
-          "blocking": 12,
-          "counterStriking": 14
+          "boxing": 15,
+          "combinations": 17,
+          "kicking": 13,
+          "bodyWork": 16,
+          "clinchStriking": 15,
+          "groundAndPound": 15,
+          "punchPower": 12,
+          "kickPower": 15,
+          "headMovement": 13,
+          "blocking": 13,
+          "counterStriking": 15
         },
         "grappling": {
-          "takedownOffense": 14,
-          "takedownDefense": 13,
-          "chainWrestling": 12,
-          "clinchControl": 13,
-          "cageEscape": 14,
-          "topControl": 14,
-          "guardPassing": 13,
-          "guardPlay": 12,
-          "scrambling": 13,
-          "submissionOffense": 13,
-          "submissionDefense": 13
+          "takedownOffense": 15,
+          "takedownDefense": 14,
+          "chainWrestling": 13,
+          "clinchControl": 17,
+          "cageEscape": 15,
+          "topControl": 15,
+          "guardPassing": 14,
+          "guardPlay": 13,
+          "scrambling": 17,
+          "submissionOffense": 14,
+          "submissionDefense": 14
         },
         "mental": {
-          "aggression": 14,
-          "composure": 15,
-          "fightIQ": 14,
-          "distanceControl": 14,
-          "heart": 14,
-          "adaptability": 14,
-          "killerInstinct": 14,
-          "paceControl": 15,
-          "discipline": 11,
-          "feinting": 14,
+          "aggression": 18,
+          "composure": 16,
+          "fightIQ": 15,
+          "distanceControl": 15,
+          "heart": 18,
+          "adaptability": 15,
+          "killerInstinct": 15,
+          "paceControl": 16,
+          "discipline": 12,
+          "feinting": 15,
           "showmanship": 7
         },
         "physical": {
-          "footwork": 13,
-          "handSpeed": 14,
-          "explosiveness": 14,
-          "strength": 14,
-          "cardio": 16,
-          "chin": 13,
-          "bodyDurability": 14,
-          "legDurability": 12,
-          "flexibility": 12,
+          "footwork": 14,
+          "handSpeed": 15,
+          "explosiveness": 15,
+          "strength": 15,
+          "cardio": 17,
+          "chin": 14,
+          "bodyDurability": 15,
+          "legDurability": 13,
+          "flexibility": 13,
           "weightCut": 14,
           "naturalFitness": 12
         }
@@ -3986,24 +4062,27 @@
         "mmaTranslation": 17,
         "ambition": 14
       },
-      "traits": [],
-      "potential": 14,
+      "traits": [
+        "CLINCH_MAULER",
+        "BRAWL_WHEN_TIRED"
+      ],
+      "potential": 15,
       "physical": {
         "heightCm": 173,
         "reachCm": 178,
         "stance": "ORTHODOX"
       },
       "popularity": 25,
-      "morale": 72,
+      "morale": 85,
       "rank": null,
       "record": {
-        "wins": 17,
-        "losses": 7,
+        "wins": 18,
+        "losses": 6,
         "draws": 0,
-        "koWins": 6,
-        "submissionWins": 2,
-        "decisionWins": 9,
-        "streak": 2
+        "koWins": 7,
+        "submissionWins": 3,
+        "decisionWins": 8,
+        "streak": 5
       },
       "rivalries": {},
       "contract": {
@@ -4038,54 +4117,54 @@
       "origin": "HOMEGROWN",
       "stats": {
         "striking": {
-          "boxing": 12,
+          "boxing": 13,
           "combinations": 15,
           "kicking": 17,
-          "bodyWork": 12,
-          "clinchStriking": 12,
-          "groundAndPound": 10,
-          "punchPower": 14,
-          "kickPower": 14,
+          "bodyWork": 13,
+          "clinchStriking": 13,
+          "groundAndPound": 11,
+          "punchPower": 15,
+          "kickPower": 17,
           "headMovement": 14,
           "blocking": 14,
-          "counterStriking": 13
+          "counterStriking": 14
         },
         "grappling": {
-          "takedownOffense": 8,
-          "takedownDefense": 13,
-          "chainWrestling": 8,
+          "takedownOffense": 9,
+          "takedownDefense": 14,
+          "chainWrestling": 9,
           "clinchControl": 12,
-          "cageEscape": 11,
-          "topControl": 10,
+          "cageEscape": 12,
+          "topControl": 15,
           "guardPassing": 9,
-          "guardPlay": 9,
-          "scrambling": 12,
-          "submissionOffense": 8,
-          "submissionDefense": 12
+          "guardPlay": 10,
+          "scrambling": 13,
+          "submissionOffense": 9,
+          "submissionDefense": 13
         },
         "mental": {
-          "aggression": 13,
-          "composure": 12,
-          "fightIQ": 14,
+          "aggression": 14,
+          "composure": 13,
+          "fightIQ": 15,
           "distanceControl": 16,
-          "heart": 12,
-          "adaptability": 13,
-          "killerInstinct": 11,
-          "paceControl": 13,
-          "discipline": 10,
+          "heart": 13,
+          "adaptability": 14,
+          "killerInstinct": 12,
+          "paceControl": 14,
+          "discipline": 11,
           "feinting": 14,
           "showmanship": 7
         },
         "physical": {
           "footwork": 16,
-          "handSpeed": 11,
-          "explosiveness": 11,
-          "strength": 11,
-          "cardio": 13,
-          "chin": 13,
-          "bodyDurability": 11,
-          "legDurability": 12,
-          "flexibility": 11,
+          "handSpeed": 12,
+          "explosiveness": 12,
+          "strength": 12,
+          "cardio": 14,
+          "chin": 14,
+          "bodyDurability": 12,
+          "legDurability": 16,
+          "flexibility": 12,
           "weightCut": 14,
           "naturalFitness": 12
         }
@@ -4098,8 +4177,10 @@
         "mmaTranslation": 15,
         "ambition": 12
       },
-      "traits": [],
-      "potential": 13,
+      "traits": [
+        "CALF_KICK_SPECIALIST"
+      ],
+      "potential": 14,
       "physical": {
         "heightCm": 178,
         "reachCm": 180,
@@ -4109,13 +4190,13 @@
       "morale": 72,
       "rank": null,
       "record": {
-        "wins": 13,
-        "losses": 3,
+        "wins": 14,
+        "losses": 4,
         "draws": 0,
-        "koWins": 7,
-        "submissionWins": 1,
+        "koWins": 6,
+        "submissionWins": 3,
         "decisionWins": 5,
-        "streak": 0
+        "streak": 1
       },
       "rivalries": {},
       "contract": {
@@ -4150,8 +4231,8 @@
       "origin": "HOMEGROWN",
       "stats": {
         "striking": {
-          "boxing": 13,
-          "combinations": 13,
+          "boxing": 15,
+          "combinations": 15,
           "kicking": 12,
           "bodyWork": 12,
           "clinchStriking": 12,
@@ -4193,7 +4274,7 @@
           "handSpeed": 11,
           "explosiveness": 12,
           "strength": 11,
-          "cardio": 12,
+          "cardio": 16,
           "chin": 13,
           "bodyDurability": 13,
           "legDurability": 12,
@@ -4210,24 +4291,26 @@
         "mmaTranslation": 15,
         "ambition": 15
       },
-      "traits": [],
-      "potential": 13,
+      "traits": [
+        "PHONE_BOOTH_BRAWLER"
+      ],
+      "potential": 14,
       "physical": {
         "heightCm": 178,
         "reachCm": 180,
         "stance": "ORTHODOX"
       },
       "popularity": 18,
-      "morale": 72,
+      "morale": 60,
       "rank": null,
       "record": {
-        "wins": 11,
+        "wins": 10,
         "losses": 2,
         "draws": 0,
         "koWins": 5,
-        "submissionWins": 1,
+        "submissionWins": 0,
         "decisionWins": 5,
-        "streak": 0
+        "streak": -1
       },
       "rivalries": {},
       "contract": {
@@ -4262,54 +4345,54 @@
       "origin": "HOMEGROWN",
       "stats": {
         "striking": {
-          "boxing": 11,
-          "combinations": 11,
-          "kicking": 13,
-          "bodyWork": 13,
-          "clinchStriking": 13,
-          "groundAndPound": 11,
-          "punchPower": 13,
-          "kickPower": 13,
-          "headMovement": 13,
-          "blocking": 11,
-          "counterStriking": 13
+          "boxing": 12,
+          "combinations": 12,
+          "kicking": 14,
+          "bodyWork": 14,
+          "clinchStriking": 16,
+          "groundAndPound": 12,
+          "punchPower": 14,
+          "kickPower": 14,
+          "headMovement": 14,
+          "blocking": 12,
+          "counterStriking": 14
         },
         "grappling": {
-          "takedownOffense": 12,
-          "takedownDefense": 14,
-          "chainWrestling": 12,
-          "clinchControl": 13,
-          "cageEscape": 13,
-          "topControl": 12,
-          "guardPassing": 12,
-          "guardPlay": 12,
-          "scrambling": 11,
-          "submissionOffense": 13,
-          "submissionDefense": 11
+          "takedownOffense": 13,
+          "takedownDefense": 15,
+          "chainWrestling": 13,
+          "clinchControl": 14,
+          "cageEscape": 14,
+          "topControl": 13,
+          "guardPassing": 13,
+          "guardPlay": 13,
+          "scrambling": 12,
+          "submissionOffense": 17,
+          "submissionDefense": 12
         },
         "mental": {
-          "aggression": 13,
-          "composure": 15,
-          "fightIQ": 16,
-          "distanceControl": 14,
+          "aggression": 17,
+          "composure": 16,
+          "fightIQ": 17,
+          "distanceControl": 15,
           "heart": 17,
-          "adaptability": 15,
-          "killerInstinct": 13,
-          "paceControl": 11,
-          "discipline": 12,
-          "feinting": 11,
+          "adaptability": 16,
+          "killerInstinct": 14,
+          "paceControl": 12,
+          "discipline": 13,
+          "feinting": 12,
           "showmanship": 9
         },
         "physical": {
-          "footwork": 11,
+          "footwork": 12,
           "handSpeed": 12,
-          "explosiveness": 10,
-          "strength": 11,
-          "cardio": 11,
-          "chin": 11,
-          "bodyDurability": 12,
-          "legDurability": 12,
-          "flexibility": 13,
+          "explosiveness": 11,
+          "strength": 12,
+          "cardio": 12,
+          "chin": 12,
+          "bodyDurability": 13,
+          "legDurability": 13,
+          "flexibility": 14,
           "weightCut": 14,
           "naturalFitness": 13
         }
@@ -4322,8 +4405,10 @@
         "mmaTranslation": 17,
         "ambition": 12
       },
-      "traits": [],
-      "potential": 13,
+      "traits": [
+        "BRAWL_WHEN_TIRED"
+      ],
+      "potential": 14,
       "physical": {
         "heightCm": 185,
         "reachCm": 188,
@@ -4333,13 +4418,13 @@
       "morale": 72,
       "rank": null,
       "record": {
-        "wins": 30,
-        "losses": 13,
+        "wins": 31,
+        "losses": 12,
         "draws": 0,
-        "koWins": 13,
-        "submissionWins": 8,
-        "decisionWins": 9,
-        "streak": 0
+        "koWins": 11,
+        "submissionWins": 14,
+        "decisionWins": 6,
+        "streak": 2
       },
       "rivalries": {},
       "contract": {
@@ -4374,54 +4459,54 @@
       "origin": "HOMEGROWN",
       "stats": {
         "striking": {
-          "boxing": 12,
+          "boxing": 13,
           "combinations": 16,
-          "kicking": 13,
+          "kicking": 14,
           "bodyWork": 13,
-          "clinchStriking": 12,
-          "groundAndPound": 11,
+          "clinchStriking": 16,
+          "groundAndPound": 12,
           "punchPower": 10,
-          "kickPower": 13,
-          "headMovement": 13,
-          "blocking": 12,
-          "counterStriking": 12
+          "kickPower": 14,
+          "headMovement": 11,
+          "blocking": 13,
+          "counterStriking": 13
         },
         "grappling": {
-          "takedownOffense": 11,
-          "takedownDefense": 14,
-          "chainWrestling": 13,
-          "clinchControl": 11,
-          "cageEscape": 13,
-          "topControl": 13,
-          "guardPassing": 13,
-          "guardPlay": 12,
-          "scrambling": 11,
-          "submissionOffense": 12,
-          "submissionDefense": 12
+          "takedownOffense": 12,
+          "takedownDefense": 15,
+          "chainWrestling": 14,
+          "clinchControl": 12,
+          "cageEscape": 14,
+          "topControl": 14,
+          "guardPassing": 14,
+          "guardPlay": 13,
+          "scrambling": 12,
+          "submissionOffense": 13,
+          "submissionDefense": 13
         },
         "mental": {
-          "aggression": 13,
-          "composure": 14,
-          "fightIQ": 15,
-          "distanceControl": 12,
-          "heart": 11,
+          "aggression": 14,
+          "composure": 15,
+          "fightIQ": 16,
+          "distanceControl": 13,
+          "heart": 18,
           "adaptability": 13,
-          "killerInstinct": 12,
-          "paceControl": 15,
-          "discipline": 12,
-          "feinting": 11,
+          "killerInstinct": 13,
+          "paceControl": 17,
+          "discipline": 13,
+          "feinting": 12,
           "showmanship": 10
         },
         "physical": {
           "footwork": 13,
-          "handSpeed": 10,
-          "explosiveness": 10,
-          "strength": 11,
-          "cardio": 17,
-          "chin": 12,
-          "bodyDurability": 13,
-          "legDurability": 13,
-          "flexibility": 11,
+          "handSpeed": 11,
+          "explosiveness": 11,
+          "strength": 12,
+          "cardio": 18,
+          "chin": 13,
+          "bodyDurability": 14,
+          "legDurability": 14,
+          "flexibility": 12,
           "weightCut": 12,
           "naturalFitness": 11
         }
@@ -4434,8 +4519,11 @@
         "mmaTranslation": 16,
         "ambition": 12
       },
-      "traits": [],
-      "potential": 13,
+      "traits": [
+        "BRAWL_WHEN_TIRED",
+        "CLINCH_MAULER"
+      ],
+      "potential": 14,
       "physical": {
         "heightCm": 175,
         "reachCm": 178,
@@ -4446,12 +4534,12 @@
       "rank": null,
       "record": {
         "wins": 18,
-        "losses": 6,
+        "losses": 7,
         "draws": 0,
-        "koWins": 7,
+        "koWins": 8,
         "submissionWins": 5,
-        "decisionWins": 6,
-        "streak": -1
+        "decisionWins": 5,
+        "streak": -2
       },
       "rivalries": {},
       "contract": {
@@ -4486,54 +4574,54 @@
       "origin": "HOMEGROWN",
       "stats": {
         "striking": {
-          "boxing": 13,
-          "combinations": 14,
-          "kicking": 13,
-          "bodyWork": 14,
-          "clinchStriking": 13,
-          "groundAndPound": 13,
-          "punchPower": 13,
-          "kickPower": 12,
-          "headMovement": 12,
-          "blocking": 12,
-          "counterStriking": 13
+          "boxing": 16,
+          "combinations": 16,
+          "kicking": 14,
+          "bodyWork": 15,
+          "clinchStriking": 14,
+          "groundAndPound": 14,
+          "punchPower": 14,
+          "kickPower": 13,
+          "headMovement": 13,
+          "blocking": 13,
+          "counterStriking": 14
         },
         "grappling": {
-          "takedownOffense": 9,
-          "takedownDefense": 12,
-          "chainWrestling": 11,
-          "clinchControl": 10,
-          "cageEscape": 14,
-          "topControl": 9,
-          "guardPassing": 9,
-          "guardPlay": 11,
-          "scrambling": 12,
-          "submissionOffense": 9,
-          "submissionDefense": 13
+          "takedownOffense": 10,
+          "takedownDefense": 15,
+          "chainWrestling": 12,
+          "clinchControl": 11,
+          "cageEscape": 15,
+          "topControl": 10,
+          "guardPassing": 10,
+          "guardPlay": 12,
+          "scrambling": 13,
+          "submissionOffense": 10,
+          "submissionDefense": 14
         },
         "mental": {
-          "aggression": 12,
-          "composure": 13,
-          "fightIQ": 10,
-          "distanceControl": 13,
-          "heart": 13,
-          "adaptability": 12,
-          "killerInstinct": 13,
-          "paceControl": 13,
-          "discipline": 13,
-          "feinting": 14,
+          "aggression": 13,
+          "composure": 14,
+          "fightIQ": 11,
+          "distanceControl": 14,
+          "heart": 14,
+          "adaptability": 13,
+          "killerInstinct": 14,
+          "paceControl": 14,
+          "discipline": 14,
+          "feinting": 15,
           "showmanship": 7
         },
         "physical": {
-          "footwork": 15,
-          "handSpeed": 13,
-          "explosiveness": 15,
-          "strength": 14,
-          "cardio": 13,
-          "chin": 13,
-          "bodyDurability": 13,
-          "legDurability": 13,
-          "flexibility": 14,
+          "footwork": 16,
+          "handSpeed": 16,
+          "explosiveness": 16,
+          "strength": 15,
+          "cardio": 14,
+          "chin": 14,
+          "bodyDurability": 14,
+          "legDurability": 14,
+          "flexibility": 15,
           "weightCut": 13,
           "naturalFitness": 13
         }
@@ -4546,7 +4634,9 @@
         "mmaTranslation": 17,
         "ambition": 17
       },
-      "traits": [],
+      "traits": [
+        "COUNTER_SNIPER"
+      ],
       "potential": 16,
       "physical": {
         "heightCm": 178,
@@ -4554,16 +4644,16 @@
         "stance": "ORTHODOX"
       },
       "popularity": 20,
-      "morale": 72,
+      "morale": 85,
       "rank": null,
       "record": {
         "wins": 16,
         "losses": 1,
         "draws": 0,
-        "koWins": 10,
-        "submissionWins": 1,
-        "decisionWins": 5,
-        "streak": 2
+        "koWins": 9,
+        "submissionWins": 0,
+        "decisionWins": 7,
+        "streak": 3
       },
       "rivalries": {},
       "contract": {
@@ -4599,53 +4689,53 @@
       "stats": {
         "striking": {
           "boxing": 13,
-          "combinations": 17,
-          "kicking": 14,
+          "combinations": 16,
+          "kicking": 15,
           "bodyWork": 15,
-          "clinchStriking": 13,
-          "groundAndPound": 11,
+          "clinchStriking": 14,
+          "groundAndPound": 12,
           "punchPower": 13,
-          "kickPower": 12,
+          "kickPower": 13,
           "headMovement": 14,
           "blocking": 12,
-          "counterStriking": 13
+          "counterStriking": 14
         },
         "grappling": {
-          "takedownOffense": 9,
-          "takedownDefense": 13,
-          "chainWrestling": 10,
+          "takedownOffense": 10,
+          "takedownDefense": 14,
+          "chainWrestling": 11,
           "clinchControl": 10,
-          "cageEscape": 12,
+          "cageEscape": 13,
           "topControl": 11,
           "guardPassing": 11,
-          "guardPlay": 11,
-          "scrambling": 12,
-          "submissionOffense": 9,
-          "submissionDefense": 13
+          "guardPlay": 12,
+          "scrambling": 13,
+          "submissionOffense": 16,
+          "submissionDefense": 14
         },
         "mental": {
-          "aggression": 12,
-          "composure": 13,
-          "fightIQ": 15,
-          "distanceControl": 12,
-          "heart": 13,
-          "adaptability": 11,
-          "killerInstinct": 11,
+          "aggression": 13,
+          "composure": 14,
+          "fightIQ": 16,
+          "distanceControl": 13,
+          "heart": 14,
+          "adaptability": 12,
+          "killerInstinct": 12,
           "paceControl": 16,
-          "discipline": 10,
-          "feinting": 11,
+          "discipline": 11,
+          "feinting": 12,
           "showmanship": 8
         },
         "physical": {
-          "footwork": 11,
-          "handSpeed": 12,
-          "explosiveness": 12,
-          "strength": 11,
-          "cardio": 15,
+          "footwork": 12,
+          "handSpeed": 13,
+          "explosiveness": 13,
+          "strength": 12,
+          "cardio": 17,
           "chin": 12,
-          "bodyDurability": 12,
-          "legDurability": 13,
-          "flexibility": 11,
+          "bodyDurability": 13,
+          "legDurability": 14,
+          "flexibility": 12,
           "weightCut": 13,
           "naturalFitness": 12
         }
@@ -4658,8 +4748,10 @@
         "mmaTranslation": 17,
         "ambition": 10
       },
-      "traits": [],
-      "potential": 13,
+      "traits": [
+        "BRAWL_WHEN_TIRED"
+      ],
+      "potential": 14,
       "physical": {
         "heightCm": 183,
         "reachCm": 188,
@@ -4672,10 +4764,10 @@
         "wins": 18,
         "losses": 9,
         "draws": 0,
-        "koWins": 6,
-        "submissionWins": 6,
-        "decisionWins": 6,
-        "streak": -1
+        "koWins": 4,
+        "submissionWins": 7,
+        "decisionWins": 7,
+        "streak": -2
       },
       "rivalries": {},
       "contract": {
@@ -4710,54 +4802,54 @@
       "origin": "HOMEGROWN",
       "stats": {
         "striking": {
-          "boxing": 11,
-          "combinations": 13,
+          "boxing": 12,
+          "combinations": 16,
           "kicking": 16,
-          "bodyWork": 12,
-          "clinchStriking": 11,
-          "groundAndPound": 13,
-          "punchPower": 13,
-          "kickPower": 16,
-          "headMovement": 13,
-          "blocking": 13,
-          "counterStriking": 15
+          "bodyWork": 13,
+          "clinchStriking": 12,
+          "groundAndPound": 14,
+          "punchPower": 12,
+          "kickPower": 17,
+          "headMovement": 14,
+          "blocking": 14,
+          "counterStriking": 16
         },
         "grappling": {
-          "takedownOffense": 13,
-          "takedownDefense": 13,
-          "chainWrestling": 12,
-          "clinchControl": 13,
-          "cageEscape": 11,
-          "topControl": 11,
-          "guardPassing": 13,
-          "guardPlay": 11,
-          "scrambling": 13,
-          "submissionOffense": 12,
-          "submissionDefense": 11
+          "takedownOffense": 14,
+          "takedownDefense": 16,
+          "chainWrestling": 13,
+          "clinchControl": 14,
+          "cageEscape": 12,
+          "topControl": 12,
+          "guardPassing": 14,
+          "guardPlay": 12,
+          "scrambling": 14,
+          "submissionOffense": 13,
+          "submissionDefense": 12
         },
         "mental": {
-          "aggression": 11,
-          "composure": 17,
-          "fightIQ": 14,
-          "distanceControl": 13,
-          "heart": 12,
-          "adaptability": 11,
-          "killerInstinct": 12,
-          "paceControl": 12,
-          "discipline": 12,
-          "feinting": 15,
+          "aggression": 12,
+          "composure": 18,
+          "fightIQ": 15,
+          "distanceControl": 14,
+          "heart": 13,
+          "adaptability": 12,
+          "killerInstinct": 13,
+          "paceControl": 13,
+          "discipline": 13,
+          "feinting": 16,
           "showmanship": 7
         },
         "physical": {
-          "footwork": 15,
-          "handSpeed": 12,
-          "explosiveness": 11,
-          "strength": 11,
-          "cardio": 13,
-          "chin": 13,
-          "bodyDurability": 11,
-          "legDurability": 13,
-          "flexibility": 12,
+          "footwork": 16,
+          "handSpeed": 13,
+          "explosiveness": 12,
+          "strength": 12,
+          "cardio": 14,
+          "chin": 14,
+          "bodyDurability": 12,
+          "legDurability": 14,
+          "flexibility": 13,
           "weightCut": 12,
           "naturalFitness": 13
         }
@@ -4770,24 +4862,26 @@
         "mmaTranslation": 17,
         "ambition": 12
       },
-      "traits": [],
-      "potential": 13,
+      "traits": [
+        "CALF_KICK_SPECIALIST"
+      ],
+      "potential": 14,
       "physical": {
         "heightCm": 173,
         "reachCm": 180,
         "stance": "ORTHODOX"
       },
       "popularity": 18,
-      "morale": 72,
+      "morale": 60,
       "rank": null,
       "record": {
-        "wins": 15,
-        "losses": 3,
+        "wins": 13,
+        "losses": 4,
         "draws": 1,
         "koWins": 7,
         "submissionWins": 0,
-        "decisionWins": 8,
-        "streak": 0
+        "decisionWins": 6,
+        "streak": -2
       },
       "rivalries": {},
       "contract": {
@@ -4822,7 +4916,7 @@
       "origin": "HOMEGROWN",
       "stats": {
         "striking": {
-          "boxing": 13,
+          "boxing": 15,
           "combinations": 11,
           "kicking": 12,
           "bodyWork": 11,
@@ -4848,7 +4942,7 @@
           "submissionDefense": 11
         },
         "mental": {
-          "aggression": 11,
+          "aggression": 16,
           "composure": 10,
           "fightIQ": 12,
           "distanceControl": 11,
@@ -4882,24 +4976,26 @@
         "mmaTranslation": 17,
         "ambition": 17
       },
-      "traits": [],
-      "potential": 13,
+      "traits": [
+        "PHONE_BOOTH_BRAWLER"
+      ],
+      "potential": 14,
       "physical": {
         "heightCm": 175,
         "reachCm": 178,
         "stance": "ORTHODOX"
       },
       "popularity": 15,
-      "morale": 72,
+      "morale": 60,
       "rank": null,
       "record": {
         "wins": 12,
         "losses": 5,
         "draws": 0,
         "koWins": 5,
-        "submissionWins": 1,
-        "decisionWins": 6,
-        "streak": 0
+        "submissionWins": 2,
+        "decisionWins": 5,
+        "streak": -1
       },
       "rivalries": {},
       "contract": {
@@ -4934,54 +5030,54 @@
       "origin": "HOMEGROWN",
       "stats": {
         "striking": {
-          "boxing": 10,
-          "combinations": 10,
-          "kicking": 8,
-          "bodyWork": 11,
-          "clinchStriking": 12,
+          "boxing": 11,
+          "combinations": 11,
+          "kicking": 9,
+          "bodyWork": 12,
+          "clinchStriking": 13,
           "groundAndPound": 14,
-          "punchPower": 11,
-          "kickPower": 10,
+          "punchPower": 12,
+          "kickPower": 11,
           "headMovement": 10,
-          "blocking": 13,
-          "counterStriking": 11
+          "blocking": 14,
+          "counterStriking": 12
         },
         "grappling": {
-          "takedownOffense": 14,
-          "takedownDefense": 15,
-          "chainWrestling": 16,
+          "takedownOffense": 16,
+          "takedownDefense": 16,
+          "chainWrestling": 17,
           "clinchControl": 16,
           "cageEscape": 13,
-          "topControl": 15,
-          "guardPassing": 12,
-          "guardPlay": 11,
-          "scrambling": 12,
-          "submissionOffense": 11,
-          "submissionDefense": 13
+          "topControl": 16,
+          "guardPassing": 13,
+          "guardPlay": 12,
+          "scrambling": 13,
+          "submissionOffense": 12,
+          "submissionDefense": 14
         },
         "mental": {
-          "aggression": 12,
-          "composure": 14,
-          "fightIQ": 14,
-          "distanceControl": 13,
-          "heart": 11,
-          "adaptability": 13,
-          "killerInstinct": 11,
-          "paceControl": 12,
-          "discipline": 12,
+          "aggression": 13,
+          "composure": 15,
+          "fightIQ": 15,
+          "distanceControl": 14,
+          "heart": 12,
+          "adaptability": 14,
+          "killerInstinct": 12,
+          "paceControl": 13,
+          "discipline": 13,
           "feinting": 10,
           "showmanship": 7
         },
         "physical": {
-          "footwork": 13,
-          "handSpeed": 13,
-          "explosiveness": 11,
-          "strength": 15,
-          "cardio": 12,
-          "chin": 13,
-          "bodyDurability": 13,
-          "legDurability": 11,
-          "flexibility": 13,
+          "footwork": 14,
+          "handSpeed": 14,
+          "explosiveness": 12,
+          "strength": 16,
+          "cardio": 13,
+          "chin": 14,
+          "bodyDurability": 14,
+          "legDurability": 12,
+          "flexibility": 14,
           "weightCut": 14,
           "naturalFitness": 12
         }
@@ -4994,24 +5090,26 @@
         "mmaTranslation": 15,
         "ambition": 14
       },
-      "traits": [],
-      "potential": 13,
+      "traits": [
+        "CLINCH_MAULER"
+      ],
+      "potential": 14,
       "physical": {
         "heightCm": 173,
         "reachCm": 178,
         "stance": "ORTHODOX"
       },
       "popularity": 18,
-      "morale": 72,
+      "morale": 60,
       "rank": null,
       "record": {
-        "wins": 11,
-        "losses": 3,
+        "wins": 39,
+        "losses": 12,
         "draws": 0,
-        "koWins": 3,
-        "submissionWins": 1,
-        "decisionWins": 7,
-        "streak": 0
+        "koWins": 19,
+        "submissionWins": 10,
+        "decisionWins": 10,
+        "streak": -2
       },
       "rivalries": {},
       "contract": {
@@ -5046,54 +5144,54 @@
       "origin": "HOMEGROWN",
       "stats": {
         "striking": {
-          "boxing": 15,
-          "combinations": 15,
-          "kicking": 12,
-          "bodyWork": 12,
-          "clinchStriking": 11,
-          "groundAndPound": 10,
-          "punchPower": 15,
-          "kickPower": 11,
-          "headMovement": 13,
-          "blocking": 12,
-          "counterStriking": 13
+          "boxing": 16,
+          "combinations": 16,
+          "kicking": 13,
+          "bodyWork": 13,
+          "clinchStriking": 12,
+          "groundAndPound": 11,
+          "punchPower": 16,
+          "kickPower": 12,
+          "headMovement": 14,
+          "blocking": 13,
+          "counterStriking": 14
         },
         "grappling": {
-          "takedownOffense": 8,
-          "takedownDefense": 11,
-          "chainWrestling": 10,
-          "clinchControl": 10,
-          "cageEscape": 11,
-          "topControl": 11,
-          "guardPassing": 11,
-          "guardPlay": 9,
-          "scrambling": 11,
-          "submissionOffense": 8,
-          "submissionDefense": 11
+          "takedownOffense": 9,
+          "takedownDefense": 12,
+          "chainWrestling": 11,
+          "clinchControl": 11,
+          "cageEscape": 12,
+          "topControl": 12,
+          "guardPassing": 12,
+          "guardPlay": 10,
+          "scrambling": 12,
+          "submissionOffense": 15,
+          "submissionDefense": 12
         },
         "mental": {
-          "aggression": 13,
+          "aggression": 14,
           "composure": 12,
           "fightIQ": 14,
-          "distanceControl": 13,
-          "heart": 11,
-          "adaptability": 12,
-          "killerInstinct": 15,
-          "paceControl": 13,
-          "discipline": 11,
-          "feinting": 12,
+          "distanceControl": 14,
+          "heart": 12,
+          "adaptability": 13,
+          "killerInstinct": 16,
+          "paceControl": 14,
+          "discipline": 12,
+          "feinting": 13,
           "showmanship": 8
         },
         "physical": {
-          "footwork": 13,
-          "handSpeed": 11,
-          "explosiveness": 15,
-          "strength": 11,
-          "cardio": 11,
-          "chin": 11,
-          "bodyDurability": 12,
-          "legDurability": 11,
-          "flexibility": 12,
+          "footwork": 14,
+          "handSpeed": 12,
+          "explosiveness": 16,
+          "strength": 12,
+          "cardio": 12,
+          "chin": 12,
+          "bodyDurability": 13,
+          "legDurability": 12,
+          "flexibility": 13,
           "weightCut": 13,
           "naturalFitness": 14
         }
@@ -5106,24 +5204,26 @@
         "mmaTranslation": 17,
         "ambition": 14
       },
-      "traits": [],
-      "potential": 13,
+      "traits": [
+        "FIRST_ROUND_BLITZ"
+      ],
+      "potential": 14,
       "physical": {
         "heightCm": 175,
         "reachCm": 180,
         "stance": "ORTHODOX"
       },
       "popularity": 18,
-      "morale": 72,
+      "morale": 85,
       "rank": null,
       "record": {
         "wins": 10,
         "losses": 1,
         "draws": 0,
         "koWins": 6,
-        "submissionWins": 2,
-        "decisionWins": 2,
-        "streak": 0
+        "submissionWins": 4,
+        "decisionWins": 0,
+        "streak": 6
       },
       "rivalries": {},
       "contract": {
@@ -5160,52 +5260,52 @@
         "striking": {
           "boxing": 9,
           "combinations": 9,
-          "kicking": 9,
-          "bodyWork": 13,
-          "clinchStriking": 11,
-          "groundAndPound": 13,
+          "kicking": 16,
+          "bodyWork": 14,
+          "clinchStriking": 12,
+          "groundAndPound": 14,
           "punchPower": 11,
-          "kickPower": 11,
+          "kickPower": 12,
           "headMovement": 11,
           "blocking": 12,
-          "counterStriking": 11
+          "counterStriking": 12
         },
         "grappling": {
-          "takedownOffense": 12,
+          "takedownOffense": 13,
           "takedownDefense": 12,
-          "chainWrestling": 13,
-          "clinchControl": 11,
-          "cageEscape": 11,
-          "topControl": 14,
+          "chainWrestling": 14,
+          "clinchControl": 12,
+          "cageEscape": 12,
+          "topControl": 15,
           "guardPassing": 16,
-          "guardPlay": 16,
-          "scrambling": 15,
-          "submissionOffense": 17,
-          "submissionDefense": 15
+          "guardPlay": 17,
+          "scrambling": 16,
+          "submissionOffense": 16,
+          "submissionDefense": 16
         },
         "mental": {
-          "aggression": 11,
+          "aggression": 12,
           "composure": 14,
           "fightIQ": 14,
-          "distanceControl": 13,
-          "heart": 11,
+          "distanceControl": 14,
+          "heart": 12,
           "adaptability": 13,
-          "killerInstinct": 12,
-          "paceControl": 13,
-          "discipline": 12,
-          "feinting": 12,
+          "killerInstinct": 13,
+          "paceControl": 14,
+          "discipline": 13,
+          "feinting": 13,
           "showmanship": 8
         },
         "physical": {
-          "footwork": 13,
-          "handSpeed": 11,
-          "explosiveness": 12,
-          "strength": 11,
-          "cardio": 12,
-          "chin": 10,
-          "bodyDurability": 13,
-          "legDurability": 11,
-          "flexibility": 14,
+          "footwork": 14,
+          "handSpeed": 12,
+          "explosiveness": 13,
+          "strength": 12,
+          "cardio": 13,
+          "chin": 11,
+          "bodyDurability": 14,
+          "legDurability": 12,
+          "flexibility": 15,
           "weightCut": 14,
           "naturalFitness": 14
         }
@@ -5218,24 +5318,26 @@
         "mmaTranslation": 15,
         "ambition": 12
       },
-      "traits": [],
-      "potential": 13,
+      "traits": [
+        "FIRST_ROUND_BLITZ"
+      ],
+      "potential": 14,
       "physical": {
         "heightCm": 175,
         "reachCm": 183,
         "stance": "ORTHODOX"
       },
       "popularity": 15,
-      "morale": 72,
+      "morale": 60,
       "rank": null,
       "record": {
-        "wins": 18,
-        "losses": 6,
+        "wins": 17,
+        "losses": 7,
         "draws": 0,
         "koWins": 4,
-        "submissionWins": 7,
-        "decisionWins": 7,
-        "streak": 0
+        "submissionWins": 8,
+        "decisionWins": 5,
+        "streak": -1
       },
       "rivalries": {},
       "contract": {
@@ -5285,14 +5387,14 @@
         "grappling": {
           "takedownOffense": 12,
           "takedownDefense": 10,
-          "chainWrestling": 11,
+          "chainWrestling": 16,
           "clinchControl": 13,
           "cageEscape": 11,
           "topControl": 12,
           "guardPassing": 15,
           "guardPlay": 17,
           "scrambling": 13,
-          "submissionOffense": 16,
+          "submissionOffense": 17,
           "submissionDefense": 14
         },
         "mental": {
@@ -5313,7 +5415,7 @@
           "handSpeed": 11,
           "explosiveness": 12,
           "strength": 13,
-          "cardio": 12,
+          "cardio": 13,
           "chin": 11,
           "bodyDurability": 12,
           "legDurability": 13,
@@ -5330,24 +5432,26 @@
         "mmaTranslation": 16,
         "ambition": 11
       },
-      "traits": [],
-      "potential": 12,
+      "traits": [
+        "CLINCH_MAULER"
+      ],
+      "potential": 13,
       "physical": {
         "heightCm": 180,
         "reachCm": 180,
         "stance": "ORTHODOX"
       },
       "popularity": 15,
-      "morale": 72,
+      "morale": 60,
       "rank": null,
       "record": {
-        "wins": 24,
-        "losses": 7,
+        "wins": 23,
+        "losses": 8,
         "draws": 1,
         "koWins": 4,
         "submissionWins": 15,
-        "decisionWins": 5,
-        "streak": 0
+        "decisionWins": 4,
+        "streak": -2
       },
       "rivalries": {},
       "contract": {
@@ -5382,54 +5486,54 @@
       "origin": "HOMEGROWN",
       "stats": {
         "striking": {
-          "boxing": 13,
+          "boxing": 15,
           "combinations": 14,
-          "kicking": 13,
-          "bodyWork": 11,
-          "clinchStriking": 13,
-          "groundAndPound": 10,
-          "punchPower": 16,
-          "kickPower": 11,
+          "kicking": 14,
+          "bodyWork": 12,
+          "clinchStriking": 14,
+          "groundAndPound": 11,
+          "punchPower": 17,
+          "kickPower": 12,
           "headMovement": 10,
           "blocking": 11,
-          "counterStriking": 11
+          "counterStriking": 12
         },
         "grappling": {
-          "takedownOffense": 10,
-          "takedownDefense": 11,
-          "chainWrestling": 10,
+          "takedownOffense": 11,
+          "takedownDefense": 12,
+          "chainWrestling": 11,
           "clinchControl": 10,
-          "cageEscape": 13,
+          "cageEscape": 14,
           "topControl": 9,
           "guardPassing": 11,
-          "guardPlay": 9,
-          "scrambling": 12,
-          "submissionOffense": 8,
-          "submissionDefense": 11
+          "guardPlay": 10,
+          "scrambling": 13,
+          "submissionOffense": 16,
+          "submissionDefense": 12
         },
         "mental": {
-          "aggression": 16,
-          "composure": 12,
-          "fightIQ": 12,
-          "distanceControl": 12,
-          "heart": 15,
-          "adaptability": 13,
-          "killerInstinct": 13,
-          "paceControl": 13,
-          "discipline": 11,
-          "feinting": 13,
+          "aggression": 17,
+          "composure": 13,
+          "fightIQ": 13,
+          "distanceControl": 16,
+          "heart": 16,
+          "adaptability": 14,
+          "killerInstinct": 14,
+          "paceControl": 14,
+          "discipline": 12,
+          "feinting": 14,
           "showmanship": 7
         },
         "physical": {
-          "footwork": 12,
-          "handSpeed": 13,
-          "explosiveness": 13,
-          "strength": 12,
-          "cardio": 11,
-          "chin": 14,
-          "bodyDurability": 11,
-          "legDurability": 11,
-          "flexibility": 12,
+          "footwork": 13,
+          "handSpeed": 14,
+          "explosiveness": 14,
+          "strength": 13,
+          "cardio": 12,
+          "chin": 15,
+          "bodyDurability": 12,
+          "legDurability": 12,
+          "flexibility": 13,
           "weightCut": 12,
           "naturalFitness": 14
         }
@@ -5442,24 +5546,26 @@
         "mmaTranslation": 15,
         "ambition": 15
       },
-      "traits": [],
-      "potential": 14,
+      "traits": [
+        "FIRST_ROUND_BLITZ"
+      ],
+      "potential": 15,
       "physical": {
         "heightCm": 175,
         "reachCm": 180,
         "stance": "ORTHODOX"
       },
       "popularity": 18,
-      "morale": 72,
+      "morale": 60,
       "rank": null,
       "record": {
         "wins": 16,
-        "losses": 5,
+        "losses": 6,
         "draws": 0,
-        "koWins": 11,
-        "submissionWins": 3,
-        "decisionWins": 2,
-        "streak": 0
+        "koWins": 5,
+        "submissionWins": 8,
+        "decisionWins": 3,
+        "streak": -1
       },
       "rivalries": {},
       "contract": {
@@ -5496,52 +5602,52 @@
         "striking": {
           "boxing": 10,
           "combinations": 9,
-          "kicking": 11,
-          "bodyWork": 11,
-          "clinchStriking": 13,
-          "groundAndPound": 11,
+          "kicking": 15,
+          "bodyWork": 12,
+          "clinchStriking": 14,
+          "groundAndPound": 12,
           "punchPower": 9,
-          "kickPower": 11,
+          "kickPower": 12,
           "headMovement": 10,
           "blocking": 12,
-          "counterStriking": 9
+          "counterStriking": 10
         },
         "grappling": {
-          "takedownOffense": 10,
+          "takedownOffense": 11,
           "takedownDefense": 10,
-          "chainWrestling": 12,
-          "clinchControl": 11,
-          "cageEscape": 13,
-          "topControl": 13,
+          "chainWrestling": 13,
+          "clinchControl": 12,
+          "cageEscape": 14,
+          "topControl": 14,
           "guardPassing": 14,
-          "guardPlay": 18,
+          "guardPlay": 19,
           "scrambling": 13,
-          "submissionOffense": 18,
-          "submissionDefense": 15
+          "submissionOffense": 19,
+          "submissionDefense": 16
         },
         "mental": {
-          "aggression": 11,
-          "composure": 15,
-          "fightIQ": 13,
-          "distanceControl": 11,
-          "heart": 13,
-          "adaptability": 12,
-          "killerInstinct": 13,
-          "paceControl": 13,
-          "discipline": 11,
-          "feinting": 11,
+          "aggression": 12,
+          "composure": 16,
+          "fightIQ": 14,
+          "distanceControl": 12,
+          "heart": 14,
+          "adaptability": 13,
+          "killerInstinct": 14,
+          "paceControl": 14,
+          "discipline": 12,
+          "feinting": 12,
           "showmanship": 8
         },
         "physical": {
-          "footwork": 9,
+          "footwork": 10,
           "handSpeed": 11,
-          "explosiveness": 9,
-          "strength": 13,
+          "explosiveness": 10,
+          "strength": 14,
           "cardio": 12,
-          "chin": 9,
-          "bodyDurability": 11,
+          "chin": 11,
+          "bodyDurability": 12,
           "legDurability": 15,
-          "flexibility": 14,
+          "flexibility": 19,
           "weightCut": 12,
           "naturalFitness": 10
         }
@@ -5557,23 +5663,23 @@
       "traits": [
         "LEG_LOCK_HUNTER"
       ],
-      "potential": 13,
+      "potential": 14,
       "physical": {
         "heightCm": 178,
         "reachCm": 180,
         "stance": "ORTHODOX"
       },
       "popularity": 25,
-      "morale": 72,
+      "morale": 60,
       "rank": null,
       "record": {
         "wins": 9,
         "losses": 2,
         "draws": 0,
-        "koWins": 1,
-        "submissionWins": 5,
-        "decisionWins": 3,
-        "streak": 0
+        "koWins": 2,
+        "submissionWins": 3,
+        "decisionWins": 4,
+        "streak": -1
       },
       "rivalries": {},
       "contract": {
@@ -5608,33 +5714,33 @@
       "origin": "HOMEGROWN",
       "stats": {
         "striking": {
-          "boxing": 12,
-          "combinations": 14,
+          "boxing": 13,
+          "combinations": 15,
           "kicking": 14,
           "bodyWork": 11,
           "clinchStriking": 11,
           "groundAndPound": 12,
-          "punchPower": 15,
+          "punchPower": 16,
           "kickPower": 13,
-          "headMovement": 13,
-          "blocking": 13,
+          "headMovement": 14,
+          "blocking": 14,
           "counterStriking": 11
         },
         "grappling": {
           "takedownOffense": 9,
           "takedownDefense": 11,
           "chainWrestling": 10,
-          "clinchControl": 9,
+          "clinchControl": 10,
           "cageEscape": 12,
-          "topControl": 9,
-          "guardPassing": 9,
+          "topControl": 10,
+          "guardPassing": 10,
           "guardPlay": 10,
           "scrambling": 10,
           "submissionOffense": 8,
           "submissionDefense": 11
         },
         "mental": {
-          "aggression": 11,
+          "aggression": 16,
           "composure": 13,
           "fightIQ": 11,
           "distanceControl": 14,
@@ -5651,7 +5757,7 @@
           "handSpeed": 12,
           "explosiveness": 15,
           "strength": 13,
-          "cardio": 10,
+          "cardio": 11,
           "chin": 12,
           "bodyDurability": 11,
           "legDurability": 12,
@@ -5668,7 +5774,9 @@
         "mmaTranslation": 16,
         "ambition": 14
       },
-      "traits": [],
+      "traits": [
+        "FIRST_ROUND_BLITZ"
+      ],
       "potential": 13,
       "physical": {
         "heightCm": 175,
@@ -5676,16 +5784,16 @@
         "stance": "ORTHODOX"
       },
       "popularity": 30,
-      "morale": 72,
+      "morale": 60,
       "rank": null,
       "record": {
         "wins": 14,
-        "losses": 4,
+        "losses": 5,
         "draws": 0,
-        "koWins": 12,
-        "submissionWins": 0,
-        "decisionWins": 2,
-        "streak": 0
+        "koWins": 9,
+        "submissionWins": 4,
+        "decisionWins": 1,
+        "streak": -2
       },
       "rivalries": {
         "ufc-yoojs": 30
@@ -5784,7 +5892,10 @@
         "mmaTranslation": 15,
         "ambition": 15
       },
-      "traits": [],
+      "traits": [
+        "FIRST_ROUND_BLITZ",
+        "COUNTER_SNIPER"
+      ],
       "potential": 16,
       "physical": {
         "heightCm": 175,
@@ -5840,7 +5951,7 @@
       "stats": {
         "striking": {
           "boxing": 14,
-          "combinations": 15,
+          "combinations": 16,
           "kicking": 15,
           "bodyWork": 15,
           "clinchStriking": 13,
@@ -5872,7 +5983,7 @@
           "heart": 15,
           "adaptability": 16,
           "killerInstinct": 15,
-          "paceControl": 15,
+          "paceControl": 16,
           "discipline": 13,
           "feinting": 15,
           "showmanship": 8
@@ -5882,7 +5993,7 @@
           "handSpeed": 13,
           "explosiveness": 15,
           "strength": 15,
-          "cardio": 18,
+          "cardio": 17,
           "chin": 13,
           "bodyDurability": 15,
           "legDurability": 15,
@@ -5899,7 +6010,9 @@
         "mmaTranslation": 15,
         "ambition": 15
       },
-      "traits": [],
+      "traits": [
+        "BRAWL_WHEN_TIRED"
+      ],
       "potential": 17,
       "physical": {
         "heightCm": 175,
@@ -5959,7 +6072,7 @@
           "bodyWork": 12,
           "clinchStriking": 14,
           "groundAndPound": 13,
-          "punchPower": 18,
+          "punchPower": 17,
           "kickPower": 13,
           "headMovement": 13,
           "blocking": 14,
@@ -5979,7 +6092,7 @@
           "submissionDefense": 12
         },
         "mental": {
-          "aggression": 13,
+          "aggression": 16,
           "composure": 13,
           "fightIQ": 13,
           "distanceControl": 13,
@@ -6013,7 +6126,9 @@
         "mmaTranslation": 16,
         "ambition": 12
       },
-      "traits": [],
+      "traits": [
+        "PHONE_BOOTH_BRAWLER"
+      ],
       "potential": 14,
       "physical": {
         "heightCm": 173,
@@ -6069,7 +6184,7 @@
         "striking": {
           "boxing": 14,
           "combinations": 15,
-          "kicking": 15,
+          "kicking": 16,
           "bodyWork": 13,
           "clinchStriking": 14,
           "groundAndPound": 12,
@@ -6096,7 +6211,7 @@
           "aggression": 12,
           "composure": 16,
           "fightIQ": 14,
-          "distanceControl": 18,
+          "distanceControl": 17,
           "heart": 15,
           "adaptability": 13,
           "killerInstinct": 15,
@@ -6127,7 +6242,9 @@
         "mmaTranslation": 15,
         "ambition": 12
       },
-      "traits": [],
+      "traits": [
+        "COUNTER_SNIPER"
+      ],
       "potential": 15,
       "physical": {
         "heightCm": 183,
@@ -6182,7 +6299,7 @@
       "stats": {
         "striking": {
           "boxing": 12,
-          "combinations": 17,
+          "combinations": 16,
           "kicking": 12,
           "bodyWork": 16,
           "clinchStriking": 13,
@@ -6211,7 +6328,7 @@
           "composure": 15,
           "fightIQ": 14,
           "distanceControl": 13,
-          "heart": 15,
+          "heart": 17,
           "adaptability": 14,
           "killerInstinct": 16,
           "paceControl": 16,
@@ -6224,7 +6341,7 @@
           "handSpeed": 12,
           "explosiveness": 11,
           "strength": 12,
-          "cardio": 15,
+          "cardio": 17,
           "chin": 15,
           "bodyDurability": 12,
           "legDurability": 12,
@@ -6241,7 +6358,10 @@
         "mmaTranslation": 17,
         "ambition": 12
       },
-      "traits": [],
+      "traits": [
+        "PHONE_BOOTH_BRAWLER",
+        "BRAWL_WHEN_TIRED"
+      ],
       "potential": 14,
       "physical": {
         "heightCm": 175,
@@ -6339,7 +6459,7 @@
           "handSpeed": 15,
           "explosiveness": 16,
           "strength": 16,
-          "cardio": 16,
+          "cardio": 17,
           "chin": 13,
           "bodyDurability": 13,
           "legDurability": 15,
@@ -6356,7 +6476,9 @@
         "mmaTranslation": 16,
         "ambition": 16
       },
-      "traits": [],
+      "traits": [
+        "CLINCH_MAULER"
+      ],
       "potential": 17,
       "physical": {
         "heightCm": 168,
@@ -6470,7 +6592,9 @@
         "mmaTranslation": 17,
         "ambition": 12
       },
-      "traits": [],
+      "traits": [
+        "CLINCH_MAULER"
+      ],
       "potential": 15,
       "physical": {
         "heightCm": 173,
@@ -6593,7 +6717,9 @@
         "mmaTranslation": 17,
         "ambition": 12
       },
-      "traits": [],
+      "traits": [
+        "COUNTER_SNIPER"
+      ],
       "potential": 15,
       "physical": {
         "heightCm": 178,
@@ -6713,7 +6839,9 @@
         "mmaTranslation": 17,
         "ambition": 12
       },
-      "traits": [],
+      "traits": [
+        "CLINCH_MAULER"
+      ],
       "potential": 14,
       "physical": {
         "heightCm": 175,
@@ -6835,7 +6963,9 @@
         "mmaTranslation": 15,
         "ambition": 16
       },
-      "traits": [],
+      "traits": [
+        "COUNTER_SNIPER"
+      ],
       "potential": 15,
       "physical": {
         "heightCm": 173,
@@ -6955,7 +7085,9 @@
         "mmaTranslation": 17,
         "ambition": 11
       },
-      "traits": [],
+      "traits": [
+        "LEG_LOCK_HUNTER"
+      ],
       "potential": 14,
       "physical": {
         "heightCm": 175,
@@ -7075,7 +7207,10 @@
         "mmaTranslation": 17,
         "ambition": 15
       },
-      "traits": [],
+      "traits": [
+        "FIRST_ROUND_BLITZ",
+        "CLINCH_MAULER"
+      ],
       "potential": 17,
       "physical": {
         "heightCm": 173,
@@ -7199,7 +7334,9 @@
         "mmaTranslation": 17,
         "ambition": 14
       },
-      "traits": [],
+      "traits": [
+        "COUNTER_SNIPER"
+      ],
       "potential": 16,
       "physical": {
         "heightCm": 178,
@@ -7324,7 +7461,9 @@
         "mmaTranslation": 12,
         "ambition": 10
       },
-      "traits": [],
+      "traits": [
+        "COUNTER_SNIPER"
+      ],
       "potential": 15,
       "physical": {
         "heightCm": 170,
@@ -7449,7 +7588,10 @@
         "mmaTranslation": 11,
         "ambition": 14
       },
-      "traits": [],
+      "traits": [
+        "FIRST_ROUND_BLITZ",
+        "COUNTER_SNIPER"
+      ],
       "potential": 15,
       "physical": {
         "heightCm": 165,
@@ -7575,7 +7717,10 @@
         "mmaTranslation": 15,
         "ambition": 15
       },
-      "traits": [],
+      "traits": [
+        "CLINCH_MAULER",
+        "LEVEL_CHANGE_OVERHAND"
+      ],
       "potential": 15,
       "physical": {
         "heightCm": 170,
@@ -7701,7 +7846,10 @@
         "mmaTranslation": 12,
         "ambition": 14
       },
-      "traits": [],
+      "traits": [
+        "PHONE_BOOTH_BRAWLER",
+        "CALF_KICK_SPECIALIST"
+      ],
       "potential": 14,
       "physical": {
         "heightCm": 168,
@@ -7826,7 +7974,9 @@
         "mmaTranslation": 13,
         "ambition": 17
       },
-      "traits": [],
+      "traits": [
+        "LEG_LOCK_HUNTER"
+      ],
       "potential": 15,
       "physical": {
         "heightCm": 170,

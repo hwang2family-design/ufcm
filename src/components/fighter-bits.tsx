@@ -85,16 +85,19 @@ export function WeightClassBadge({ f, short = false }: { f: Pick<Fighter, 'weigh
   );
 }
 
-export function RankChip({ rank, className }: { rank: number | null; className?: string }) {
+/** 랭킹 칩: C(챔피언) · IC(잠정 챔피언) · #n · NR. id를 주면 잠정 챔피언 여부를 확인 */
+export function RankChip({ rank, id, className }: { rank: number | null; id?: string; className?: string }) {
+  const interim = useGameStore((s) => (id ? Object.values(s.game?.interimChampions ?? {}).includes(id) : false));
   return (
     <span
       className={cn(
         'inline-flex h-6 min-w-8 items-center justify-center rounded px-1 text-xs font-bold tabular',
-        rank === 0 ? 'bg-amber-400 text-black' : rank === null ? 'bg-muted text-muted-foreground' : 'bg-secondary',
+        rank === 0 ? 'bg-amber-400 text-black' : interim ? 'bg-orange-400 text-black' : rank === null ? 'bg-muted text-muted-foreground' : 'bg-secondary',
         className,
       )}
+      title={interim ? '잠정 챔피언 (Interim Champion)' : undefined}
     >
-      {rankLabel(rank)}
+      {interim && rank !== 0 ? 'IC' : rankLabel(rank)}
     </span>
   );
 }
@@ -266,7 +269,7 @@ export function FighterLink({ f, className, showRank = false }: { f: Fighter; cl
   const select = useGameStore((s) => s.selectFighter);
   return (
     <button type="button" onClick={() => select(f.id)} className={cn('inline-flex items-center gap-1.5 text-left hover:underline', className)}>
-      {showRank && <RankChip rank={f.rank} />}
+      {showRank && <RankChip rank={f.rank} id={f.id} />}
       <span className="font-medium">{f.nameKo}</span>
     </button>
   );

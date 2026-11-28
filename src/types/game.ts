@@ -364,6 +364,10 @@ export interface Bout {
   weightClass: WeightClass;
   /** 인접 체급 챔피언끼리의 더블 챔피언 결정 슈퍼파이트 (Hype +20, PPV +25%) */
   isSuperfight?: boolean;
+  /** 잠정 타이틀전: 정규 챔피언 장기 부상·타 체급 슈퍼파이트·28주 미방어 시 Top 1~4위 컨텐더끼리 */
+  isInterimTitle?: boolean;
+  /** 정규 챔피언(C) vs 잠정 챔피언(IC) 통합 타이틀전 (Hype +18, PPV +20%) */
+  isUnification?: boolean;
   briefing?: MatchmakerBriefing;
   result?: FightResult;
   /** 경기 중계 & SNS 반응 (AI 또는 템플릿) */
@@ -1046,6 +1050,10 @@ export interface GameState {
   p4pRankings: ID[];
   /** 체급별 현 챔피언 재위 기록 (방어 횟수·마지막 타이틀전 주차) */
   titleReigns: Record<WeightClass, TitleReign | null>;
+  /** 체급별 잠정 챔피언 (없으면 null) */
+  interimChampions: Record<WeightClass, ID | null>;
+  /** 잠정 챔피언이 된 주차 (24주 미통합 시 정규 챔피언 자동 승격 계산) */
+  interimSinceWeek: Record<WeightClass, Week | null>;
 }
 
 export interface TitleReign {

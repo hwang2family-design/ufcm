@@ -19,6 +19,7 @@ import { isSandbox, sandboxTopUp } from './sandbox';
 import { attachProgramBouts, settleProgramBouts } from './programs';
 import { pushNews } from './news';
 import type { ViewMode, WeightClass } from '../types/game';
+import { applyInterimResults, maintainInterimChampions } from './interim';
 import { applyPendingWeightClassMoves, applySuperfightResult, championOf, computeP4P, fighterForBout, syncDivisions, touchReign, WEIGHT_CLASSES, weightClassKo } from './weightClass';
 
 /** 경기 체급에 맞춘 선수 (윗 체급에서 뛰는 선수는 체격 열세 보정) */
@@ -174,14 +175,18 @@ export function finalizeFightNight(state: GameState, eventId: ID): GameState {
   // 체급별 벨트: 슈퍼파이트 결과 반영 → 챔피언·랭킹 동기화 → 타이틀전 방어 기록
   const champsBefore = Object.fromEntries(WEIGHT_CLASSES.map((wc) => [wc, championOf(state, wc)?.id ?? null])) as Record<WeightClass, ID | null>;
   for (const b of done.event.bouts) {
-    if (b.isSuperfight && b.result && b.status !== 'CANCELLED') applySuperfightResult(s, b.result.winnerId, b.fighterAId, b.fighterBId, state.currentWeek);
+    if (b.isSuperfight && b.result && b.status !== 'CANCELLED') applySuperfightResult(s, b.result.winnerId, b.fighterAId, b.fighterBId, state.currentWeek, b.weightClass);
   }
   syncDivisions(s);
   for (const b of done.event.bouts) {
-    if (!b.isTitleFight || b.isSuperfight || !b.result || b.status === 'CANCELLED') continue;
+    // 잠정 타이틀전은 정규 벨트 재위 기록과 무관
+    if (!b.isTitleFight || b.isSuperfight || b.isInterimTitle || !b.result || b.status === 'CANCELLED') continue;
     const wc = b.weightClass ?? state.fighters[b.fighterAId].weightClass;
     touchReign(s, wc, state.currentWeek, champsBefore[wc] !== null && champsBefore[wc] === s.champions[wc]);
   }
+  // 잠정 타이틀전 → IC 등록, 통합 타이틀전 → IC 해제, 그 밖의 IC 승계·승격
+  applyInterimResults(s, done.event.bouts, done.event.name);
+  maintainInterimChampions(s);
   s.p4pRankings = computeP4P(s);
 
   // 어워드용: 종료 시각과 이변 지수 (경기 전 상태 기준)

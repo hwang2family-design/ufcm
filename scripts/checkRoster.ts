@@ -22,7 +22,9 @@ for (const def of BUILTIN_ROSTERS) {
     assert(champ.titles.includes(wc), `${def.name} ${wc}: 챔피언 ${champ.name}이 벨트(titles)를 갖고 있지 않습니다`);
   }
   const names = new Set<string>();
+  const realRoster = def.id.startsWith('ufc');
   for (const f of roster.fighters) {
+    if (realRoster) assert(f.traits.length >= 1, `${def.name}: ${f.name}에게 파이팅 특성(traits)이 없습니다`);
     assert(!names.has(f.name), `${def.name}: ${f.name}이 두 번 등록됐습니다`);
     names.add(f.name);
   }

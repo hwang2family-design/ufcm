@@ -112,6 +112,8 @@ export function syncDivisions(s: GameState) {
   s.champions ??= emptyDivisionRecord(() => null);
   s.rankings ??= emptyDivisionRecord(() => [] as ID[]);
   s.titleReigns ??= emptyDivisionRecord(() => null as TitleReign | null);
+  s.interimChampions ??= emptyDivisionRecord(() => null as ID | null);
+  s.interimSinceWeek ??= emptyDivisionRecord(() => null as Week | null);
   s.p4pRankings ??= [];
   for (const wc of WEIGHT_CLASSES) {
     const signed = signedFighters(s);
@@ -212,37 +214,58 @@ export function beltsOnLine(a: Fighter, b: Fighter): WeightClass[] {
 }
 
 /**
- * 슈퍼파이트 결과 반영: 승자는 패자가 걸었던 벨트를 가져가 두 벨트 보유, 패자는 주 체급 1위로.
+ * 슈퍼파이트 결과 반영: 걸린 벨트는 경기 체급(boutClass) 하나뿐입니다.
+ * - 도전자(아래 체급 챔피언) 승: 자기 체급 벨트를 유지한 채 boutClass 벨트를 더해 더블 챔피언
+ * - 방어자 승: boutClass 벨트 방어 +1, 패한 도전자는 자기 체급 벨트를 그대로 갖고 복귀
+ * - 어떤 경우에도 boutClass가 아닌 벨트는 주인이 바뀌지 않음
  * (일반 랭킹 갱신에서는 슈퍼파이트를 제외합니다)
  */
-export function applySuperfightResult(s: GameState, boutWinnerId: ID | null, aId: ID, bId: ID, week: Week) {
+export function applySuperfightResult(s: GameState, boutWinnerId: ID | null, aId: ID, bId: ID, week: Week, boutClass?: WeightClass) {
   const a = s.fighters[aId];
   const b = s.fighters[bId];
-  const belts = beltsOnLine(a, b);
+  const wc = boutClass ?? superfightClass(a, b);
   if (!boutWinnerId) {
-    for (const wc of belts) touchReign(s, wc, week, true);
+    if (holds(a, wc) || holds(b, wc)) touchReign(s, wc, week, true);
     return;
   }
   const w = s.fighters[boutWinnerId];
   const l = w.id === a.id ? b : a;
-  const won = belts.filter((wc) => holds(l, wc));
-  l.titles = (l.titles ?? []).filter((t) => !won.includes(t));
-  if (l.rank === 0 && won.includes(l.weightClass)) {
-    // 패자 주 체급: 1위로 내려가고 기존 랭커 한 칸씩 밀림
-    for (const x of signedFighters(s)) if (x.weightClass === l.weightClass && x.rank !== null && x.rank > 0) x.rank = x.rank + 1 > 15 ? null : x.rank + 1;
-    l.rank = 1;
+  if (holds(w, wc)) {
+    // 방어 성공: 경기 체급 벨트만 방어, 패자의 벨트는 건드리지 않음
+    touchReign(s, wc, week, true);
+    pushNews(s, {
+      category: 'TITLE',
+      headline: `${w.nameKo}, ${weightClassKo(wc)} 벨트 방어! ${l.nameKo}의 더블 챔피언 도전 무산`,
+      body: `${josa(w.nameKo, '이/가')} 챔피언 대 챔피언 슈퍼파이트에서 승리하며 ${weightClassLabel(wc)} 타이틀을 지켰다. ${josa(l.nameKo, '은/는')} ${(l.titles ?? []).map(weightClassLabel).join('·') || '원래'} 벨트를 그대로 지닌 채 본래 체급으로 돌아간다.`,
+      relatedFighterIds: [w.id, l.id],
+    });
+    return;
   }
-  w.titles = [...new Set([...(w.titles ?? []), ...won])];
-  // 재위 기록: 승자가 지킨 벨트는 방어 +1, 새로 딴 벨트는 새 재위 (sync에서 생성)
-  for (const wc of belts) if (s.titleReigns?.[wc]?.championId === w.id) touchReign(s, wc, week, true);
+  // 도전 성공: 경기 체급 벨트 하나만 승자에게 넘어감
+  if (holds(l, wc)) {
+    l.titles = (l.titles ?? []).filter((t) => t !== wc);
+    if (l.rank === 0 && l.weightClass === wc) {
+      // 패자 주 체급: 1위로 내려가고 기존 랭커 한 칸씩 밀림
+      for (const x of signedFighters(s)) if (x.weightClass === wc && x.rank !== null && x.rank > 0) x.rank = x.rank + 1 > 15 ? null : x.rank + 1;
+      l.rank = 1;
+    }
+  }
+  w.titles = [...new Set([...(w.titles ?? []), wc])];
+  if (w.weightClass === wc && w.rank !== 0) {
+    // 승자의 주 체급 벨트 탈환: 승자 자리를 비우고 아래 랭커가 한 칸씩 올라감
+    const old = w.rank;
+    if (old !== null) for (const x of signedFighters(s)) if (x.id !== w.id && x.weightClass === wc && x.rank !== null && x.rank > old) x.rank -= 1;
+    w.rank = 0;
+  }
   syncDivisions(s);
-  for (const wc of won) {
-    const r = s.titleReigns[wc];
-    if (r) r.lastTitleFightWeek = week;
+  // 새로 딴 벨트 재위 시작 + 원래 벨트는 방어 횟수 없이 활동 기록만 (반납 압박 기준)
+  for (const t of w.titles) {
+    const r = s.titleReigns[t];
+    if (r && r.championId === w.id) r.lastTitleFightWeek = week;
   }
   pushNews(s, {
     category: 'TITLE',
-    headline: `${w.nameKo}, ${won.map(weightClassKo).join('·')} 벨트까지! 더블 챔피언 탄생`,
+    headline: `${w.nameKo}, ${weightClassKo(wc)} 벨트까지! 더블 챔피언 탄생`,
     body: `${josa(w.nameKo, '이/가')} ${l.nameKo}와의 슈퍼파이트에서 승리하며 ${(w.titles ?? []).map(weightClassLabel).join('과 ')} 벨트를 동시에 보유하게 됐다.`,
     relatedFighterIds: [w.id, l.id],
   });

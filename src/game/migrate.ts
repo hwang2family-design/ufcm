@@ -8,6 +8,7 @@
  * v5 → v6: 게임 모드(일반/샌드박스), PI 시설 레벨, 등용문 프로그램 기록 (은퇴·관전 모드·에디터 필드는 선택)
  * v6 → v7: 3체급 구조(페더·라이트·웰터). 선수 titles·weightCutMisses(지난 계체 실패 기록에서 계산), 경기 체급,
  *          체급별 champions·rankings·titleReigns, P4P. 옛 단일 체급 선수는 모두 라이트급
+ * v7 → v8: 잠정 챔피언(interimChampions·interimSinceWeek, 기본 전 체급 null), 경기 isInterimTitle·isUnification(선택)
  */
 import type { BoutSlot, FightEvent, Fighter, GameState, ID } from '../types/game';
 import { computeP4P, emptyDivisionRecord, isWeightClass, syncDivisions } from './weightClass';
@@ -78,6 +79,8 @@ export function migrateGameState(state: GameState, fromVersion: number): GameSta
     rankings: state.rankings ?? emptyDivisionRecord(() => []),
     p4pRankings: state.p4pRankings ?? [],
     titleReigns: state.titleReigns ?? emptyDivisionRecord(() => null),
+    interimChampions: { ...emptyDivisionRecord(() => null), ...(state.interimChampions ?? {}) },
+    interimSinceWeek: { ...emptyDivisionRecord(() => null), ...(state.interimSinceWeek ?? {}) },
     saveVersion: SAVE_VERSION,
   };
   syncDivisions(next);
