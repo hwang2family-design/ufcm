@@ -12,7 +12,7 @@ import { setTrainingFocus } from '../game/training';
 import { acceptBoutRequest, declineBoutRequest } from '../game/boutRequests';
 import { pendingDecisions, SAVE_VERSION } from '../game/core';
 import { fireStaff, hireStaff, setAutoDelegate } from '../game/staff';
-import { applyScheduleRecommendation, autoFillCard, AUTO_FILL_KO, type AutoFillPreset } from '../game/matchmaker';
+import { applyScheduleRecommendation, autoFillCard, AUTO_FILL_KO, delegateWholeEvent, type AutoFillPreset } from '../game/matchmaker';
 import { markNewsRead } from '../game/news';
 import { createNewGame } from '../game/newGame';
 import { announceEvent, cancelEvent, clearBout, createEvent, mediaBrawlers, runMediaDay, setBout, setPrices } from '../game/eventPlanner';
@@ -98,6 +98,8 @@ interface GameStore {
   /** 수석 매치메이커 추천 일정으로 대회 생성 */
   createRecommendedEvent(): void;
   autoFill(eventId: ID, preset: AutoFillPreset): void;
+  /** 수석 매치메이커에게 대회 하나를 통째로 위임 (일정·편성·확정·보고) */
+  delegateEvent(announce: boolean): void;
   // 스태프 / 워룸
   hireStaff(id: ID): void;
   fireStaff(id: ID): void;
@@ -286,6 +288,18 @@ export const useGameStore = create<GameStore>()(
             return r.state;
           });
           pushToast('info', filled ? `[${AUTO_FILL_KO[preset].name}] 빈 슬롯 ${filled}경기를 채웠습니다` : '채울 수 있는 선수 조합이 없습니다 (회복·부상·재대결 제외)');
+        },
+        delegateEvent: (announce) => {
+          let result: { eventId: string; filled: number; size: number; announced: boolean; name: string } | null = null;
+          run((g) => {
+            const r = delegateWholeEvent(g, { announce });
+            result = { eventId: r.eventId, filled: r.filled, size: r.size, announced: r.announced, name: r.state.upcomingEvents.find((e) => e.id === r.eventId)?.name ?? '' };
+            return r.state;
+          });
+          const r = result as { eventId: string; filled: number; size: number; announced: boolean; name: string } | null;
+          if (!r) return;
+          set({ selectedEventId: r.eventId });
+          pushToast('info', r.announced ? `${r.name}: 매치메이커가 일정·대진 편성·확정까지 마쳤습니다 (받은편지함 보고서)` : `${r.name}: 매치메이커가 편성했습니다. 검토 후 대진을 확정하세요 (받은편지함 보고서)`);
         },
         hireStaff: (id) => run((g) => hireStaff(g, id), '스태프를 고용했습니다'),
         fireStaff: (id) => run((g) => fireStaff(g, id), '스태프와 계약을 해지했습니다'),

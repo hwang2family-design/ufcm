@@ -23,7 +23,7 @@ import { autoBook, autoPlayWeek, newStats, nextWeek } from './autoPlayer';
 import { applyMedicalCare, fireStaff, hireStaff, scoutingCost, setAutoDelegate, STAFF_CONFIG, STAFF_ROLES, staffEffects, staffOf } from '../src/game/staff';
 import { negotiationDemand, startPendingNegotiations } from '../src/game/contracts';
 import { pendingDecisions } from '../src/game/core';
-import { applyScheduleRecommendation, autoFillCard, emergencyReplacements, MATCH_REC_KO, recommendMatches, recommendSchedule, replacementLabel } from '../src/game/matchmaker';
+import { applyScheduleRecommendation, autoFillCard, delegateWholeEvent, emergencyReplacements, MATCH_REC_KO, recommendMatches, recommendSchedule, replacementLabel } from '../src/game/matchmaker';
 import { pickAwards, yearEndAwards } from '../src/game/awards';
 import { weeklyTraining } from '../src/engine/careerEngine';
 import { createRng } from '../src/engine/rng';
@@ -517,6 +517,37 @@ for (const roster of ['ufc-lw', 'ufa-fictional'] as const) {
     ok(fe.bouts.length === cardSize(fe.tier) && validateEvent(r.state, fe).length === 0, `자동 편성 ${preset}: ${fe.bouts.length}경기, 검증 통과`);
     ok(fe.bouts.every((b) => !b.rematchPenalty), `자동 편성 ${preset}: 재대결 없음`);
     if (preset === 'RANKING') ok(fe.bouts[0].isTitleFight, '정석 랭킹순: 메인은 타이틀전');
+  }
+  // 매치메이커 판단 편성 (슬롯 위치별 추천안)
+  {
+    const t1 = Date.now();
+    const r = autoFillCard(m, recEv.id, 'MATCHMAKER');
+    const fe = findEvent(r.state, recEv.id)!;
+    ok(fe.bouts.length === cardSize(fe.tier) && validateEvent(r.state, fe).length === 0, `자동 편성 MATCHMAKER: ${fe.bouts.length}경기, 검증 통과 (${Date.now() - t1}ms)`);
+    ok(fe.bouts.every((b) => !b.rematchPenalty), '자동 편성 MATCHMAKER: 재대결 없음');
+    ok((r.notes ?? []).filter((n) => n.kind).length >= Math.ceil(r.filled / 2), `매치메이커 추천안 사용 ${(r.notes ?? []).filter((n) => n.kind).length}/${r.filled}`);
+  }
+  // 대회 통째로 위임
+  {
+    const g0 = createNewGame(93, loadBuiltinRoster('ufc-lw'));
+    const inbox0 = g0.inbox.length;
+    const d = delegateWholeEvent(g0);
+    const de = findEvent(d.state, d.eventId)!;
+    ok(d.state.upcomingEvents.length === g0.upcomingEvents.length + 1, '위임: 대회 1개 생성');
+    ok(d.announced ? de.status === 'ANNOUNCED' && de.bouts.length === d.size : de.status === 'PLANNING', `위임: ${d.announced ? '전 경기 편성·확정' : `편성 ${de.bouts.length}/${d.size}`}`);
+    const report = d.state.inbox.find((x) => x.title.startsWith('[대회 위임]'));
+    ok(d.state.inbox.length > inbox0 && Boolean(report) && report!.body.includes('메인 이벤트') && !/undefined|NaN/.test(report!.body), '위임: 받은편지함 보고서');
+    const d2 = delegateWholeEvent(g0, { announce: false });
+    ok(findEvent(d2.state, d2.eventId)!.status === 'PLANNING', '위임(확정 제외): 편성 중 상태 유지');
+    const noMm = fireStaff(g0, staffOf(g0, 'MATCHMAKER')!.id);
+    let threw = false;
+    try {
+      delegateWholeEvent(noMm);
+    } catch {
+      threw = true;
+    }
+    ok(threw, '매치메이커 없으면 위임 불가');
+    console.log(`  위임 보고서: ${report?.title}`);
   }
 
   // 긴급 대체 후보 3인

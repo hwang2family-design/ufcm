@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Brain, Loader2, Lock, Megaphone, Plus, Sparkles, Trash2, Wand2, X } from 'lucide-react';
+import { Brain, Briefcase, Loader2, Lock, Megaphone, Plus, Sparkles, Trash2, Wand2, X } from 'lucide-react';
 import type { Bout, EventTier, FightEvent, Fighter, GameState, MatchmakerBriefing, MediaDayResult, MediaStance } from '@/types/game';
 import { useGameStore } from '@/store/gameStore';
 import { Badge } from '@/components/ui/badge';
@@ -83,6 +83,9 @@ function Roadmap({
   const byWeek = new Map(events.map((e) => [e.week, e]));
   const full = events.length >= MAX_UPCOMING_EVENTS;
   const [recOpen, setRecOpen] = useState(false);
+  const [delegateOpen, setDelegateOpen] = useState(false);
+  const [delegateAnnounce, setDelegateAnnounce] = useState(true);
+  const delegate = useGameStore((s) => s.delegateEvent);
   const createRecommended = useGameStore((s) => s.createRecommendedEvent);
   const rec = useMemo(() => (recOpen ? recommendSchedule(game) : null), [recOpen, game]);
   const mm = matchmakerName(game);
@@ -94,7 +97,27 @@ function Roadmap({
           <span className="text-xs font-normal text-muted-foreground">
             {events.length}/{MAX_UPCOMING_EVENTS}개 등록 · 오늘 {weekLabel(game, game.currentWeek)}
           </span>
-          <Button size="sm" className="ml-auto" variant={recOpen ? 'secondary' : 'outline'} disabled={full} onClick={() => setRecOpen((v) => !v)}>
+          <Button
+            size="sm"
+            className="ml-auto"
+            variant={delegateOpen ? 'secondary' : 'outline'}
+            disabled={full}
+            onClick={() => {
+              setDelegateOpen((v) => !v);
+              setRecOpen(false);
+            }}
+          >
+            <Briefcase /> 매치메이커에게 대회 통째로 맡기기
+          </Button>
+          <Button
+            size="sm"
+            variant={recOpen ? 'secondary' : 'outline'}
+            disabled={full}
+            onClick={() => {
+              setRecOpen((v) => !v);
+              setDelegateOpen(false);
+            }}
+          >
             <Wand2 /> 수석 매치메이커 대회 일정 추천
           </Button>
           <Button size="sm" variant={creating ? 'secondary' : 'default'} disabled={full} onClick={onAdd} title={full ? `최대 ${MAX_UPCOMING_EVENTS}개까지 등록할 수 있습니다` : undefined}>
@@ -103,6 +126,36 @@ function Roadmap({
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
+        {delegateOpen && (
+          <div className="flex flex-wrap items-center gap-3 rounded-md border border-violet-400/40 bg-violet-500/10 p-3 text-sm">
+            <Briefcase className="size-4 text-violet-300" />
+            <div className="min-w-0 flex-1">
+              <div className="font-semibold text-violet-100">{mm ? `수석 매치메이커 ${mm}에게 다음 대회를 통째로 맡깁니다` : '수석 매치메이커가 없습니다'}</div>
+              <p className="text-xs text-muted-foreground">
+                {mm
+                  ? '일정·등급·경기장 결정 → 타이틀전 배치 → 슬롯마다 추천 3안 중 위치에 맞는 안으로 전 경기 편성 → (선택) 대진 확정. 결과 보고서는 받은편지함으로 옵니다.'
+                  : '스태프 / 워룸에서 매치메이커를 고용하면 대회 하나를 통째로 맡길 수 있습니다.'}
+              </p>
+            </div>
+            {mm && (
+              <>
+                <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <input type="checkbox" checked={delegateAnnounce} onChange={(e) => setDelegateAnnounce(e.target.checked)} className="accent-primary" />
+                  대진 확정까지 맡기기
+                </label>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    delegate(delegateAnnounce);
+                    setDelegateOpen(false);
+                  }}
+                >
+                  <Briefcase /> 맡기기
+                </Button>
+              </>
+            )}
+          </div>
+        )}
         {recOpen && rec && (
           <div className="rounded-md border border-violet-400/40 bg-violet-500/10 p-3 text-sm">
             <div className="mb-1 flex items-center gap-2 text-xs font-semibold text-violet-200">
@@ -319,7 +372,7 @@ function EventPlanner({ game, event }: { game: GameState; event: FightEvent }) {
   const proj = useMemo(() => projectEventFinancials(event, game.fighters, venue, game.promotion), [event, game.fighters, venue, game.promotion]);
   const canMedia = (event.status === 'ANNOUNCED' || event.status === 'FIGHT_WEEK') && !event.mediaDay;
   const autoFill = useGameStore((s) => s.autoFill);
-  const [preset, setPreset] = useState<AutoFillPreset>('RANKING');
+  const [preset, setPreset] = useState<AutoFillPreset>('MATCHMAKER');
   const empty = cardSize(event.tier) - event.bouts.length;
 
   return (

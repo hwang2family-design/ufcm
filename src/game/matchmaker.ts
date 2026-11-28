@@ -8,7 +8,7 @@ import { analyzeMatchup } from '../engine/matchSimulator';
 import { overallRating } from '../engine/stats';
 import { canTakeShortNotice, getNextAvailableWeek, weeksIdle } from '../engine/readiness';
 import { rematchInfo } from '../engine/matchHistory';
-import { rankLabel, signedFighters } from './core';
+import { pushInbox, rankLabel, signedFighters } from './core';
 import { weekLabel } from './calendar';
 import {
   bookedElsewhere,
@@ -19,7 +19,12 @@ import {
   findEvent,
   MAX_UPCOMING_EVENTS,
   MAX_WEEKS_AHEAD,
+  announceEvent,
+  clearBout,
+  SLOT_LABEL,
+  slotForOrder,
   setBout,
+  validateEvent,
   unavailableReason,
 } from './eventPlanner';
 import { staffEffects, staffOf } from './staff';
@@ -262,18 +267,81 @@ export function recommendMatches(s: GameState, eventId: ID, order: number): Matc
 // 3. 빈 슬롯 자동 편성
 // ─────────────────────────────────────────────────────────────
 
-export type AutoFillPreset = 'RANKING' | 'STAR_POWER' | 'PROSPECTS';
+export type AutoFillPreset = 'MATCHMAKER' | 'RANKING' | 'STAR_POWER' | 'PROSPECTS';
 export const AUTO_FILL_KO: Record<AutoFillPreset, { name: string; desc: string }> = {
+  MATCHMAKER: { name: '수석 매치메이커에게 맡기기', desc: '슬롯마다 매치 추천 3안을 분석해 메인·코메인은 흥행, 메인 카드는 명경기, 프릴림은 유망주 보호 위주로 고름' },
   RANKING: { name: '정석 랭킹순', desc: '챔피언 vs 최상위 도전자, 랭킹이 가까운 선수끼리' },
   STAR_POWER: { name: '흥행·스타 파워 중심', desc: '인기·라이벌·입담으로 경기 Hype를 최대화' },
   PROSPECTS: { name: '유망주·미출전자 해소', desc: '오래 못 뛴 선수와 성장 중인 유망주부터, 전력이 비슷한 상대와' },
 };
 
+/** 슬롯 위치별 매치메이커 선호 순서 */
+const SLOT_PRIORITY = (order: number): MatchRecKind[] =>
+  order <= 1 ? ['HYPE', 'QUALITY', 'PROTECT'] : order < 5 ? ['QUALITY', 'HYPE', 'PROTECT'] : ['PROTECT', 'QUALITY', 'HYPE'];
+
+export interface AutoFillNote {
+  order: number;
+  kind: MatchRecKind | null;
+  aId: ID;
+  bId: ID;
+  reason: string;
+}
+
+/** 매치메이커 판단으로 빈 슬롯 채우기: 슬롯마다 추천 3안을 뽑아 위치에 맞는 안을 적용 */
+function matchmakerFill(state: GameState, eventId: ID): { state: GameState; filled: number; notes: AutoFillNote[] } {
+  let t = state;
+  const size = cardSize(findEvent(t, eventId)!.tier);
+  let filled = 0;
+  const notes: AutoFillNote[] = [];
+  for (let order = 0; order < size; order++) {
+    const ev = findEvent(t, eventId)!;
+    if (ev.bouts.some((b) => b.order === order)) continue;
+    const recs = recommendMatches(t, eventId, order);
+    for (const kind of SLOT_PRIORITY(order)) {
+      const r = recs.find((x) => x.kind === kind);
+      if (!r) continue;
+      try {
+        t = setBout(t, eventId, order, r.aId, r.bId);
+        filled++;
+        notes.push({ order, kind, aId: r.aId, bId: r.bId, reason: r.reason });
+        break;
+      } catch {
+        /* 다음 안 */
+      }
+    }
+  }
+  // 추천이 안 나온 슬롯은 정석 랭킹순으로 마무리
+  const rest = autoFillCard(t, eventId, 'RANKING');
+  for (const b of findEvent(rest.state, eventId)!.bouts) {
+    if (!findEvent(t, eventId)!.bouts.some((x) => x.order === b.order)) notes.push({ order: b.order, kind: null, aId: b.fighterAId, bId: b.fighterBId, reason: '추천안이 없어 랭킹이 가까운 선수끼리' });
+  }
+  t = rest.state;
+  // 이번에 채운 메인 카드·프릴림 경기(코메인 아래)는 경기 Hype가 큰 순서로 위 슬롯에 재배치
+  const movable = notes.filter((n) => n.order >= 2).map((n) => n.order).sort((a, b) => a - b);
+  if (movable.length > 1) {
+    const hypeOf = (n: AutoFillNote) => calculateBoutHype(t.fighters[n.aId], t.fighters[n.bId], { isTitleFight: false }).total;
+    const ranked = notes.filter((n) => n.order >= 2).sort((x, y) => hypeOf(y) - hypeOf(x));
+    let u = t;
+    for (const o of movable) u = clearBout(u, eventId, o);
+    try {
+      ranked.forEach((n, i) => {
+        u = setBout(u, eventId, movable[i], n.aId, n.bId);
+        n.order = movable[i];
+      });
+      t = u;
+    } catch {
+      /* 재배치 실패 시 원래 순서 유지 */
+    }
+  }
+  return { state: t, filled: filled + rest.filled, notes: notes.sort((a, b) => a.order - b.order) };
+}
+
 /** 빈 슬롯을 프리셋 기준으로 채움 (쿨다운·부상·다른 대회 배정·최근 50주 재대결 회피). 채운 경기 수도 반환 */
-export function autoFillCard(state: GameState, eventId: ID, preset: AutoFillPreset): { state: GameState; filled: number } {
+export function autoFillCard(state: GameState, eventId: ID, preset: AutoFillPreset): { state: GameState; filled: number; notes?: AutoFillNote[] } {
   let t = state;
   const ev0 = findEvent(t, eventId);
   if (!ev0 || ev0.status !== 'PLANNING') throw new Error('편성 중인 대회가 아닙니다');
+  if (preset === 'MATCHMAKER') return matchmakerFill(state, eventId);
   let filled = 0;
   for (let order = 0; order < cardSize(ev0.tier); order++) {
     const ev = findEvent(t, eventId)!;
@@ -283,12 +351,12 @@ export function autoFillCard(state: GameState, eventId: ID, preset: AutoFillPres
     const fresh = (a: Fighter, b: Fighter) => !rematchInfo(t.fightHistory, a.id, b.id, ev.week)?.penalty;
     const isTitle = (a: Fighter, b: Fighter) => order === 0 && (a.rank === 0 || b.rank === 0);
     const idle = (f: Fighter) => weeksIdle(f, t.currentWeek);
-    const firstScore: Record<AutoFillPreset, (f: Fighter) => number> = {
+    const firstScore: Record<Exclude<AutoFillPreset, 'MATCHMAKER'>, (f: Fighter) => number> = {
       RANKING: (f) => -rankKey(f),
       STAR_POWER: (f) => f.popularity + (f.personality === 'TRASH_TALKER' || f.personality === 'VILLAIN' ? 8 : 0) + Math.max(0, f.record.streak) * 2,
       PROSPECTS: (f) => idle(f) * 2 + (f.age <= 26 ? Math.max(0, f.potential - ovr(f)) * 8 : 0),
     };
-    const pairScore: Record<AutoFillPreset, (a: Fighter, b: Fighter) => number> = {
+    const pairScore: Record<Exclude<AutoFillPreset, 'MATCHMAKER'>, (a: Fighter, b: Fighter) => number> = {
       RANKING: (a, b) => -Math.abs(rankKey(a) - rankKey(b)) - rankKey(b) * 0.1,
       STAR_POWER: (a, b) => calculateBoutHype(a, b, { isTitleFight: isTitle(a, b) }).total,
       PROSPECTS: (a, b) => -Math.abs(ovr(a) - ovr(b)) * 6 + idle(b) / 4,
@@ -305,6 +373,65 @@ export function autoFillCard(state: GameState, eventId: ID, preset: AutoFillPres
     }
   }
   return { state: t, filled };
+}
+
+// ─────────────────────────────────────────────────────────────
+// 3-1. 대회 통째로 위임 (일정 추천 → 매치메이커 편성 → 확정 → 보고)
+// ─────────────────────────────────────────────────────────────
+
+export interface DelegateResult {
+  state: GameState;
+  eventId: ID;
+  filled: number;
+  size: number;
+  announced: boolean;
+}
+
+/** 수석 매치메이커에게 대회 하나를 통째로 맡김. announce=true면 다 채워졌을 때 대진 확정까지 */
+export function delegateWholeEvent(state: GameState, opts: { announce?: boolean } = {}): DelegateResult {
+  const mm = staffOf(state, 'MATCHMAKER');
+  if (!mm) throw new Error('수석 매치메이커가 없습니다. 스태프 / 워룸에서 먼저 고용하세요');
+  const rec = recommendSchedule(state);
+  if ('error' in rec) throw new Error(rec.error);
+  const before = new Set(state.upcomingEvents.map((e) => e.id));
+  let s = applyScheduleRecommendation(state);
+  const ev = s.upcomingEvents.find((e) => !before.has(e.id))!;
+  const size = cardSize(ev.tier);
+  const fill = matchmakerFill(s, ev.id);
+  s = fill.state;
+  const errors = validateEvent(s, findEvent(s, ev.id)!);
+  const announced = Boolean(opts.announce ?? true) && errors.length === 0;
+  if (announced) s = announceEvent(s, ev.id);
+  const done = findEvent(s, ev.id)!;
+  const name = (id: ID) => `${s.fighters[id]?.nameKo ?? id}${s.fighters[id]?.rank !== null && s.fighters[id] ? `(${rankLabel(s.fighters[id].rank)})` : ''}`;
+  const lines = [...done.bouts]
+    .sort((a, b) => a.order - b.order)
+    .map((b) => {
+      const n = fill.notes.find((x) => x.order === b.order);
+      const tag = n?.kind ? MATCH_REC_KO[n.kind] : n ? '보충' : b.isTitleFight ? '타이틀 전선' : '기존';
+      return `· ${SLOT_LABEL[slotForOrder(b.order)]}: ${name(b.fighterAId)} vs ${name(b.fighterBId)}${b.isTitleFight ? ' [타이틀전]' : ''} — ${tag}${n ? ` (${n.reason})` : ''}`;
+    });
+  const status = announced ? '대진 확정까지 마쳤습니다' : errors.length ? `${done.bouts.length}/${size}경기만 채웠습니다. 남은 슬롯은 직접 채운 뒤 확정해 주세요` : '편성까지 마쳤습니다. 검토 후 [대진 확정]을 눌러 주세요';
+  pushInbox(s, {
+    category: 'STAFF',
+    sender: `수석 매치메이커 ${mm.nameKo}`,
+    priority: 'NORMAL',
+    title: `[대회 위임] ${done.name} ${announced ? '편성·확정 완료' : `편성 ${done.bouts.length}/${size}경기`}`,
+    body: [
+      `대표님, 맡겨 주신 ${done.name}(${weekLabel(s, done.week)}) ${status}.`,
+      '',
+      '일정 판단',
+      ...rec.reasons.map((r) => `· ${r}`),
+      '',
+      '대진',
+      ...lines,
+      '',
+      `사전 흥행도(Hype) ${done.hype.total}`,
+    ].join('\n'),
+    relatedFighterIds: done.bouts[0] ? [done.bouts[0].fighterAId, done.bouts[0].fighterBId] : [],
+    relatedEventId: done.id,
+  });
+  return { state: s, eventId: done.id, filled: fill.filled, size, announced };
 }
 
 // ─────────────────────────────────────────────────────────────
