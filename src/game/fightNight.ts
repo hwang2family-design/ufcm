@@ -2,7 +2,7 @@
  * 파이트 나이트: 대회 시작(전 경기 시뮬레이션) → UI 재생 → 정산 확정
  */
 import type { CommentaryResult, Fighter, GameState, ID } from '../types/game';
-import { simulateEvent } from '../engine/matchSimulator';
+import { boutSeed, pickEventBonuses, SIM_CONFIG, simulateEvent, simulateFight } from '../engine/matchSimulator';
 import { concludeEvent } from '../engine/financeEngine';
 import { describeChanges } from '../engine/careerEngine';
 import { deriveSeed } from '../engine/rng';
@@ -13,6 +13,7 @@ import { newsAfterEvent } from './news';
 import { findEvent, recalcEvent } from './eventPlanner';
 import { isUpset, Phrasebook, templateCommentary, resultLabel } from './narrativeTemplates';
 import { startPendingNegotiations } from './contracts';
+import { settleMainCardGuarantees } from './negotiation';
 
 /**
  * 대회 시작: 전 경기 시뮬레이션.
@@ -45,6 +46,43 @@ export function startFightNight(state: GameState, eventId: ID, opts: { withTempl
   const book = new Phrasebook();
   e.bouts = sim.bouts.map((b) => (b.result && withTemplate ? { ...b, commentary: templateCommentary(b, b.result, s.fighters, book, s.fightHistory) } : b));
   e.status = 'LIVE';
+  return s;
+}
+
+/**
+ * 프로모터 라이브 개입: [+$50,000 즉석 피니시 보너스 선언]
+ * 지금 경기의 fromRound부터, 그리고 아직 시작하지 않은 메인 카드 경기 전체에 두 선수의 공격성·피니시 본능이 오릅니다.
+ * 이미 지나간 라운드는 같은 시드로 그대로 재현되므로 화면에 나온 내용은 바뀌지 않습니다.
+ * 보너스는 대상 경기에서 피니시가 나올 때마다 $50,000씩 정산 때 지급합니다.
+ */
+export function declareFinishBonus(state: GameState, eventId: ID, boutId: ID, fromRound: number, opts: { withTemplateCommentary?: boolean } = {}): GameState {
+  const event = findEvent(state, eventId);
+  if (!event || event.status !== 'LIVE') throw new Error('진행 중인 대회가 아닙니다');
+  if (event.liveFinishBonus) throw new Error('즉석 피니시 보너스는 대회당 한 번만 선언할 수 있습니다');
+  const cur = event.bouts.find((b) => b.id === boutId);
+  if (!cur?.result || cur.slot === 'PRELIM') throw new Error('메인 카드 경기에서만 선언할 수 있습니다');
+  const later = event.bouts.filter((b) => b.result && b.slot !== 'PRELIM' && b.order < cur.order);
+  const curCovered = fromRound <= cur.rounds && cur.result.endRound >= fromRound;
+  if (!curCovered && !later.length) throw new Error('보너스를 적용할 남은 라운드가 없습니다');
+
+  const s = clone(state);
+  const e = findEvent(s, eventId)!;
+  const eventSeed = deriveSeed(s.rngSeed, `event:${e.id}`);
+  const covered: ID[] = [];
+  const resim = (b: (typeof e.bouts)[number], from: number) => {
+    const r = simulateFight(b, s.fighters[b.fighterAId], s.fighters[b.fighterBId], { seed: boutSeed(eventSeed, e.id, b.id), keepTurnLogs: true, finishBonusFromRound: from });
+    b.result = r;
+    delete b.commentary;
+    covered.push(b.id);
+  };
+  if (curCovered) resim(e.bouts.find((b) => b.id === boutId)!, fromRound);
+  for (const b of e.bouts.filter((x) => later.some((l) => l.id === x.id))) resim(b, 1);
+  e.bouts = pickEventBonuses(e.bouts, s.fighters).bouts;
+  if (opts.withTemplateCommentary ?? true) {
+    const book = new Phrasebook(e.bouts.flatMap((b) => b.commentary?.lines.map((l) => l.text) ?? []));
+    for (const b of e.bouts) if (b.result && !b.commentary) b.commentary = templateCommentary(b, b.result, s.fighters, book, s.fightHistory);
+  }
+  e.liveFinishBonus = { boutId, fromRound, coveredBoutIds: covered, amount: SIM_CONFIG.finishBonus };
   return s;
 }
 
@@ -114,6 +152,16 @@ export function finalizeFightNight(state: GameState, eventId: ID): GameState {
     relatedFighterIds: [],
     relatedEventId: finished.id,
   });
+
+  settleMainCardGuarantees(s, finished.bouts, finished.name);
+
+  // 즉석 피니시 보너스 지급
+  if (finished.liveFinishBonus) {
+    const lb = finished.liveFinishBonus;
+    const winners = finished.bouts.filter((b) => lb.coveredBoutIds.includes(b.id) && (b.result?.method === 'KO_TKO' || b.result?.method === 'SUBMISSION'));
+    for (const b of winners) addLedger(s, 'EVENT_EXPENSE', -lb.amount, `${finished.name} 즉석 피니시 보너스: ${s.fighters[b.result!.winnerId!].nameKo}`, finished.id);
+    fin.notes.push(winners.length ? `즉석 피니시 보너스 ${winners.length}건 -${usd(lb.amount * winners.length)}` : '즉석 피니시 보너스 선언 (피니시 없음, 지급 없음)');
+  }
 
   // CBO 스폰서 영업 보너스
   const eff = staffEffects(s);

@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 import { rankLabel } from '@/game/core';
 import { findEvent } from '@/game/eventPlanner';
 import { previewBoutRequest, REQUEST_CONFIG, REQUEST_TYPE_KO } from '@/game/boutRequests';
+import { MatchupBadges } from '../matchup-badges';
 import { weekLabel, weekLabelShort } from '@/game/calendar';
 import { weeksIdle } from '@/engine/readiness';
 import { FighterLink } from '../fighter-bits';
@@ -142,6 +143,7 @@ function RequestCard({ game, req }: { game: GameState; req: BoutRequest }) {
             <span className="text-muted-foreground">경기 Hype {preview.boutHype}</span>
           </div>
         )}
+        {preview?.opponent && !preview.error && <MatchupBadges a={f} b={preview.opponent} showStory />}
         {preview?.warning && <p className="text-xs text-warning">⚠ {preview.warning}</p>}
         {preview?.error && <p className="text-xs text-red-300">수락 불가: {preview.error}</p>}
         {req.status === 'PENDING' && (

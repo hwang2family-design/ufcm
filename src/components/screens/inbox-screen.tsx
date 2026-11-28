@@ -2,8 +2,9 @@
 
 import { weekLabel, weekLabelShort } from '@/game/calendar';
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2 } from 'lucide-react';
-import type { InboxCategory } from '@/types/game';
+import { AlertTriangle, CalendarDays, CheckCircle2, Handshake } from 'lucide-react';
+import type { InboxCategory, InboxMessage } from '@/types/game';
+import { negotiationTarget } from '@/game/negotiation';
 import { useGameStore } from '@/store/gameStore';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -27,6 +28,16 @@ const CATEGORY: Record<InboxCategory, { label: string; variant: 'default' | 'sec
   SYSTEM: { label: '시스템', variant: 'secondary' },
 };
 
+/** 중요 탭: 결재가 필요한 건, 긴급, 재무·어워드·미디어·대회 주간, 스태프 보고 */
+const isKey = (m: InboxMessage) =>
+  Boolean(m.choices?.length && !m.resolvedChoiceId) ||
+  m.priority === 'URGENT' ||
+  m.category === 'FINANCE' ||
+  m.category === 'AWARDS' ||
+  m.category === 'MEDIA' ||
+  m.category === 'FIGHT_WEEK' ||
+  (m.category === 'STAFF' && m.priority !== 'LOW');
+
 export function InboxScreen() {
   const game = useGameStore((s) => s.game)!;
   const readAll = useGameStore((s) => s.readAll);
@@ -34,11 +45,14 @@ export function InboxScreen() {
   const stored = useGameStore((s) => s.selectedMessageId);
   const selectMessage = useGameStore((s) => s.selectMessage);
   const focusPending = useGameStore((s) => s.focusPending);
-  const [filter, setFilter] = useState<'all' | 'action'>('all');
+  const [filter, setFilter] = useState<'key' | 'all' | 'action'>('key');
+  const openNegotiation = useGameStore((s) => s.openNegotiation);
+  const openEvent = useGameStore((s) => s.openEvent);
   const selected = stored && game.inbox.some((m) => m.id === stored) ? stored : (game.inbox[0]?.id ?? null);
   const pending = game.inbox.filter((m) => m.choices?.length && !m.resolvedChoiceId);
 
-  const list = game.inbox.filter((m) => filter === 'all' || (m.choices?.length && !m.resolvedChoiceId));
+  const list = game.inbox.filter((m) => (filter === 'all' ? true : filter === 'key' ? isKey(m) || m.id === stored : m.choices?.length && !m.resolvedChoiceId));
+  const keyCount = game.inbox.filter((m) => isKey(m) && !m.isRead).length;
   const msg = game.inbox.find((m) => m.id === selected) ?? null;
   // 필수 응답 버튼으로 들어오면 선택한 메시지가 보이도록 스크롤
   const listRef = useRef<HTMLDivElement>(null);
@@ -51,6 +65,9 @@ export function InboxScreen() {
       <div className="flex items-center gap-2">
         <h1 className="text-lg font-bold">받은편지함</h1>
         <div className="ml-4 flex gap-1">
+          <Button size="sm" variant={filter === 'key' ? 'secondary' : 'ghost'} onClick={() => setFilter('key')} title="결재가 필요한 건과 재무·어워드·미디어·대회 주간 등 중요 소식">
+            결재·중요{keyCount ? ` (${keyCount})` : ''}
+          </Button>
           <Button size="sm" variant={filter === 'all' ? 'secondary' : 'ghost'} onClick={() => setFilter('all')}>
             전체
           </Button>
@@ -124,9 +141,26 @@ export function InboxScreen() {
                 </div>
               )}
 
+              {negotiationTarget(game, msg.id) && (
+                <div className="mt-6 flex flex-wrap items-center gap-3 rounded-md border border-violet-400/40 bg-violet-500/10 p-3 text-sm">
+                  <Handshake className="size-5 text-violet-300" />
+                  <span className="min-w-0 flex-1">파이트머니·승리 수당·PPV 수당·메인 카드 보장을 직접 조절하며 만족도를 보고 협상하세요.</span>
+                  <Button size="sm" onClick={() => openNegotiation(negotiationTarget(game, msg.id)!, 'RENEWAL')}>
+                    <Handshake /> 협상 테이블 열기
+                  </Button>
+                </div>
+              )}
+              {msg.resolvedChoiceId === 'negotiated' && <p className="mt-6 flex items-center gap-2 text-sm text-success"><CheckCircle2 className="size-4" /> 협상 테이블에서 타결했습니다.</p>}
+              {msg.resolvedChoiceId === 'negotiation_failed' && <p className="mt-6 text-sm text-red-300">협상 테이블에서 최종 결렬됐습니다.</p>}
+              {msg.category === 'FIGHT_WEEK' && msg.relatedEventId && game.upcomingEvents.some((e) => e.id === msg.relatedEventId) && (
+                <Button size="sm" variant="outline" className="mt-4" onClick={() => openEvent(msg.relatedEventId!)}>
+                  <CalendarDays /> 파이트 위크 스테이지에서 보기
+                </Button>
+              )}
+
               {msg.choices && msg.choices.length > 0 && (
                 <div className="mt-6 space-y-2">
-                  <h3 className="text-xs font-semibold uppercase text-muted-foreground">결정</h3>
+                  <h3 className="text-xs font-semibold uppercase text-muted-foreground">{negotiationTarget(game, msg.id) ? '빠른 결정' : '결정'}</h3>
                   {msg.choices.map((c) => {
                     const chosen = msg.resolvedChoiceId === c.id;
                     return (

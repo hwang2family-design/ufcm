@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Brain, Briefcase, Loader2, Lock, Megaphone, Plus, Sparkles, Trash2, Wand2, X } from 'lucide-react';
+import { Brain, Briefcase, Loader2, Lock, Megaphone, Plus, Scale, Siren, Sparkles, Trash2, Wand2, X } from 'lucide-react';
+import { faceoffTension, inFightWeek, pendingIncidentCards, WEIGH_IN_KO, weighInStatus, type WeighIn } from '@/game/fightWeek';
 import type { Bout, EventTier, FightEvent, Fighter, GameState, MatchmakerBriefing, MediaDayResult, MediaStance } from '@/types/game';
 import { useGameStore } from '@/store/gameStore';
 import { Badge } from '@/components/ui/badge';
@@ -17,6 +18,7 @@ import { rematchInfo } from '@/engine/matchHistory';
 import { weekLabel, weekLabelShort, weekToShortDate } from '@/game/calendar';
 import { analyzeMatchup } from '@/engine/matchSimulator';
 import { FighterLink, STYLE_KO } from '../fighter-bits';
+import { MatchupBadges } from '../matchup-badges';
 import { mainEventRoles, STANCE_INFO } from '@/game/narrativeTemplates';
 import { AUTO_FILL_KO, MATCH_REC_KO, matchmakerName, recommendMatches, recommendSchedule, type AutoFillPreset, type MatchRecKind } from '@/game/matchmaker';
 
@@ -377,6 +379,7 @@ function EventPlanner({ game, event }: { game: GameState; event: FightEvent }) {
 
   return (
     <div className="space-y-4">
+      {inFightWeek(game, event) && <FightWeekStage game={game} event={event} />}
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-lg font-bold">{event.name}</h1>
         <TierBadge tier={event.tier} />
@@ -623,6 +626,11 @@ function BoutSlotCard({ game, event, order, bout, compact = false }: { game: Gam
           {bout?.status === 'CANCELLED' && <Badge variant="destructive">취소됨</Badge>}
           {incident && incident.resolution === 'PENDING' && <Badge variant="destructive">돌발 상황: 받은편지함 확인</Badge>}
           {bout?.requestBonus ? <Badge variant="info">선수 요청 +{bout.requestBonus}</Badge> : null}
+          {slot === 'PRELIM' && [fa, fb].some((x) => (x?.contract.mainCardGuarantee ?? 0) > 0) && (
+            <Badge variant="warning" title="메인 카드 보장 계약 선수가 프릴림에 배정되면 사기 -8, 에이전트 항의">
+              메인 카드 보장 위반
+            </Badge>
+          )}
           {rematch && (
             <Badge variant={rematch.penalty ? 'destructive' : 'secondary'} title={rematch.warning}>
               {rematch.penalty ? `재대결 피로도 Hype -${rematch.penalty}` : '재대결 (명분 있음)'}
@@ -630,6 +638,7 @@ function BoutSlotCard({ game, event, order, bout, compact = false }: { game: Gam
           )}
           {bout && <span className="ml-auto text-xs text-muted-foreground">경기 Hype {bout.baseHype}</span>}
         </div>
+        {fa && fb && <MatchupBadges a={fa} b={fb} isTitleFight={bout?.isTitleFight} showStory />}
 
         {planning ? (
           <div className="grid grid-cols-[1fr_auto_1fr_auto] items-center gap-2">
@@ -747,6 +756,7 @@ function MatchRecs({ game, event, order, compact, onApply }: { game: GameState; 
               <div className="text-sm font-semibold">
                 {rankLabel(fa.rank)} {fa.nameKo} <span className="text-muted-foreground">vs</span> {rankLabel(fb.rank)} {fb.nameKo}
               </div>
+              <MatchupBadges a={fa} b={fb} />
               <p className="leading-relaxed text-muted-foreground">{r.reason}</p>
               <div className="flex items-center gap-2">
                 <div className="relative h-1.5 flex-1 overflow-hidden rounded bg-sky-500/60">
@@ -907,6 +917,119 @@ function MediaDayPanel({ game, media: m, streaming = false }: { game: GameState;
               <p className="mt-1">{p.text}</p>
             </div>
           ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+const WEIGH_TONE: Record<WeighIn, string> = {
+  PENDING: 'text-muted-foreground',
+  MADE: 'text-success',
+  MISSED: 'text-red-300',
+  CATCHWEIGHT: 'text-amber-300',
+  OUT: 'text-red-300',
+  REPLACED: 'text-sky-300',
+};
+
+/** 파이트 위크 스테이지 카드: 계체량 현황 · 페이스오프 긴장도 · 긴급 대체 3인 즉시 교체 */
+function FightWeekStage({ game, event }: { game: GameState; event: FightEvent }) {
+  const choose = useGameStore((s) => s.choose);
+  const cards = pendingIncidentCards(game, event);
+  const dDay = event.week - game.currentWeek;
+  const stage = event.status === 'FIGHT_WEEK' || dDay <= 0;
+  const bouts = [...event.bouts].sort((a, b) => a.order - b.order);
+  const made = bouts.filter((b) => b.status !== 'CANCELLED').flatMap((b) => [b.fighterAId, b.fighterBId].map((id) => weighInStatus(event, b, id, stage)));
+  const passCount = made.filter((w) => w === 'MADE' || w === 'REPLACED' || w === 'CATCHWEIGHT').length;
+  return (
+    <Card className="border-red-500/40 bg-gradient-to-br from-red-500/10 to-transparent">
+      <CardHeader className="pb-2">
+        <CardTitle className="flex flex-wrap items-center gap-2">
+          <Scale className="size-4 text-red-300" /> 파이트 위크 스테이지
+          <Badge variant="destructive">{dDay <= 0 ? 'D-DAY' : `D-${dDay}주`}</Badge>
+          <span className="text-xs font-normal text-muted-foreground">
+            계체 통과 {passCount}/{made.length}명{cards.length ? ` · 미해결 돌발 ${cards.length}건` : ' · 돌발 상황 없음'}
+          </span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {cards.map(({ incident, message, replacements, others }) => {
+          const f = game.fighters[incident.fighterId];
+          const bout = event.bouts.find((b) => b.id === incident.boutId);
+          return (
+            <div key={incident.id} className="rounded-md border border-red-500/50 bg-red-500/10 p-3">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <Siren className="size-4 text-red-300" />
+                <b>
+                  {f?.nameKo} {incident.type === 'INJURY' ? '부상 이탈' : '계체 실패'}
+                </b>
+                <span className="text-xs text-muted-foreground">
+                  {incident.description}
+                  {bout && ` · ${SLOT_LABEL[bout.slot]}`}
+                </span>
+                <span className="ml-auto text-[11px] text-muted-foreground">수석 매치메이커 추천 대체 후보</span>
+              </div>
+              {!message && <p className="mt-2 text-xs text-muted-foreground">받은편지함의 결정 메시지를 찾을 수 없습니다.</p>}
+              {message && (
+                <div className="mt-2 grid gap-2 md:grid-cols-3">
+                  {replacements.map((c) => {
+                    const rid = c.effects.find((x) => x.type === 'RESOLVE_INCIDENT' && 'replacementFighterId' in x && x.replacementFighterId);
+                    const rf = rid && rid.type === 'RESOLVE_INCIDENT' && rid.replacementFighterId ? game.fighters[rid.replacementFighterId] : null;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => choose(message.id, c.id)}
+                        className="flex flex-col gap-1 rounded-md border bg-card p-2.5 text-left text-xs transition-colors hover:border-primary hover:bg-primary/5"
+                      >
+                        <span className="text-[11px] font-semibold text-primary">즉시 교체</span>
+                        <span className="text-sm font-bold">{rf ? `${rankLabel(rf.rank)} ${rf.nameKo}` : c.label}</span>
+                        <span className="text-muted-foreground">{c.label.replace('긴급 대체 투입: ', '')}</span>
+                        {c.description && <span className="text-[11px] text-muted-foreground">{c.description}</span>}
+                      </button>
+                    );
+                  })}
+                  {!replacements.length && <p className="text-xs text-muted-foreground md:col-span-3">지금 투입할 수 있는 대체 선수가 없습니다.</p>}
+                  <div className="flex flex-wrap gap-2 md:col-span-3">
+                    {others.map((c) => (
+                      <Button key={c.id} size="sm" variant={c.id === 'cancel' ? 'ghost' : 'outline'} onClick={() => choose(message.id, c.id)} title={c.description}>
+                        {c.label}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        <div className="grid gap-1.5 md:grid-cols-2">
+          {bouts.map((b) => {
+            const fa = game.fighters[b.fighterAId];
+            const fb = game.fighters[b.fighterBId];
+            const t = faceoffTension(game, event, b);
+            const wa = weighInStatus(event, b, b.fighterAId, stage);
+            const wb = weighInStatus(event, b, b.fighterBId, stage);
+            return (
+              <div key={b.id} className={cn('rounded-md border bg-background/40 px-3 py-2 text-xs', b.status === 'CANCELLED' && 'opacity-40')}>
+                <div className="flex items-center gap-2">
+                  <span className="w-16 shrink-0 text-[11px] font-bold text-primary">{SLOT_LABEL[b.slot]}</span>
+                  <span className="truncate font-semibold">{fa?.nameKo}</span>
+                  <span className={cn('shrink-0', WEIGH_TONE[wa])}>{WEIGH_IN_KO[wa]}</span>
+                  <span className="text-muted-foreground">vs</span>
+                  <span className="truncate font-semibold">{fb?.nameKo}</span>
+                  <span className={cn('shrink-0', WEIGH_TONE[wb])}>{WEIGH_IN_KO[wb]}</span>
+                </div>
+                <div className="mt-1 flex items-center gap-2">
+                  <span className="w-16 shrink-0 text-[10px] text-muted-foreground">페이스오프</span>
+                  <Progress value={t.value} className="h-1.5 flex-1" indicatorClassName={t.value >= 75 ? 'bg-red-500' : t.value >= 50 ? 'bg-amber-400' : 'bg-sky-500'} />
+                  <span className="w-24 shrink-0 text-right text-[10px] tabular text-muted-foreground">
+                    {t.label} {t.value}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </CardContent>
     </Card>

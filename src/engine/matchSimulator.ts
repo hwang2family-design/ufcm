@@ -1,8 +1,10 @@
 /**
- * 매치 시뮬레이터 — 15초 턴제 전투 엔진 (순수 TypeScript, LLM 미사용)
+ * 매치 시뮬레이터 — 가변 시계·국면(Phase) 기반 전투 엔진 (순수 TypeScript, LLM 미사용)
  *
- * 1라운드(5분) = 20턴. 매 턴 STANDING / CLINCH / GROUND 상태에서 한 선수가 행동하고,
- * 유효타·테이크다운·서브미션·부위별 데미지·체력 소모를 계산합니다.
+ * 각 라운드는 5:00 → 0:00 실시간 시계로 흐르고, 포지션·능력치·체력에 따라
+ * 탐색전(20~55초) / 타격 교환(4~12초) / 케이지 클린치(15~45초) / 테이크다운 스크램블(5~15초) / 그라운드(20~60초)
+ * 국면이 이어집니다. 유효타·테이크다운·서브미션·부위별 데미지·출혈·체력 소모를 계산하고,
+ * 부심 3명이 데미지 우선(Damage > Control) 기준으로 10-Point Must 채점을 합니다.
  * 능력치는 FM 스타일 1~20(44개 가시 + 6개 히든 + Traits)이며 엔진 내부에서 ×5 해서 5~100으로 계산합니다.
  * 결과(FightResult)의 keyMoments는 4단계에서 LLM 중계 입력으로 사용됩니다.
  */
@@ -15,8 +17,10 @@ import type {
   Fighter,
   FighterFightState,
   FighterTrait,
+  FightPhase,
   FightPosition,
   FightResult,
+  LiveCornerStats,
   FightStatLine,
   FinishMethod,
   HiddenStats,
@@ -31,7 +35,7 @@ import type {
   TurnLog,
 } from '../types/game';
 import { clamp, createRng, deriveSeed, type Rng } from './rng';
-import { ALL_STAT_KEYS, getStat } from './stats';
+import { ALL_STAT_KEYS, getStat, overallRating } from './stats';
 import { rematchInfo } from './matchHistory';
 
 // ─────────────────────────────────────────────────────────────
@@ -39,10 +43,22 @@ import { rematchInfo } from './matchHistory';
 // ─────────────────────────────────────────────────────────────
 
 export const SIM_CONFIG = {
-  turnsPerRound: 20,
-  turnSeconds: 15,
-  /** 아무 일도 일어나지 않는 탐색전 턴 비율 (서 있을 때) */
-  idleChance: 0.15,
+  roundSec: 300,
+  /** 국면별 소요 시간 범위(초) */
+  phaseSec: {
+    RANGE_FEINT: [20, 55],
+    STRIKING_EXCHANGE: [4, 12],
+    CAGE_CLINCH: [15, 45],
+    TAKEDOWN_SCRAMBLE: [5, 15],
+    GROUND_BATTLE: [20, 60],
+  } as Record<FightPhase, readonly [number, number]>,
+  /** 서 있을 때 탐색전 국면이 나올 기본 확률 */
+  feintPhaseChance: 0.2,
+  /** 그라운드 국면 안에서 한 동작이 차지하는 평균 시간 */
+  groundBeatSec: 15,
+  clinchBeatSec: 12,
+  /** 프로모터 즉석 피니시 보너스 금액 */
+  finishBonus: 50_000,
   /** 긴급 대체 선수 체력(cardio) 배율 */
   shortNoticeCardio: 0.85,
   /** 명경기/졸전 기준 */
@@ -98,7 +114,29 @@ interface Combatant {
   wasBehind: boolean;
   /** 직전 행동 (트레이트 연계용) */
   lastAction: TurnActionType | null;
+  /** 현재 라운드 채점 집계 (Damage > Control) */
+  rt: RoundTally;
+  /** 출혈 단계 0~3 */
+  cut: number;
+  /** 세컨드 승부수(DESPERATION_SURGE) 발동 중 */
+  surge: boolean;
+  /** 프로모터 즉석 피니시 보너스 적용 중 */
+  bonus: boolean;
 }
+
+export interface RoundTally {
+  head: number;
+  body: number;
+  leg: number;
+  /** 실효 데미지 (부위 가중) */
+  dmg: number;
+  kd: number;
+  deepSub: number;
+  td: number;
+  ctrl: number;
+}
+
+const emptyTally = (): RoundTally => ({ head: 0, body: 0, leg: 0, dmg: 0, kd: 0, deepSub: 0, td: 0, ctrl: 0 });
 
 interface Finish {
   winner: Combatant;
@@ -120,7 +158,15 @@ interface Ctx {
   /** 클린치를 주도하는 선수 */
   clinchHolder: Combatant | null;
   round: number;
+  /** 라운드 내 국면 번호 */
   turn: number;
+  /** 라운드 남은 시간 (300 → 0) */
+  clock: number;
+  /** 현재 국면이 시작된 라운드 경과 시간 */
+  phaseStart: number;
+  /** 국면 안 현재 동작의 시작 오프셋과 길이 */
+  beatOff: number;
+  beatLen: number;
   clinchTurns: number;
   logs: TurnLog[];
   moments: KeyMoment[];
@@ -129,6 +175,13 @@ interface Ctx {
   bigStrikes: number;
   leadChanges: number;
   roundWinners: Array<'A' | 'B' | null>;
+  /** 경기 전 A 승리 확률 */
+  preProbA: number;
+  /** 완료된 라운드의 부심별 누적 점수 [A, B] */
+  judgeTotals: Array<[number, number]>;
+  deductions: Array<{ fighterId: ID; round: number; foul: string }>;
+  surges: Array<{ fighterId: ID; round: number }>;
+  doctorStop: boolean;
 }
 
 const opp = (ctx: Ctx, c: Combatant) => (c === ctx.a ? ctx.b : ctx.a);
@@ -183,6 +236,10 @@ function newCombatant(
     wasKnockedDown: false,
     wasBehind: false,
     lastAction: null,
+    rt: emptyTally(),
+    cut: 0,
+    surge: false,
+    bonus: false,
   };
 }
 
@@ -213,6 +270,9 @@ function mod(ctx: Ctx, c: Combatant, side: 'off' | 'def' = 'off'): number {
   if (c.traits.has('FIRST_ROUND_BLITZ')) m *= ctx.round === 1 ? (side === 'off' ? 1.12 : 1.04) : ctx.round >= 3 ? 0.97 : 1;
   if (ctx.round >= 2) m *= 1 + ((c.st.adaptability - 50) / 100) * 0.04 * Math.min(ctx.round - 1, 2);
   if (c.traits.has('BRAWL_WHEN_TIRED') && tired(c)) m *= side === 'off' ? 1.06 : 0.88;
+  // 승부수: 공격은 더 세게, 수비는 더 허술하게
+  if (c.surge) m *= side === 'off' ? 1.07 : 0.94;
+  if (c.bonus) m *= side === 'off' ? 1.04 : 0.97;
   return m;
 }
 
@@ -240,8 +300,13 @@ function aggressionBias(c: Combatant): number {
   let a = (c.st.aggression - 50) / 6;
   if (c.f.personality === 'TRASH_TALKER' || c.f.personality === 'VILLAIN') a += 2;
   if (c.traits.has('BRAWL_WHEN_TIRED') && tired(c)) a += 4;
+  if (c.surge) a += 5;
+  if (c.bonus) a += 4;
   return a;
 }
+
+/** 피니시 본능 보정 (승부수·즉석 보너스) */
+const finishDrive = (c: Combatant) => (c.surge ? 0.07 : 0) + (c.bonus ? 0.06 : 0);
 
 /** 전술 판단력 (fightIQ, discipline) 0~1 */
 const smartness = (c: Combatant) => (c.st.fightIQ * 0.6 + c.st.discipline * 0.4) / 100;
@@ -260,7 +325,7 @@ export function josa(word: string, pair: '이/가' | '을/를' | '은/는' | '�
   return `${word}${jong === 0 ? without : withBatchim}`;
 }
 
-const elapsed = (ctx: Ctx) => ctx.turn * SIM_CONFIG.turnSeconds;
+const elapsed = (ctx: Ctx) => clamp(Math.round(ctx.phaseStart + ctx.beatOff), 0, SIM_CONFIG.roundSec);
 
 function log(
   ctx: Ctx,
@@ -290,7 +355,7 @@ function moment(ctx: Ctx, type: KeyMomentType, c: Combatant, description: string
 }
 
 function setFinish(ctx: Ctx, winner: Combatant, method: FinishMethod, detail: string) {
-  const sec = (ctx.turn - 1) * SIM_CONFIG.turnSeconds + ctx.rng.int(1, SIM_CONFIG.turnSeconds);
+  const sec = clamp(Math.round(ctx.phaseStart + ctx.beatOff + ctx.rng.float(0.5, Math.max(1, ctx.beatLen))), 1, SIM_CONFIG.roundSec);
   ctx.finish = { winner, loser: opp(ctx, winner), method, detail, elapsedSec: sec };
   const label = method === 'KO_TKO' ? 'KO/TKO' : '서브미션';
   moment(ctx, 'FINISH', winner, `${ctx.round}라운드 ${fmtTime(sec)}, ${winner.name}의 ${detail} ${label} 승`, sec);
@@ -422,6 +487,8 @@ function resolveStrike(ctx: Ctx, x: Combatant, kind: StrikeKind) {
     y.state.damage[target] = clamp(y.state.damage[target] + dmg, 0, 200);
     x.line.significantStrikesLanded++;
     x.line.strikesByTarget[target]++;
+    x.rt[target === 'HEAD' ? 'head' : target === 'BODY' ? 'body' : 'leg']++;
+    x.rt.dmg += dmg * (target === 'HEAD' ? 1 : target === 'BODY' ? 0.85 : 0.7);
     if (target === 'BODY') {
       drain(ctx, y, dmg * 0.4);
       // 바디 공략: 체력 상한 자체를 깎음
@@ -464,6 +531,19 @@ function resolveStrike(ctx: Ctx, x: Combatant, kind: StrikeKind) {
     moment(ctx, 'BIG_STRIKE', x, `누적된 카프킥에 ${y.name}의 다리가 무너지기 시작`);
   }
 
+  // 팔꿈치·니킥 컷: 클린치·파운딩의 팔꿈치가 주로 출혈을 만듦
+  const elbow = name.includes('팔꿈치') || name.includes('엘보');
+  if (headDmg > 0 && y.cut < 3) {
+    const pCut = (elbow ? 0.09 + x.st.clinchStriking / 700 : kind === 'POWER_STRIKE' || kind === 'COUNTER' ? 0.012 : 0.004) + y.state.damage.HEAD / 4000;
+    if (rng.chance(pCut)) {
+      y.cut++;
+      const where = rng.pick(['눈썹 위', '이마', '눈가', '콧등'] as const);
+      const level = y.cut >= 3 ? '피가 시야를 가릴 정도로 심한' : y.cut === 2 ? '깊어진' : '';
+      log(ctx, x, actionOf(kind), `${x.name}의 ${name}에 ${y.name}의 ${where}가 찢어짐! ${level ? `${level} ` : ''}출혈`, { target: 'HEAD', landed: true, key: y.cut >= 2 });
+      moment(ctx, 'CUT', x, `${x.name}의 ${josa(name, '이/가')} ${y.name}의 ${where}를 가름 (출혈 ${y.cut}단계)`);
+    }
+  }
+
   if (headDmg > 0) checkKnockdown(ctx, x, y, maxHit, name, kind);
 }
 
@@ -487,7 +567,7 @@ function checkKnockdown(ctx: Ctx, x: Combatant, y: Combatant, maxHit: number, na
 
   if (ctx.position === 'GROUND') {
     // 그라운드에서는 넉다운 대신 위기 → 레퍼리 판단 (결정력 vs 침착함)
-    const pStop = clamp(0.22 + hd / 250 - (chin - 70) / 200 + (x.st.killerInstinct - 50) / 300 - (y.st.composure - 50) / 400, 0.05, 0.85);
+    const pStop = clamp(0.22 + hd / 250 - (chin - 70) / 200 + (x.st.killerInstinct - 50) / 300 - (y.st.composure - 50) / 400 + finishDrive(x), 0.05, 0.85);
     if (rng.chance(pStop)) {
       setFinish(ctx, x, 'KO_TKO', '파운딩');
       log(ctx, x, 'GROUND_AND_POUND', `${josa(y.name, '이/가')} 무방비로 맞자 레퍼리가 경기를 중단`, { landed: true, key: true });
@@ -498,6 +578,7 @@ function checkKnockdown(ctx: Ctx, x: Combatant, y: Combatant, maxHit: number, na
   y.state.knockdowns++;
   x.line.knockdowns++;
   x.roundKnockdowns++;
+  x.rt.kd++;
   y.wasKnockedDown = true;
   x.roundPts += 14;
   y.state.damage.HEAD += 8;
@@ -507,7 +588,7 @@ function checkKnockdown(ctx: Ctx, x: Combatant, y: Combatant, maxHit: number, na
 
   // 마무리: 결정력(killerInstinct) vs 맷집·침착함·투지
   const pFinish = clamp(
-    0.24 + y.state.damage.HEAD / 220 + (x.st.killerInstinct - 55) / 220 - (chin - 70) / 180 - (y.st.composure - 50) / 350 - (y.st.heart - 50) / 400,
+    0.24 + y.state.damage.HEAD / 220 + (x.st.killerInstinct - 55) / 220 - (chin - 70) / 180 - (y.st.composure - 50) / 350 - (y.st.heart - 50) / 400 + finishDrive(x),
     0.08,
     0.9,
   );
@@ -560,6 +641,7 @@ function resolveTakedown(ctx: Ctx, x: Combatant, fromClinch: boolean, chain = fa
   if (rng.chance(p)) {
     x.line.takedownsLanded++;
     x.roundTakedowns++;
+    x.rt.td++;
     x.roundPts += 4;
     ctx.position = 'GROUND';
     ctx.top = x;
@@ -618,11 +700,13 @@ function resolveSubmission(ctx: Ctx, x: Combatant, fromBottom: boolean, forced?:
     }
     ctx.subDangers++;
     x.roundPts += 4;
+    x.rt.deepSub++;
     moment(ctx, 'SUBMISSION_DANGER', x, `${x.name}의 ${name}이 완전히 들어갔지만 ${josa(y.name, '이/가')} 투지로 버텨냄`);
     log(ctx, y, 'SUBMISSION_ESCAPE', `${josa(y.name, '이/가')} 탭 직전에서 ${x.name}의 ${josa(name, '을/를')} 풀어냄`, { key: true });
   } else if (p >= 0.08) {
     ctx.subDangers++;
     x.roundPts += 3;
+    x.rt.deepSub++;
     moment(ctx, 'SUBMISSION_DANGER', x, `${x.name}의 ${name}에 ${josa(y.name, '이/가')} 위기, 간신히 탈출`);
     log(ctx, y, 'SUBMISSION_ESCAPE', `${x.name}의 깊게 들어간 ${name}, ${josa(y.name, '이/가')} 버텨냄`, { key: true });
   } else {
@@ -641,16 +725,18 @@ function resolveSubmission(ctx: Ctx, x: Combatant, fromBottom: boolean, forced?:
   }
 }
 
-function groundTurn(ctx: Ctx) {
+function groundTurn(ctx: Ctx, secs: number) {
   const { rng } = ctx;
   const top = ctx.top!;
   const bottom = opp(ctx, top);
+  const k = secs / SIM_CONFIG.groundBeatSec;
 
   // 위 포지션 선수의 컨트롤 시간
-  top.line.controlTimeSec += SIM_CONFIG.turnSeconds;
-  top.roundPts += ctx.passed ? 0.65 : 0.4;
-  drain(ctx, bottom, 1.3);
-  drain(ctx, top, 0.8);
+  top.line.controlTimeSec += Math.round(secs);
+  top.rt.ctrl += secs;
+  top.roundPts += (ctx.passed ? 0.65 : 0.4) * k;
+  drain(ctx, bottom, 1.3 * k);
+  drain(ctx, top, 0.8 * k);
 
   const control = (top.st.topControl * 0.6 + top.st.guardPassing * 0.2 + top.st.strength * 0.2) * mod(ctx, top);
   const guard = (bottom.st.guardPlay * 0.5 + v(bottom, 'scrambling') * 0.3 + bottom.st.cageEscape * 0.2) * mod(ctx, bottom, 'def');
@@ -737,7 +823,8 @@ function initiative(ctx: Ctx, c: Combatant): number {
   return (c.st.handSpeed * 0.25 + v(c, 'footwork') * 0.25 + c.st.distanceControl * 0.2 + c.st.feinting * 0.1 + c.st.fightIQ * 0.2) * mod(ctx, c) * 0.85 + c.state.stamina * 0.15 + aggressionBias(c);
 }
 
-function standingTurn(ctx: Ctx, x: Combatant) {
+/** 서서 할 행동 고르기 (실행은 국면 길이를 정한 뒤 doStanding) */
+function chooseStanding(ctx: Ctx, x: Combatant): StandingChoice {
   const { rng } = ctx;
   const y = opp(ctx, x);
   const s = x.st;
@@ -757,11 +844,11 @@ function standingTurn(ctx: Ctx, x: Combatant) {
   const killer = s.killerInstinct / 100;
   const brawling = x.traits.has('BRAWL_WHEN_TIRED') && tired(x);
   const strikeW = 46 * (s.boxing / 70) * (1 + Math.max(0, standEdge) * smart);
-  let powerW = 13 * (s.punchPower / 70) * (hurt ? 1 + killer * 2 : 1) * (brawling ? 1.6 : 1);
+  let powerW = 13 * (s.punchPower / 70) * (hurt ? 1 + killer * 2 : 1) * (brawling ? 1.6 : 1) * (x.surge || x.bonus ? 1.35 : 1);
   if (x.traits.has('LEVEL_CHANGE_OVERHAND')) powerW *= 1.2;
   const kickW = isBoxer && s.kicking < 30 ? 0 : 12 * (s.kicking / 70) * (x.traits.has('CALF_KICK_SPECIALIST') ? 1.6 : 1);
   const clinchW = 8 * ((s.clinchControl + s.clinchStriking) / 140) * (x.traits.has('CLINCH_MAULER') ? 2 : 1) * (x.traits.has('PHONE_BOOTH_BRAWLER') ? 1.3 : 1);
-  const feintW = 5 * (s.feinting / 60);
+  const feintW = 5 * (s.feinting / 60) * (x.surge || x.bonus ? 0.5 : 1);
   // 가드 풀: 서서 불리한 주짓떼로가 스스로 하위 포지션으로 끌어들임
   const pullW =
     s.guardPlay >= 75 && s.guardPlay + s.submissionOffense > (y.st.submissionDefense + y.st.guardPassing) * 1.15
@@ -780,6 +867,15 @@ function standingTurn(ctx: Ctx, x: Combatant) {
     ['PULL', pullW],
   ] as const);
 
+  return choice;
+}
+
+type StandingChoice = 'STRIKE' | 'POWER' | 'KICK' | 'TD' | 'CLINCH' | 'FEINT' | 'PULL';
+
+function doStanding(ctx: Ctx, x: Combatant, choice: StandingChoice) {
+  const { rng } = ctx;
+  const y = opp(ctx, x);
+  const s = x.st;
   switch (choice) {
     case 'STRIKE':
       return resolveStrike(ctx, x, 'STRIKE');
@@ -850,84 +946,243 @@ function clinchTurn(ctx: Ctx, x: Combatant) {
   log(ctx, x, 'CLINCH_BREAK', `${josa(x.name, '이/가')} 빠져나오려 하지만 ${josa(y.name, '이/가')} 케이지에 계속 붙여둠`);
 }
 
-/** 반칙: dirtiness가 높을수록 가끔 발생, 두 번째부터 감점 */
-function maybeFoul(ctx: Ctx, x: Combatant) {
-  const p = Math.max(0, x.h.dirtiness - 8) * 0.0012;
+/** 반칙: dirtiness가 높을수록 가끔 발생, 두 번째부터 1점 감점 */
+function maybeFoul(ctx: Ctx, x: Combatant, secs: number) {
+  const p = Math.max(0, x.h.dirtiness - 3) * 0.0012 * (secs / 15);
   if (!p || !ctx.rng.chance(p)) return;
   const y = opp(ctx, x);
   x.fouls++;
   const name = ctx.rng.pick(['로블로', '아이포크', '케이지 잡기', '뒤통수 가격'] as const);
-  if (x.fouls >= 2) {
+  // 두 번째 반칙이거나, 반칙 성향이 강한 선수의 악질 반칙이면 즉시 감점
+  if (x.fouls >= 2 || ctx.rng.chance(0.1 + Math.max(0, x.h.dirtiness - 8) * 0.05)) {
     x.roundDeduction++;
+    ctx.deductions.push({ fighterId: x.f.id, round: ctx.round, foul: name });
     log(ctx, x, 'IDLE', `${x.name}의 ${name}! 레퍼리가 1점 감점`, { key: true });
-    moment(ctx, 'BIG_STRIKE', x, `${x.name}의 반복된 반칙(${name})으로 1점 감점`);
+    moment(ctx, 'DEDUCTION', x, `${x.name}의 반복된 반칙(${name})으로 1점 감점`);
   } else {
     log(ctx, x, 'IDLE', `${x.name}의 ${name}, 레퍼리 경고. ${josa(y.name, '이/가')} 잠시 회복`);
   }
   y.state.stamina = Math.min(y.staminaCap, y.state.stamina + 3);
 }
 
-function runTurn(ctx: Ctx) {
+// ─────────────────────────────────────────────────────────────
+// 국면(Phase) 진행
+// ─────────────────────────────────────────────────────────────
+
+/** 국면 길이: 범위 안에서 무작위, bias(-1~1)가 +면 긴 쪽 */
+function phaseLen(ctx: Ctx, phase: FightPhase, bias = 0): number {
+  const [lo, hi] = SIM_CONFIG.phaseSec[phase];
+  const u = clamp(ctx.rng.float(0, 1) * 0.75 + 0.125 + bias * 0.25, 0, 1);
+  return Math.round(lo + (hi - lo) * u);
+}
+
+const pickInitiative = (ctx: Ctx) => {
+  const iA = initiative(ctx, ctx.a);
+  const iB = initiative(ctx, ctx.b);
+  const pA = clamp(0.5 + (iA / (iA + iB) - 0.5) * 1.25, 0.25, 0.75);
+  return ctx.rng.chance(pA) ? ctx.a : ctx.b;
+};
+
+/** 탐색전 성향 (0~1): 거리 조절·풋워크·페인트·페이스 조절 */
+const rangeGame = (c: Combatant) => (c.st.distanceControl + v(c, 'footwork') + c.st.feinting + c.st.paceControl) / 400;
+
+/** 국면 하나 진행. 결과 국면 종류와 실제 소요 시간 반환 */
+function runPhase(ctx: Ctx): { phase: FightPhase; dur: number } {
   const { rng, a, b } = ctx;
-  drain(ctx, a, 0.6);
-  drain(ctx, b, 0.6);
+  ctx.turn++;
+  ctx.phaseStart = SIM_CONFIG.roundSec - ctx.clock;
+  ctx.beatOff = 0;
 
-  if (ctx.position === 'GROUND') return groundTurn(ctx);
-
-  // 탐색전: 두 선수 모두 공격성이 낮을수록 자주
-  const idle = SIM_CONFIG.idleChance * (1.5 - (a.st.aggression + b.st.aggression) / 200);
-  if (ctx.position === 'STANDING' && rng.chance(idle)) {
-    return log(ctx, null, 'IDLE', '양 선수 탐색전, 큰 교환 없음');
+  if (ctx.position === 'GROUND') {
+    const top = ctx.top!;
+    const bottom = opp(ctx, top);
+    const bias = (top.st.topControl - (v(bottom, 'scrambling') + bottom.st.cageEscape) / 2) / 60;
+    const dur = Math.min(ctx.clock, phaseLen(ctx, 'GROUND_BATTLE', bias));
+    const beats = clamp(Math.round(dur / SIM_CONFIG.groundBeatSec), 1, 4);
+    const per = dur / beats;
+    for (let i = 0; i < beats; i++) {
+      ctx.beatOff = i * per;
+      ctx.beatLen = per;
+      maybeFoul(ctx, ctx.top!, per);
+      groundTurn(ctx, per);
+      if (ctx.position !== 'GROUND' || ctx.finish) return { phase: 'GROUND_BATTLE', dur: Math.max(1, Math.round((i + 1) * per)) };
+    }
+    return { phase: 'GROUND_BATTLE', dur };
   }
 
-  const iA = initiative(ctx, a);
-  const iB = initiative(ctx, b);
-  const pA = clamp(0.5 + (iA / (iA + iB) - 0.5) * 1.25, 0.25, 0.75);
-  const x = rng.chance(pA) ? a : b;
-  maybeFoul(ctx, x);
+  if (ctx.position === 'CLINCH') return clinchPhase(ctx, false);
 
-  if (ctx.position === 'CLINCH') return clinchTurn(ctx, x);
-  standingTurn(ctx, x);
+  // 탐색전: 공격성이 낮고 거리 싸움에 능한 두 선수일수록 길고 잦음
+  const aggr = (a.st.aggression + b.st.aggression) / 200;
+  const range = (rangeGame(a) + rangeGame(b)) / 2;
+  const driven = a.surge || b.surge || a.bonus || b.bonus;
+  const pFeint = SIM_CONFIG.feintPhaseChance * (1.55 - aggr) * (0.6 + range * 0.8) * (driven ? 0.55 : 1);
+  if (rng.chance(pFeint)) return feintPhase(ctx, range * 2 - 1);
 
-  // 타격 교환: 맞은 쪽이 바로 맞불 (전화부스 난타전은 더 자주)
-  const last = ctx.logs[ctx.logs.length - 1];
+  const x = pickInitiative(ctx);
+  const choice = chooseStanding(ctx, x);
+  if (choice === 'FEINT') return feintPhase(ctx, rangeGame(x) * 2 - 1, x);
+  if (choice === 'CLINCH') return clinchPhase(ctx, true, x);
+  if (choice === 'TD' || choice === 'PULL') {
+    const dur = Math.min(ctx.clock, phaseLen(ctx, 'TAKEDOWN_SCRAMBLE', (x.st.chainWrestling - 50) / 60));
+    ctx.beatLen = dur;
+    maybeFoul(ctx, x, dur);
+    doStanding(ctx, x, choice);
+    return { phase: 'TAKEDOWN_SCRAMBLE', dur };
+  }
+  // 타격 교환: 짧고 굵게
   const y = opp(ctx, x);
+  const dur = Math.min(ctx.clock, phaseLen(ctx, 'STRIKING_EXCHANGE', ((x.st.combinations + y.st.aggression) / 2 - 50) / 60));
+  ctx.beatLen = dur;
+  maybeFoul(ctx, x, dur);
+  doStanding(ctx, x, choice);
+  // 맞은 쪽이 바로 맞불 (전화부스 난타전은 더 자주)
+  const last = ctx.logs[ctx.logs.length - 1];
   if (!ctx.finish && ctx.position === 'STANDING' && last?.landed && (last.action === 'STRIKE' || last.action === 'POWER_STRIKE' || last.action === 'KICK')) {
     let pTrade = clamp(0.18 + (y.st.boxing - 60) / 250 + (y.st.aggression - 50) / 300, 0.05, 0.5);
     if (y.traits.has('PHONE_BOOTH_BRAWLER')) pTrade += 0.15;
     if (y.traits.has('BRAWL_WHEN_TIRED') && tired(y)) pTrade += 0.1;
-    if (rng.chance(pTrade)) resolveStrike(ctx, y, y.traits.has('PHONE_BOOTH_BRAWLER') && rng.chance(0.4) ? 'POWER_STRIKE' : 'STRIKE');
+    if (y.surge || y.bonus) pTrade += 0.1;
+    if (rng.chance(pTrade)) {
+      ctx.beatOff = dur * 0.6;
+      ctx.beatLen = dur * 0.4;
+      resolveStrike(ctx, y, y.traits.has('PHONE_BOOTH_BRAWLER') && rng.chance(0.4) ? 'POWER_STRIKE' : 'STRIKE');
+    }
   }
+  return { phase: 'STRIKING_EXCHANGE', dur };
+}
+
+function feintPhase(ctx: Ctx, bias: number, lead?: Combatant): { phase: FightPhase; dur: number } {
+  const { rng, a, b } = ctx;
+  const dur = Math.min(ctx.clock, phaseLen(ctx, 'RANGE_FEINT', bias));
+  ctx.beatLen = dur;
+  // 페인트 싸움: 성공한 쪽은 다음 공격 정확도 보너스
+  for (const x of lead ? [lead] : [a, b]) {
+    const y = opp(ctx, x);
+    const p = clamp(0.3 + (x.st.feinting - (y.st.composure * 0.5 + y.st.fightIQ * 0.5)) / 120, 0.08, 0.7);
+    if (rng.chance(p)) {
+      x.feintEdge = 0.05 + x.st.feinting / 1100;
+      drain(ctx, y, 0.6);
+    }
+  }
+  const who = lead ?? (a.feintEdge > b.feintEdge ? a : b.feintEdge > a.feintEdge ? b : null);
+  log(ctx, who, 'FEINT', who ? `${who.name}의 페인트와 거리 싸움` : '양 선수 탐색전, 큰 교환 없음');
+  return { phase: 'RANGE_FEINT', dur };
+}
+
+function clinchPhase(ctx: Ctx, entering: boolean, x?: Combatant): { phase: FightPhase; dur: number } {
+  const holder0 = x ?? ctx.clinchHolder ?? pickInitiative(ctx);
+  const bias = (holder0.st.clinchControl - opp(ctx, holder0).st.cageEscape) / 60;
+  const dur = Math.min(ctx.clock, phaseLen(ctx, 'CAGE_CLINCH', bias));
+  if (entering) {
+    ctx.beatLen = Math.min(dur, 6);
+    doStanding(ctx, holder0, 'CLINCH');
+    if (ctx.position !== 'CLINCH') return { phase: 'CAGE_CLINCH', dur: Math.max(3, Math.round(dur / 4)) };
+  }
+  const start = entering ? Math.min(dur, 6) : 0;
+  const beats = clamp(Math.round((dur - start) / SIM_CONFIG.clinchBeatSec), 1, 3);
+  const per = (dur - start) / beats;
+  for (let i = 0; i < beats; i++) {
+    ctx.beatOff = start + i * per;
+    ctx.beatLen = per;
+    const c = pickInitiative(ctx);
+    maybeFoul(ctx, c, per);
+    clinchTurn(ctx, c);
+    if (ctx.position !== 'CLINCH' || ctx.finish) return { phase: 'CAGE_CLINCH', dur: Math.max(1, Math.round(start + (i + 1) * per)) };
+  }
+  return { phase: 'CAGE_CLINCH', dur };
 }
 
 // ─────────────────────────────────────────────────────────────
-// 라운드 채점
+// 실시간 스냅샷 (생중계 HUD · 라이브 배당률 · 관중 열기)
 // ─────────────────────────────────────────────────────────────
 
+function liveStats(c: Combatant): LiveCornerStats {
+  return {
+    sigHead: c.line.strikesByTarget.HEAD,
+    sigBody: c.line.strikesByTarget.BODY,
+    sigLeg: c.line.strikesByTarget.LEG,
+    sigAttempted: c.line.significantStrikesAttempted,
+    takedowns: c.line.takedownsLanded,
+    takedownAttempts: c.line.takedownsAttempted,
+    controlSec: Math.round(c.line.controlTimeSec),
+    knockdowns: c.line.knockdowns,
+    damage: { HEAD: Math.round(c.state.damage.HEAD), BODY: Math.round(c.state.damage.BODY), LEG: Math.round(c.state.damage.LEG) },
+    stamina: Math.round(c.state.stamina),
+    cut: c.cut,
+  };
+}
+
+/** 라운드 실효 점수 (부심 성향 반영 전): 데미지가 압도적으로 중요하고, 컨트롤은 데미지가 비슷할 때만 의미 */
+export const impactPts = (t: RoundTally) => t.dmg + t.kd * 12 + t.deepSub * 5 + (t.head + t.body + t.leg) * 0.35;
+export const grapplePts = (t: RoundTally) => t.td * 1.5 + (t.ctrl / 60) * 1.1;
+
+const logit = (p: number) => Math.log(p / (1 - p));
+
+function liveProbA(ctx: Ctx): number {
+  const { a, b } = ctx;
+  if (ctx.finish) return ctx.finish.winner === a ? 1 : 0;
+  const done = ctx.judgeTotals.length ? ctx.judgeTotals.reduce((s, [x, y]) => s + (x - y), 0) / 3 : 0;
+  const progress = (ctx.round - 1) / ctx.rounds;
+  const cur = (impactPts(a.rt) + grapplePts(a.rt) * 0.3 - impactPts(b.rt) - grapplePts(b.rt) * 0.3) / 22;
+  const dmgA = a.state.damage.HEAD + a.state.damage.BODY * 0.6 + a.state.damage.LEG * 0.4;
+  const dmgB = b.state.damage.HEAD + b.state.damage.BODY * 0.6 + b.state.damage.LEG * 0.4;
+  let l = logit(clamp(ctx.preProbA, 0.03, 0.97));
+  l += done * (0.7 + progress * 1.6);
+  l += cur * (0.35 + progress * 0.5);
+  l += (dmgB - dmgA) / 55;
+  l += (a.state.stamina - b.state.stamina) / 110;
+  l += (b.cut - a.cut) * 0.12;
+  return Math.round(clamp(1 / (1 + Math.exp(-l)), 0.04, 0.96) * 1000) / 1000;
+}
+
+/** 이 국면이 관중 열기에 준 변화 */
+function phaseHeat(phase: FightPhase, logs: TurnLog[], dur: number): number {
+  const landed = logs.filter((l) => l.landed && (l.action === 'STRIKE' || l.action === 'POWER_STRIKE' || l.action === 'KICK' || l.action === 'GROUND_AND_POUND' || l.action === 'KNOCKDOWN')).length;
+  const keys = logs.filter((l) => l.isKeyMoment).length;
+  const kd = logs.filter((l) => l.action === 'KNOCKDOWN').length;
+  const sub = logs.filter((l) => l.action === 'SUBMISSION_ESCAPE' && l.isKeyMoment).length;
+  let h = landed * 0.9 + keys * 2.5 + kd * 8 + sub * 4;
+  if (phase === 'RANGE_FEINT') h -= 1.2 + dur / 30;
+  if (phase === 'GROUND_BATTLE' && landed === 0 && !sub) h -= 1 + dur / 40;
+  if (phase === 'CAGE_CLINCH' && landed === 0) h -= 0.8 + dur / 45;
+  if (phase === 'TAKEDOWN_SCRAMBLE') h += logs.some((l) => l.landed) ? 1.5 : 0.3;
+  return Math.round(h * 10) / 10;
+}
+
+// ─────────────────────────────────────────────────────────────
+// 라운드 채점 (부심 3명, 10-Point Must, Damage > Control)
+// ─────────────────────────────────────────────────────────────
+
+/** 부심 성향: 데미지 중시 / 균형 / 레슬링·컨트롤 후한 편 */
 const JUDGE_BIAS: Record<1 | 2 | 3, { strike: number; grapple: number }> = {
-  1: { strike: 1.15, grapple: 0.9 }, // 타격 중시
+  1: { strike: 1.12, grapple: 0.8 },
   2: { strike: 1.0, grapple: 1.0 },
-  3: { strike: 0.9, grapple: 1.15 }, // 레슬링/컨트롤 중시
+  3: { strike: 0.92, grapple: 1.3 },
 };
 
-function scoreRound(ctx: Ctx, aStrikePts: number, bStrikePts: number): RoundScore[] {
+function scoreRound(ctx: Ctx): RoundScore[] {
   const { rng, a, b, round } = ctx;
   const scores: RoundScore[] = [];
-  const aGrapple = a.roundPts - aStrikePts;
-  const bGrapple = b.roundPts - bStrikePts;
-
+  const ia = impactPts(a.rt);
+  const ib = impactPts(b.rt);
+  const ga = grapplePts(a.rt);
+  const gb = grapplePts(b.rt);
   for (const judge of [1, 2, 3] as const) {
     const bias = JUDGE_BIAS[judge];
-    const pa = (aStrikePts * bias.strike + aGrapple * bias.grapple) * (1 + rng.gaussian(0, 0.08));
-    const pb = (bStrikePts * bias.strike + bGrapple * bias.grapple) * (1 + rng.gaussian(0, 0.08));
+    const pa = (ia * bias.strike + ga * bias.grapple) * (1 + rng.gaussian(0, 0.16)) + rng.gaussian(0, 1.2);
+    const pb = (ib * bias.strike + gb * bias.grapple) * (1 + rng.gaussian(0, 0.16)) + rng.gaussian(0, 1.2);
     const diff = pa - pb;
     let sa = 10;
     let sb = 10;
     if (Math.abs(diff) >= 0.5) {
       const winnerA = diff > 0;
-      const kd = winnerA ? a.roundKnockdowns : b.roundKnockdowns;
-      const loserKd = winnerA ? b.roundKnockdowns : a.roundKnockdowns;
-      const dominant = (kd >= 2 && loserKd === 0) || (kd >= 1 && Math.abs(diff) > 35) || Math.abs(diff) > 55;
+      const kd = winnerA ? a.rt.kd : b.rt.kd;
+      const loserKd = winnerA ? b.rt.kd : a.rt.kd;
+      const wi = winnerA ? ia : ib;
+      const li = winnerA ? ib : ia;
+      // 10-8: 압도(다운 2회, 다운 + 큰 데미지 차, 일방적 데미지)
+      const dominant = (kd >= 2 && loserKd === 0) || (kd >= 1 && wi - li > 45 && wi > li * 3) || (wi - li > 75 && wi > li * 4);
       if (winnerA) sb = dominant ? 8 : 9;
       else sa = dominant ? 8 : 9;
     }
@@ -953,9 +1208,11 @@ function calcQuality(ctx: Ctx, totalSec: number, isComeback: boolean): number {
   q += Math.min(12, ctx.subDangers * 4);
   q += Math.min(8, ctx.bigStrikes * 1.5);
   q += Math.min(9, ctx.leadChanges * 4.5);
+  q += Math.min(6, (a.cut + b.cut) * 1.5);
+  if (ctx.surges.length) q += 3;
   if (isComeback) q += 15;
   if (finish) {
-    q += 14;
+    q += ctx.doctorStop ? 6 : 14;
     if (ctx.round >= 3) q += 4; // 후반 피니시는 드라마틱
   } else {
     // 일방적인 판정은 감점
@@ -975,9 +1232,13 @@ function calcQuality(ctx: Ctx, totalSec: number, isComeback: boolean): number {
 
 export interface SimulateOptions {
   seed: number;
-  /** 전체 턴 로그를 결과에 포함 (실시간 중계 연출용) */
+  /** 전체 국면 로그를 결과에 포함 (실시간 중계 연출용) */
   keepTurnLogs?: boolean;
+  /** 프로모터 즉석 피니시 보너스: 이 라운드부터 두 선수의 공격성·피니시 본능 상승 (이전 라운드는 그대로 재현됨) */
+  finishBonusFromRound?: number;
 }
+
+const STAT_COMPARE_SCALE = 0.95;
 
 /** 경기 하나를 시뮬레이션합니다. bout.fighterAId / fighterBId 순서대로 a, b를 넘겨주세요 */
 export function simulateFight(
@@ -987,6 +1248,7 @@ export function simulateFight(
   options: SimulateOptions,
 ): FightResult {
   const rng = createRng(options.seed);
+  const pre = 1 / (1 + Math.exp(-(overallRating(fighterA.stats) - overallRating(fighterB.stats)) * STAT_COMPARE_SCALE - (STYLE_MATCHUP[fighterA.style][fighterB.style] * 0.25)));
   const ctx: Ctx = {
     rng,
     a: newCombatant(rng, fighterA, fighterB, bout),
@@ -998,6 +1260,10 @@ export function simulateFight(
     clinchHolder: null,
     round: 1,
     turn: 0,
+    clock: SIM_CONFIG.roundSec,
+    phaseStart: 0,
+    beatOff: 0,
+    beatLen: 1,
     clinchTurns: 0,
     logs: [],
     moments: [],
@@ -1006,35 +1272,59 @@ export function simulateFight(
     bigStrikes: 0,
     leadChanges: 0,
     roundWinners: [],
+    preProbA: Math.round(pre * 1000) / 1000,
+    judgeTotals: [],
+    deductions: [],
+    surges: [],
+    doctorStop: false,
   };
   const { a, b } = ctx;
   const scorecards: RoundScore[] = [];
+  const bonusFrom = options.finishBonusFromRound;
 
   for (ctx.round = 1; ctx.round <= bout.rounds; ctx.round++) {
     ctx.position = 'STANDING';
     ctx.top = null;
     ctx.passed = false;
     ctx.clinchHolder = null;
+    ctx.clock = SIM_CONFIG.roundSec;
+    ctx.turn = 0;
     a.roundPts = b.roundPts = 0;
     a.roundDeduction = b.roundDeduction = 0;
     a.roundKnockdowns = b.roundKnockdowns = 0;
     a.roundTakedowns = b.roundTakedowns = 0;
+    a.rt = emptyTally();
+    b.rt = emptyTally();
+    if (bonusFrom !== undefined && ctx.round >= bonusFrom) a.bonus = b.bonus = true;
     const aStrikeStart = a.line.significantStrikesLanded;
     const bStrikeStart = b.line.significantStrikesLanded;
-    const aDmgStart = b.state.damage.HEAD + b.state.damage.BODY + b.state.damage.LEG;
-    const bDmgStart = a.state.damage.HEAD + a.state.damage.BODY + a.state.damage.LEG;
 
-    for (ctx.turn = 1; ctx.turn <= SIM_CONFIG.turnsPerRound; ctx.turn++) {
-      runTurn(ctx);
-      if (ctx.finish) break;
+    while (ctx.clock > 0 && !ctx.finish) {
+      const from = ctx.logs.length;
+      const { phase, dur } = runPhase(ctx);
+      if (ctx.logs.length === from) log(ctx, null, 'IDLE', '양 선수 자세를 가다듬음');
+      const fin = ctx.finish as Finish | null;
+      const used = fin ? Math.max(1, fin.elapsedSec - ctx.phaseStart) : Math.max(1, dur);
+      drain(ctx, a, 0.6 * (used / 15));
+      drain(ctx, b, 0.6 * (used / 15));
+      ctx.clock = fin ? SIM_CONFIG.roundSec - fin.elapsedSec : Math.max(0, ctx.clock - used);
+      const phaseLogs = ctx.logs.slice(from);
+      for (const l of phaseLogs) {
+        l.phase = phase;
+        l.highlight = phase !== 'RANGE_FEINT' && (l.isKeyMoment || l.landed || l.action === 'SUBMISSION_ATTEMPT' || l.action === 'TAKEDOWN_ATTEMPT' || l.action === 'SWEEP' || l.action === 'TAKEDOWN_DEFENDED');
+      }
+      const last = phaseLogs[phaseLogs.length - 1];
+      last.durationSec = Math.round(used);
+      last.snap = { clock: ctx.clock, a: liveStats(a), b: liveStats(b), probA: liveProbA(ctx), heat: phaseHeat(phase, phaseLogs, used) + (fin ? 20 : 0) };
     }
     if (ctx.finish) break;
 
-    // 채점: 타격 점수(가한 데미지 + 유효타 수)와 그 외(레슬링·컨트롤·서브미션) 분리
-    const aStrikePts = b.state.damage.HEAD + b.state.damage.BODY + b.state.damage.LEG - aDmgStart + (a.line.significantStrikesLanded - aStrikeStart) * 0.3;
-    const bStrikePts = a.state.damage.HEAD + a.state.damage.BODY + a.state.damage.LEG - bDmgStart + (b.line.significantStrikesLanded - bStrikeStart) * 0.3;
-    const roundScores = scoreRound(ctx, aStrikePts, bStrikePts);
+    const roundScores = scoreRound(ctx);
     scorecards.push(...roundScores);
+    ctx.judgeTotals = ([1, 2, 3] as const).map((j) => {
+      const cards = scorecards.filter((s) => s.judge === j);
+      return [cards.reduce((t, s) => t + s.scoreA, 0), cards.reduce((t, s) => t + s.scoreB, 0)] as [number, number];
+    });
 
     const aJ = roundScores.filter((s) => s.scoreA > s.scoreB).length;
     const bJ = roundScores.filter((s) => s.scoreB > s.scoreA).length;
@@ -1047,9 +1337,10 @@ export function simulateFight(
     if (b.roundsWon > a.roundsWon) a.wasBehind = true;
     if (a.roundsWon > b.roundsWon) b.wasBehind = true;
 
+    const cards = roundScores.map((s) => `${s.scoreA}-${s.scoreB}`).join(', ');
     const roundSummary = roundWinner
-      ? `${ctx.round}라운드 종료: ${roundWinner.name} 우세 (유효타 ${a.line.significantStrikesLanded - aStrikeStart}-${b.line.significantStrikesLanded - bStrikeStart})`
-      : `${ctx.round}라운드 종료: 박빙`;
+      ? `${ctx.round}라운드 종료: ${roundWinner.name} 우세 (유효타 ${a.line.significantStrikesLanded - aStrikeStart}-${b.line.significantStrikesLanded - bStrikeStart}, 채점 ${cards})`
+      : `${ctx.round}라운드 종료: 박빙 (채점 ${cards})`;
     ctx.moments.push({
       round: ctx.round,
       elapsedSec: 300,
@@ -1057,6 +1348,47 @@ export function simulateFight(
       fighterId: (roundWinner ?? a).f.id,
       description: roundSummary,
     });
+
+    // 라운드 사이: 닥터 체크 (심한 출혈)
+    for (const c of [a, b]) {
+      if (ctx.finish || c.cut < 2) continue;
+      const pStop = c.cut >= 3 ? clamp(0.3 + c.state.damage.HEAD / 300 - (c.st.heart - 50) / 400, 0.2, 0.75) : 0.1;
+      if (!rng.chance(pStop)) continue;
+      const w = opp(ctx, c);
+      ctx.doctorStop = true;
+      ctx.finish = { winner: w, loser: c, method: 'KO_TKO', detail: '닥터 스톱', elapsedSec: 300 };
+      ctx.phaseStart = 300;
+      ctx.beatOff = 0;
+      log(ctx, w, 'IDLE', `닥터가 ${c.name}의 출혈을 확인하고 경기를 중단시킴!`, { key: true });
+      ctx.logs[ctx.logs.length - 1].highlight = true;
+      ctx.logs[ctx.logs.length - 1].phase = 'RANGE_FEINT';
+      ctx.logs[ctx.logs.length - 1].durationSec = 1;
+      ctx.logs[ctx.logs.length - 1].snap = { clock: 0, a: liveStats(a), b: liveStats(b), probA: w === a ? 1 : 0, heat: 6 };
+      moment(ctx, 'FINISH', w, `${ctx.round}라운드 종료 후 닥터 스톱: ${c.name}의 출혈이 심해 ${w.name}의 TKO 승`, 300);
+    }
+    if (ctx.finish) break;
+
+    // 세컨드 작전 지시: 점수 열세인 선수의 승부수 (fightIQ·적응력·규율이 높을수록 실행력이 좋음)
+    for (const c of [a, b]) c.surge = false;
+    if (ctx.round < bout.rounds) {
+      const behind = (c: Combatant) => ctx.judgeTotals.filter(([x, y]) => (c === a ? x < y : y < x)).length >= 2;
+      for (const c of [a, b]) {
+        if (!behind(c)) continue;
+        const brain = (c.st.fightIQ + c.st.adaptability + c.st.discipline) / 3;
+        const urgency = ctx.round >= bout.rounds - 1 ? 0.2 : 0;
+        if (rng.chance(clamp(0.12 + (brain - 50) / 140 + urgency, 0.06, 0.75))) {
+          c.surge = true;
+          ctx.surges.push({ fighterId: c.f.id, round: ctx.round + 1 });
+          ctx.moments.push({
+            round: ctx.round,
+            elapsedSec: 300,
+            type: 'DESPERATION_SURGE',
+            fighterId: c.f.id,
+            description: `${c.name} 코너의 승부수: "지금 이대로면 진다, 압박해서 끝내!" ${ctx.round + 1}라운드 전진 압박 지시`,
+          });
+        }
+      }
+    }
 
     // 라운드 사이 회복
     for (const c of [a, b]) {
@@ -1082,10 +1414,7 @@ export function simulateFight(
     method = ctx.finish.method;
     methodDetail = ctx.finish.detail;
   } else {
-    const judgeTotals = ([1, 2, 3] as const).map((j) => {
-      const cards = scorecards.filter((s) => s.judge === j);
-      return [cards.reduce((t, s) => t + s.scoreA, 0), cards.reduce((t, s) => t + s.scoreB, 0)] as const;
-    });
+    const judgeTotals = ctx.judgeTotals;
     const aVotes = judgeTotals.filter(([x, y]) => x > y).length;
     const bVotes = judgeTotals.filter(([x, y]) => y > x).length;
     const draws = 3 - aVotes - bVotes;
@@ -1145,6 +1474,11 @@ export function simulateFight(
     keyMoments: ctx.moments,
     turnLogs: options.keepTurnLogs ? ctx.logs : undefined,
     seed: options.seed,
+    preFightProbA: ctx.preProbA,
+    ...(ctx.doctorStop ? { stoppage: 'TKO_DOCTOR_STOPPAGE' as const } : {}),
+    ...(ctx.deductions.length ? { deductions: ctx.deductions } : {}),
+    ...(ctx.surges.length ? { surges: ctx.surges } : {}),
+    ...(bonusFrom !== undefined ? { finishBonusFromRound: bonusFrom } : {}),
   };
 }
 
@@ -1178,10 +1512,17 @@ export function simulateEvent(
     const fa = fighters[bout.fighterAId];
     const fb = fighters[bout.fighterBId];
     if (!fa || !fb) throw new Error(`경기 ${bout.id}: 선수 정보를 찾을 수 없습니다`);
-    const result = simulateFight(bout, fa, fb, { seed: deriveSeed(seed, `${event.id}:${bout.id}`), keepTurnLogs: options.keepTurnLogs });
+    const result = simulateFight(bout, fa, fb, { seed: boutSeed(seed, event.id, bout.id), keepTurnLogs: options.keepTurnLogs });
     return { ...bout, result, status: 'COMPLETED' as const };
   });
+  return pickEventBonuses(done, fighters);
+}
 
+/** 대회 시드에서 경기별 시드 (재시뮬레이션 시 같은 경기를 그대로 재현) */
+export const boutSeed = (eventSeed: number, eventId: ID, boutId: ID) => deriveSeed(eventSeed, `${eventId}:${boutId}`);
+
+/** FOTN(최고 퀄리티 ≥ 80) 1경기, POTN(인상적인 피니시) 최대 2경기 선정 */
+export function pickEventBonuses(done: Bout[], fighters: Record<ID, Fighter>): EventSimulation {
   const completed = done.filter((bt) => bt.result);
   const best = [...completed].sort((x, y) => y.result!.qualityScore - x.result!.qualityScore)[0];
   const fotn = best && best.result!.qualityScore >= SIM_CONFIG.fotnQuality ? best.id : null;

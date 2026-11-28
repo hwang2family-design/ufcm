@@ -19,7 +19,8 @@ import { announceEvent, cancelEvent, clearBout, createEvent, mediaBrawlers, runM
 import { advanceWeek } from '../game/weekly';
 import { chooseInboxOption, markAllRead, markRead } from '../game/inbox';
 import { scoutFighter, signFighter } from '../game/signing';
-import { fillTemplateCommentary, finalizeFightNight, setBoutCommentary, startFightNight } from '../game/fightNight';
+import { submitNegotiation, type NegotiationMode, type NegotiationOffer } from '../game/negotiation';
+import { declareFinishBonus, fillTemplateCommentary, finalizeFightNight, setBoutCommentary, startFightNight } from '../game/fightNight';
 import { parseRoster } from '../data/roster';
 import { migrateGameState } from '../game/migrate';
 import type { AiStatus } from '../ai/protocol';
@@ -112,6 +113,14 @@ interface GameStore {
   // 파이트 나이트
   startFightNight(eventId: ID): void;
   finalizeFightNight(eventId: ID): void;
+  /** 계약 협상 테이블 (재계약·FA 영입) */
+  negotiationTable: { fighterId: ID; mode: NegotiationMode } | null;
+  openNegotiation(fighterId: ID, mode: NegotiationMode): void;
+  closeNegotiation(): void;
+  /** 제시안 제출. 결과 문구를 반환 (모달에 표시) */
+  submitOffer(offer: NegotiationOffer): { accepted: boolean; ended: boolean; message: string } | null;
+  /** 생중계 중 [+$50,000 즉석 피니시 보너스 선언] */
+  declareFinishBonus(eventId: ID, boutId: ID, fromRound: number): void;
   setSpeed(ms: number): void;
 }
 
@@ -149,6 +158,7 @@ export const useGameStore = create<GameStore>()(
         mediaDraft: null,
         mediaError: null,
         commentaryJobs: {},
+        negotiationTable: null,
         commentaryErrors: {},
 
         checkAi: async () => {
@@ -335,6 +345,31 @@ export const useGameStore = create<GameStore>()(
           if (ai) get().ensureCommentary(eventId);
         },
         finalizeFightNight: (e) => run((g) => finalizeFightNight(g, e), '대회 정산이 완료되었습니다'),
+        openNegotiation: (fighterId, mode) => set({ negotiationTable: { fighterId, mode } }),
+        closeNegotiation: () => set({ negotiationTable: null }),
+        submitOffer: (offer) => {
+          const g = get().game;
+          const t = get().negotiationTable;
+          if (!g || !t) return null;
+          try {
+            const r = submitNegotiation(g, t.fighterId, offer, t.mode);
+            set({ game: r.state });
+            pushToast(r.accepted ? 'info' : 'error', r.message);
+            return { accepted: r.accepted, ended: r.ended, message: r.message };
+          } catch (e) {
+            const message = e instanceof Error ? e.message : String(e);
+            pushToast('error', message);
+            return { accepted: false, ended: false, message };
+          }
+        },
+        declareFinishBonus: (eventId, boutId, fromRound) => {
+          const ai = get().aiActive();
+          run((g) => declareFinishBonus(g, eventId, boutId, fromRound, { withTemplateCommentary: !ai }), '백스테이지에서 즉석 피니시 보너스 $50,000를 선언했습니다! 선수들이 더 공격적으로 나섭니다');
+          if (ai) {
+            set((st) => ({ commentaryJobs: Object.fromEntries(Object.entries(st.commentaryJobs).filter(([id]) => !st.game?.upcomingEvents.find((e) => e.id === eventId)?.liveFinishBonus?.coveredBoutIds.includes(id))) }));
+            get().ensureCommentary(eventId);
+          }
+        },
         setSpeed: (ms) => run((g) => ({ ...g, settings: { ...g.settings, simulationSpeedMs: ms } })),
       };
     },

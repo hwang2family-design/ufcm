@@ -29,6 +29,12 @@ import { weeklyTraining } from '../src/engine/careerEngine';
 import { createRng } from '../src/engine/rng';
 import { STANCE_INFO } from '../src/game/narrativeTemplates';
 import { overallRating } from '../src/engine/stats';
+import { declareFinishBonus, finalizeFightNight } from '../src/game/fightNight';
+import { americanOdds, arenaMomentum } from '../src/game/broadcast';
+import { ARCHETYPE_INFO, classifyMatchup, matchupThreats } from '../src/game/archetypes';
+import { negotiationAsk, negotiationSatisfaction, settleMainCardGuarantees, submitNegotiation } from '../src/game/negotiation';
+import { faceoffTension, inFightWeek, pendingIncidentCards, WEIGH_IN_KO, weighInStatus } from '../src/game/fightWeek';
+import { chooseInboxOption } from '../src/game/inbox';
 import type { FightHistoryEntry, GameState, MediaStance, TrainingFocus } from '../src/types/game';
 
 let checks = 0;
@@ -580,6 +586,176 @@ for (const roster of ['ufc-lw', 'ufa-fictional'] as const) {
   ok(awd.awards.length === 1 && awd.awards[0].entries.length === 4, '53주차 어워드 기록');
   ok(awd.fighters[p1.id].popularity === Math.min(100, popBefore + 5) && Math.abs(awd.promotion.prestige - Math.min(100, prestigeBefore + 2)) < 0.01, '수상자 인기도 +5, 평판 +2');
   ok(awd.news.some((n) => n.category === 'AWARDS') && awd.inbox.some((x) => x.category === 'AWARDS'), '어워드 뉴스·받은편지함 공지');
+}
+
+// ─── 7. 국면 엔진 생중계·즉석 보너스·아키타입·협상 테이블·파이트 위크 ───────────
+{
+  // 7-1. 라이브 배당률 표기
+  ok(americanOdds(220 / 320) === '-220' && americanOdds(100 / 290) === '+190', `배당률 표기 (${americanOdds(220 / 320)}, ${americanOdds(100 / 290)})`);
+
+  // 7-2. 대회 생중계 + 즉석 피니시 보너스
+  let g = createNewGame(301, loadBuiltinRoster('ufc-lw'));
+  g = bookCard(g);
+  const ev0 = activeEvent(g)!;
+  g = announceEvent(g, ev0.id);
+  while (g.currentWeek < ev0.week) g = nextWeek(g);
+  g = startFightNight(g, ev0.id);
+  const live = findEvent(g, ev0.id)!;
+  const mains = live.bouts.filter((b) => b.result && b.slot !== 'PRELIM').sort((a, b) => b.order - a.order);
+  const prelims = live.bouts.filter((b) => b.result && b.slot === 'PRELIM');
+  const mom = arenaMomentum(live.hype.total, prelims, mains, 0, 10);
+  ok(mom.now >= 0 && mom.now <= 100 && mom.lowInBout <= mom.now + 100, `관중 열기 범위 (${mom.now})`);
+  ok(mains.every((b) => b.result!.turnLogs!.some((l) => l.snap) && b.result!.preFightProbA !== undefined), '메인 카드 국면 스냅샷·오프닝 배당');
+  const first = mains[0];
+  const before = JSON.stringify(first.result!.turnLogs!.filter((l) => l.round < 2));
+  const lb = declareFinishBonus(g, live.id, first.id, 2);
+  const lbEv = findEvent(lb, live.id)!;
+  const after = lbEv.bouts.find((b) => b.id === first.id)!;
+  ok(lbEv.liveFinishBonus && lbEv.liveFinishBonus.coveredBoutIds.length >= mains.length - 1, `즉석 보너스 적용 경기 ${lbEv.liveFinishBonus?.coveredBoutIds.length}`);
+  if (first.result!.endRound >= 2) ok(JSON.stringify(after.result!.turnLogs!.filter((l) => l.round < 2)) === before, '이미 본 라운드는 그대로 재현');
+  ok(lbEv.bouts.filter((b) => lbEv.liveFinishBonus!.coveredBoutIds.includes(b.id)).every((b) => b.commentary), '보너스 경기 템플릿 중계 재생성');
+  let twice = false;
+  try {
+    declareFinishBonus(lb, live.id, first.id, 2);
+  } catch {
+    twice = true;
+  }
+  ok(twice, '즉석 보너스는 대회당 1회');
+  const fundsBefore = lb.promotion.funds;
+  const fin = finalizeFightNight(lb, live.id);
+  const bonusLedger = fin.ledger.filter((l) => l.description.includes('즉석 피니시 보너스'));
+  const finishes = lbEv.bouts.filter((b) => lbEv.liveFinishBonus!.coveredBoutIds.includes(b.id) && (b.result?.method === 'KO_TKO' || b.result?.method === 'SUBMISSION')).length;
+  ok(bonusLedger.length === finishes && bonusLedger.every((l) => l.amount === -50_000), `피니시 ${finishes}건 → 보너스 지급 ${bonusLedger.length}건`);
+  ok(Number.isFinite(fin.promotion.funds - fundsBefore), '정산 완료');
+
+  // 7-3. 매치업 아키타입 & 상성 위험
+  const m = createNewGame(302, loadBuiltinRoster('ufc-lw'));
+  const ranked = rankedList(m);
+  const champ = ranked.find((f) => f.rank === 0)!;
+  const top = ranked.filter((f) => f.rank !== null && f.rank >= 1 && f.rank <= 4);
+  ok(classifyMatchup(champ, top[0]).archetype === 'TITLE_FIGHT', '챔피언전 = 타이틀전');
+  const [x1, x2] = [structuredClone(top[0]), structuredClone(top[1])];
+  x1.record.streak = 3;
+  x2.record.streak = 2;
+  x1.rivalries[x2.id] = 0;
+  x2.rivalries[x1.id] = 0;
+  ok(classifyMatchup(x1, x2).archetype === 'TITLE_ELIMINATOR', '연승 중 톱4끼리 = 도전자 결정전');
+  x1.rivalries[x2.id] = 75;
+  ok(classifyMatchup(x1, x2).archetype === 'GRUDGE_MATCH', '라이벌리 60+ = 악연 매치');
+  const c1 = structuredClone(ranked.find((f) => f.rank === 6)!);
+  const c2 = structuredClone(ranked.find((f) => f.rank === 8)!);
+  c1.record.streak = -1;
+  c2.record.streak = -2;
+  c1.rivalries[c2.id] = 0;
+  c2.rivalries[c1.id] = 0;
+  ok(classifyMatchup(c1, c2).archetype === 'CROSSROADS_FIGHT', '직전 패배 상위 랭커끼리 = 갈림길');
+  const vet = structuredClone(ranked.find((f) => f.rank === 13)!);
+  vet.age = Math.max(vet.age, 32);
+  const riser = structuredClone(Object.values(m.fighters).find((f) => f.rank === null && f.status === 'ACTIVE')!);
+  riser.record.streak = 4;
+  riser.rivalries[vet.id] = 0;
+  vet.rivalries[riser.id] = 0;
+  ok(classifyMatchup(riser, vet).archetype === 'GATEKEEPER_TEST', '3연승+ 신예 vs 10~15위 베테랑 = 게이트키퍼');
+  const boxer = Object.values(m.fighters).find((f) => f.origin === 'CROSSOVER_BOXING');
+  if (boxer) {
+    const b2 = structuredClone(boxer);
+    b2.stats.grappling.takedownDefense = 4;
+    const wrestler = structuredClone([...Object.values(m.fighters)].sort((p, q) => q.stats.grappling.takedownOffense - p.stats.grappling.takedownOffense)[0]);
+    wrestler.stats.grappling.takedownOffense = Math.max(wrestler.stats.grappling.takedownOffense, 15);
+    const th = matchupThreats(b2, wrestler);
+    ok(th.some((t) => t.kind === 'TAKEDOWN' && t.victimId === b2.id), `크로스오버 복서 상성 경고 (${th.map((t) => t.text).join(', ')})`);
+  }
+  // 보호 육성 추천은 상성 위험 대진을 내지 않음
+  let mm = applyScheduleRecommendation(m);
+  const mev = mm.upcomingEvents[0];
+  for (const order of [2, 5, 7]) {
+    for (const r of recommendMatches(mm, mev.id, order)) {
+      ok(r.archetype === null || ARCHETYPE_INFO[r.archetype] !== undefined, '추천 아키타입');
+      if (r.kind === 'PROTECT') ok(r.threats.length === 0 || !matchupThreats(mm.fighters[r.aId], mm.fighters[r.bId]).some((t) => t.victimId === r.aId), '보호 육성: 보호 대상 상성 위험 없음');
+    }
+  }
+  mm = autoFillCard(mm, mev.id, 'PROSPECTS').state;
+  ok(findEvent(mm, mev.id)!.bouts.length > 0, '아키타입 반영 자동 편성');
+
+  // 7-4. 계약 협상 테이블
+  let n = createNewGame(303, loadBuiltinRoster('ufc-lw'));
+  const target = rankedList(n).find((f) => f.rank !== null && f.rank >= 3)!;
+  n.fighters[target.id].contract.fightsRemaining = 0;
+  n = structuredClone(n);
+  startPendingNegotiations(n);
+  const nf = n.fighters[target.id];
+  ok(nf.status === 'NEGOTIATING', '계약 소진 → 협상 중');
+  const ask = negotiationAsk(n, nf, 'RENEWAL');
+  const low = negotiationSatisfaction(n, nf, { ...ask, fightMoney: ask.fightMoney * 0.7, winBonus: ask.winBonus * 0.7 }, 'RENEWAL');
+  const mid = negotiationSatisfaction(n, nf, ask, 'RENEWAL');
+  const high = negotiationSatisfaction(n, nf, { ...ask, fightMoney: ask.fightMoney * 1.3, winBonus: ask.winBonus * 1.3 }, 'RENEWAL');
+  ok(low.chance < mid.chance && mid.chance < high.chance, `만족도 단조 증가 (${low.gauge} < ${mid.gauge} < ${high.gauge})`);
+  const lessGuarantee = negotiationSatisfaction(n, nf, { ...ask, mainCardGuarantee: 0 }, 'RENEWAL');
+  if (ask.mainCardGuarantee > 0) ok(lessGuarantee.chance < mid.chance, '메인 카드 보장 축소 시 만족도 하락');
+  // 거절만 나오는 조건으로 3번 → FA
+  let fail = n;
+  let ended = false;
+  for (let i = 0; i < 3 && !ended; i++) {
+    const r = submitNegotiation(fail, target.id, { fightMoney: 1000, winBonus: 1000, ppvSharePercent: 0, mainCardGuarantee: 0 }, 'RENEWAL');
+    ok(!r.accepted, '헐값 제시는 거절');
+    fail = r.state;
+    ended = r.ended;
+  }
+  ok(ended && fail.fighters[target.id].status === 'FREE_AGENT', '3회 결렬 → FA 시장행');
+  ok(fail.inbox.some((x) => x.resolvedChoiceId === 'negotiation_failed'), '협상 메일 결렬 처리 (필수 응답 해제)');
+  // 후한 조건 → 타결
+  let deal = n;
+  let accepted = false;
+  for (let i = 0; i < 3 && !accepted; i++) {
+    const r = submitNegotiation(deal, target.id, { ...ask, fightMoney: ask.fightMoney * 1.6, winBonus: ask.winBonus * 1.6, ppvSharePercent: ask.ppvSharePercent + 3, mainCardGuarantee: 4 }, 'RENEWAL');
+    deal = r.state;
+    accepted = r.accepted;
+  }
+  ok(accepted && deal.fighters[target.id].status !== 'NEGOTIATING' && deal.fighters[target.id].contract.mainCardGuarantee === 4, '후한 조건 → 재계약 타결, 메인 카드 보장 4경기');
+  ok(pendingDecisions(deal).every((x) => !x.relatedFighterIds.includes(target.id)), '타결 후 협상 메일 해제');
+  // 메인 카드 보장 위반
+  const gs = structuredClone(deal);
+  const morale0 = gs.fighters[target.id].morale;
+  settleMainCardGuarantees(gs, [{ slot: 'PRELIM', fighterAId: target.id, fighterBId: champ.id, status: 'COMPLETED' }], '테스트 대회');
+  ok(gs.fighters[target.id].morale === Math.max(0, morale0 - 8) && gs.inbox[0].title.includes('메인 카드 보장'), '보장 선수 프릴림 배정 → 사기 -8·항의');
+  settleMainCardGuarantees(gs, [{ slot: 'MAIN_CARD', fighterAId: target.id, fighterBId: champ.id, status: 'COMPLETED' }], '테스트 대회');
+  ok(gs.fighters[target.id].contract.mainCardGuarantee === 3, '메인 카드 출전 시 보장 1경기 차감');
+  // FA 영입 협상
+  const fa = n.freeAgentIds.map((id) => n.fighters[id]).find((f) => f.contract.signingBonus <= n.promotion.funds)!;
+  let sg = n;
+  let signed = false;
+  for (let i = 0; i < 3 && !signed; i++) {
+    const r = submitNegotiation(sg, fa.id, { ...negotiationAsk(sg, fa, 'FREE_AGENT'), fightMoney: fa.contract.fightMoney * 1.5, winBonus: fa.contract.winBonus * 1.5, mainCardGuarantee: 4 }, 'FREE_AGENT');
+    sg = r.state;
+    signed = r.accepted;
+  }
+  ok(signed && sg.fighters[fa.id].status === 'ACTIVE' && !sg.freeAgentIds.includes(fa.id), `FA 협상 영입 (${fa.nameKo})`);
+
+  // 7-5. 파이트 위크 스테이지
+  let w = createNewGame(304, loadBuiltinRoster('ufc-lw'));
+  w = bookCard(w);
+  const wev = activeEvent(w)!;
+  w = announceEvent(w, wev.id);
+  let found = false;
+  for (let seed = 0; seed < 30 && !found; seed++) {
+    let t = structuredClone(w);
+    t.rngSeed = 1000 + seed;
+    while (t.currentWeek < wev.week - 1) t = nextWeek(t);
+    const te = findEvent(t, wev.id)!;
+    ok(inFightWeek(t, te), '대회 1주 전 = 파이트 위크');
+    const st = te.bouts.map((b) => weighInStatus(te, b, b.fighterAId, true));
+    ok(st.every((x) => x in WEIGH_IN_KO), '계체 현황 표시');
+    ok(te.bouts.every((b) => faceoffTension(t, te, b).value >= 0 && faceoffTension(t, te, b).value <= 100), '페이스오프 긴장도 범위');
+    const cards = pendingIncidentCards(t, te);
+    if (!cards.length) continue;
+    found = true;
+    const card = cards[0];
+    ok(card.message && card.replacements.length >= 1 && card.replacements.length <= 3, `돌발 카드: 대체 후보 ${card.replacements.length}명`);
+    const chosen = chooseInboxOption(t, card.message!.id, (card.replacements[0] ?? card.others[0]).id);
+    ok(findEvent(chosen, wev.id)!.incidents.find((i) => i.id === card.incident.id)!.resolution !== 'PENDING', '스테이지 카드에서 즉시 교체 → 돌발 해결');
+  }
+  ok(found, '파이트 위크 돌발 상황 표본');
+  console.log(`  즉석 보너스: 적용 ${lbEv.liveFinishBonus!.coveredBoutIds.length}경기, 피니시 ${finishes}건 · 협상 만족도 ${low.gauge}/${mid.gauge}/${high.gauge}%`);
 }
 
 console.log(`✓ 템플릿 모드 시스템 검사 ${checks}개 통과`);

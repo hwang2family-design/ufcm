@@ -4,7 +4,7 @@
  */
 import { loadBuiltinRoster } from '../src/data/roster';
 import { DEFAULT_VENUES } from '../src/data/venues';
-import { simulateEvent, simulateFight } from '../src/engine/matchSimulator';
+import { grapplePts, impactPts, SIM_CONFIG, simulateEvent, simulateFight } from '../src/engine/matchSimulator';
 import { calculateEventHype, concludeEvent, slotWeight, TIER_CARD } from '../src/engine/financeEngine';
 import { slotForOrder } from '../src/game/eventPlanner';
 import { createRng, deriveSeed } from '../src/engine/rng';
@@ -27,6 +27,32 @@ const ids = Object.keys(base);
   assert(JSON.stringify(r1) === JSON.stringify(r2), '같은 시드는 같은 결과를 내야 합니다');
 }
 
+// 1-1. 채점 기준: 데미지 > 컨트롤 (데미지 없는 4분 컨트롤 + 테이크다운 1회 < 유효타 8개)
+{
+  const zero = { head: 0, body: 0, leg: 0, dmg: 0, kd: 0, deepSub: 0, td: 0, ctrl: 0 };
+  const striker = { ...zero, head: 5, body: 2, leg: 1, dmg: 18 };
+  const blanket = { ...zero, td: 1, ctrl: 240 };
+  assert(impactPts(striker) + grapplePts(striker) > impactPts(blanket) + grapplePts(blanket) * 1.3, '무의미한 컨트롤은 유효 데미지를 이기지 못함 (컨트롤 후한 부심 기준으로도)');
+  const gnp = { ...zero, td: 2, ctrl: 200, head: 6, dmg: 16 };
+  assert(impactPts(gnp) + grapplePts(gnp) > impactPts(striker) + grapplePts(striker), '파운딩 데미지를 동반한 컨트롤은 점수가 됨');
+}
+
+// 1-2. 즉석 피니시 보너스: 적용 라운드 전까지는 경기 기록이 그대로 재현됨
+{
+  const bout = { id: 'bonus', rounds: 5 as const, isTitleFight: false };
+  let checked = 0;
+  for (let seed = 1; seed < 400 && checked < 30; seed++) {
+    const r0 = simulateFight(bout, base['lw-003'], base['lw-004'], { seed, keepTurnLogs: true });
+    if (r0.endRound < 3) continue;
+    const r1 = simulateFight(bout, base['lw-003'], base['lw-004'], { seed, keepTurnLogs: true, finishBonusFromRound: 3 });
+    const pre = (r: typeof r0) => JSON.stringify(r.turnLogs!.filter((l) => l.round < 3));
+    assert(pre(r0) === pre(r1), '보너스 이전 라운드 기록 동일');
+    assert(r1.finishBonusFromRound === 3, '보너스 라운드 기록');
+    checked++;
+  }
+  assert(checked >= 10, '보너스 재현성 표본');
+}
+
 // 2. 단일 경기 결과 불변 조건
 const rng = createRng(99);
 for (let i = 0; i < 3000; i++) {
@@ -45,7 +71,19 @@ for (let i = 0; i < 3000; i++) {
     assert(r.endRound === rounds && r.endTimeSec === 300, '판정은 마지막 라운드 종료');
   }
   for (const s of r.stats) assert(s.significantStrikesLanded <= s.significantStrikesAttempted, '적중 ≤ 시도');
-  assert(r.turnLogs!.every((t) => t.turn >= 1 && t.turn <= 20), '턴은 1~20');
+  assert(r.turnLogs!.every((t) => t.turn >= 1 && t.elapsedSec >= 0 && t.elapsedSec <= 300), '국면 번호 ≥ 1, 경과 시간 0~300초');
+  {
+    // 국면 스냅샷: 라운드마다 시계가 300 → 0(또는 피니시 시점)으로 줄어듦
+    const snaps = r.turnLogs!.filter((t) => t.snap);
+    assert(snaps.length > 0 && r.turnLogs!.every((t) => t.phase), '모든 기록에 국면, 국면마다 스냅샷');
+    for (let i = 1; i < snaps.length; i++) if (snaps[i].round === snaps[i - 1].round) assert(snaps[i].snap!.clock <= snaps[i - 1].snap!.clock, '시계는 줄어들기만 함');
+    for (const t of r.turnLogs!.filter((x) => x.durationSec !== undefined)) {
+      const [lo, hi] = SIM_CONFIG.phaseSec[t.phase!];
+      assert(t.durationSec! >= 1 && t.durationSec! <= hi, `국면 길이 범위 (${t.phase} ${t.durationSec}s, ${lo}~${hi})`);
+    }
+    assert(snaps.every((t) => t.snap!.probA >= 0 && t.snap!.probA <= 1), '라이브 승률 0~1');
+    if (r.method === 'DECISION' || r.method === 'DRAW') assert(snaps[snaps.length - 1].snap!.clock === 0, '판정 경기는 마지막 라운드 0:00까지');
+  }
   assert(r.keyMoments.some((m) => m.type === 'FINISH'), 'FINISH 키 모먼트 포함');
 }
 

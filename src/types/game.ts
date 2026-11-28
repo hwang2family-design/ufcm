@@ -196,6 +196,16 @@ export interface FighterContract {
   fightsRemaining: number;
   /** 서명 보너스 (영입 시 1회 지급) */
   signingBonus: Money;
+  /** 메인 카드 출전 보장 경기 수 (남은 보장분). 프릴림에 배정되면 사기 하락 */
+  mainCardGuarantee?: number;
+}
+
+/** 협상 테이블 진행 기록 (결렬 3회면 협상 종료) */
+export interface NegotiationTrack {
+  attempts: number;
+  week: Week;
+  /** FA 협상 결렬 후 다시 협상할 수 있는 주차 */
+  lockedUntil?: Week;
 }
 
 export interface InjuryInfo {
@@ -265,6 +275,8 @@ export interface Fighter {
   bio: string;
   /** 트래시토크/인터뷰 생성용 말버릇·특징 키워드 */
   personaTags?: string[];
+  /** 진행 중인 협상 테이블 기록 */
+  negotiation?: NegotiationTrack;
 }
 
 /** 로스터 JSON 파일(기본 데이터 및 커스텀 모드)의 최상위 구조 */
@@ -372,6 +384,8 @@ export interface FightEvent {
   mediaDay?: MediaDayResult;
   incidents: FightWeekIncident[];
   financials?: EventFinancials;
+  /** 생중계 중 프로모터가 선언한 즉석 피니시 보너스 (대회당 1회) */
+  liveFinishBonus?: { boutId: ID; fromRound: number; coveredBoutIds: ID[]; amount: Money };
 }
 
 /** 대회 사전 흥행도 구성 */
@@ -418,7 +432,7 @@ export interface FightWeekIncident {
 }
 
 // ─────────────────────────────────────────────────────────────
-// 4. 매치 시뮬레이션 엔진 (15초 턴제)
+// 4. 매치 시뮬레이션 엔진 (가변 시계 · 국면 기반)
 // ─────────────────────────────────────────────────────────────
 
 export type FightPosition = 'STANDING' | 'CLINCH' | 'GROUND';
@@ -456,10 +470,42 @@ export interface FighterFightState {
   knockdowns: number;
 }
 
-/** 15초 턴 하나의 기록 */
+/** 경기 국면: 국면마다 흐르는 시간이 다름 */
+export type FightPhase = 'RANGE_FEINT' | 'STRIKING_EXCHANGE' | 'CAGE_CLINCH' | 'TAKEDOWN_SCRAMBLE' | 'GROUND_BATTLE';
+
+/** 생중계 HUD용 선수 누적 기록 */
+export interface LiveCornerStats {
+  sigHead: number;
+  sigBody: number;
+  sigLeg: number;
+  sigAttempted: number;
+  takedowns: number;
+  takedownAttempts: number;
+  controlSec: number;
+  knockdowns: number;
+  /** 부위별 누적 데미지 (0~200) */
+  damage: Record<BodyTarget, number>;
+  stamina: number;
+  /** 출혈 단계 0~3 (3이면 닥터 체크) */
+  cut: number;
+}
+
+/** 국면이 끝난 시점의 스냅샷 (생중계 HUD) */
+export interface PhaseSnapshot {
+  /** 라운드 남은 시간 (300 → 0) */
+  clock: number;
+  a: LiveCornerStats;
+  b: LiveCornerStats;
+  /** A의 실시간 승리 확률 (라이브 배당률) */
+  probA: number;
+  /** 이 국면이 관중 열기에 준 변화 */
+  heat: number;
+}
+
+/** 엔진 기록 한 줄 (국면 안의 한 동작) */
 export interface TurnLog {
   round: number;
-  /** 라운드 내 턴 (1~20) */
+  /** 라운드 내 국면 번호 (1부터) */
   turn: number;
   /** 라운드 내 경과 시간(초) */
   elapsedSec: number;
@@ -473,6 +519,14 @@ export interface TurnLog {
   description: string;
   /** 하이라이트로 LLM에 넘길 핵심 순간 여부 */
   isKeyMoment: boolean;
+  /** 이 기록이 속한 국면 */
+  phase?: FightPhase;
+  /** 국면의 마지막 기록에만: 국면 길이(초) */
+  durationSec?: number;
+  /** 중계 피드에 띄울 만한 장면 (탐색전·단순 컨트롤은 false) */
+  highlight?: boolean;
+  /** 국면의 마지막 기록에만: HUD 스냅샷 */
+  snap?: PhaseSnapshot;
 }
 
 export interface FightStatLine {
@@ -502,7 +556,10 @@ export type KeyMomentType =
   | 'TAKEDOWN'
   | 'COMEBACK'
   | 'FINISH'
-  | 'ROUND_END';
+  | 'ROUND_END'
+  | 'CUT'
+  | 'DEDUCTION'
+  | 'DESPERATION_SURGE';
 
 export interface KeyMoment {
   round: number;
@@ -532,6 +589,16 @@ export interface FightResult {
   keyMoments: KeyMoment[];
   /** 전체 턴 로그 (리플레이/실시간 연출용, 저장 시 생략 가능) */
   turnLogs?: TurnLog[];
+  /** 레퍼리가 아닌 닥터 스톱 (팔꿈치 컷 출혈) */
+  stoppage?: 'TKO_DOCTOR_STOPPAGE';
+  /** 반칙 감점 기록 */
+  deductions?: Array<{ fighterId: ID; round: number; foul: string }>;
+  /** 세컨드 승부수 발동 기록 */
+  surges?: Array<{ fighterId: ID; round: number }>;
+  /** 프로모터 즉석 피니시 보너스가 적용된 시작 라운드 */
+  finishBonusFromRound?: number;
+  /** 경기 전 A 승리 확률 (오프닝 배당률) */
+  preFightProbA?: number;
   /** 엔진 재현용 시드 */
   seed: number;
 }

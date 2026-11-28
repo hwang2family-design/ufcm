@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { FastForward, Loader2, Play, Receipt as ReceiptIcon, SkipForward, Sparkles, Swords, Trophy } from 'lucide-react';
-import type { Bout, FightEvent, GameState, TurnLog } from '@/types/game';
+import { useEffect, useMemo, useState } from 'react';
+import { DollarSign, FastForward, Flame, Loader2, Megaphone, Pause, Play, Receipt as ReceiptIcon, SkipForward, Sparkles, Swords, Trophy } from 'lucide-react';
+import type { Bout, FightEvent, GameState, LiveCornerStats, TurnLog } from '@/types/game';
 import { useGameStore } from '@/store/gameStore';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,11 +17,14 @@ import { eventToday } from '@/game/weekly';
 import { resultLabel, resultTime } from '@/game/narrativeTemplates';
 import { fmtTime } from '@/engine/matchSimulator';
 import { FighterLink, RankChip } from '../fighter-bits';
+import { Progress } from '@/components/ui/progress';
+import { MatchupBadges } from '../matchup-badges';
+import { americanOdds, arenaMomentum, BONUS_CONFIG, DAMAGE_KO, damageLevel, liveClock, PHASE_KO, type DamageLevel } from '@/game/broadcast';
 
 const SPEEDS = [
-  { label: '느리게', ms: 300 },
-  { label: '보통', ms: 120 },
-  { label: '빠르게', ms: 40 },
+  { label: '느리게', ms: 500 },
+  { label: '보통', ms: 220 },
+  { label: '빠르게', ms: 60 },
 ];
 
 export function FightNightScreen() {
@@ -163,6 +166,7 @@ function PreFight({ game, event }: { game: GameState; event: FightEvent }) {
             <FighterLink f={game.fighters[b.fighterAId]} showRank />
             <span className="text-xs font-black text-muted-foreground">VS</span>
             <FighterLink f={game.fighters[b.fighterBId]} showRank />
+            <MatchupBadges a={game.fighters[b.fighterAId]} b={game.fighters[b.fighterBId]} isTitleFight={b.isTitleFight} />
             <span className="ml-auto flex gap-1">
               {b.isTitleFight && <Badge className="bg-amber-400/20 text-amber-300">타이틀전</Badge>}
               {b.isShortNotice && <Badge variant="warning">긴급 대체</Badge>}
@@ -186,6 +190,7 @@ function LiveEvent({ game, event, onFinalized }: { game: GameState; event: Fight
   const finalize = useGameStore((s) => s.finalizeFightNight);
   const speed = useGameStore((s) => s.game!.settings.simulationSpeedMs);
   const setSpeed = useGameStore((s) => s.setSpeed);
+  const declareBonus = useGameStore((s) => s.declareFinishBonus);
   // 프릴림은 요약 리스트로 먼저 보여 주고, 재생·중계는 메인 카드 5경기 중심
   const bouts = useMemo(() => event.bouts.filter((b) => b.result && b.slot !== 'PRELIM').sort((a, b) => b.order - a.order), [event.bouts]);
   const prelims = useMemo(() => event.bouts.filter((b) => b.result && b.slot === 'PRELIM').sort((a, b) => b.order - a.order), [event.bouts]);
@@ -193,7 +198,7 @@ function LiveEvent({ game, event, onFinalized }: { game: GameState; event: Fight
   const [logIdx, setLogIdx] = useState(0);
   const [playing, setPlaying] = useState(true);
   const bout = bouts[boutIdx];
-  const logs = bout?.result?.turnLogs ?? [];
+  const logs = useMemo(() => bout?.result?.turnLogs ?? [], [bout]);
   const done = logIdx >= logs.length;
   const allDone = done && boutIdx === bouts.length - 1;
 
@@ -211,9 +216,14 @@ function LiveEvent({ game, event, onFinalized }: { game: GameState; event: Fight
 
   useEffect(() => {
     if (!playing || done || !ready) return;
-    const t = setInterval(() => setLogIdx((i) => Math.min(logs.length, i + 1)), speed);
-    return () => clearInterval(t);
-  }, [playing, done, ready, speed, logs.length]);
+    // 탐색전 국면은 시계·통계만 빠르게 넘김
+    const next = logs[logIdx];
+    const wait = next && !next.highlight && !next.isKeyMoment ? Math.max(20, speed / 3) : speed;
+    const t = setTimeout(() => setLogIdx((i) => Math.min(logs.length, i + 1)), wait);
+    return () => clearTimeout(t);
+  }, [playing, done, ready, speed, logs, logIdx]);
+
+  const { now: momentum, lowInBout } = useMemo(() => arenaMomentum(event.hype.total, prelims, bouts, boutIdx, logIdx), [event.hype.total, prelims, bouts, boutIdx, logIdx]);
 
   if (!bout) {
     return (
@@ -231,89 +241,329 @@ function LiveEvent({ game, event, onFinalized }: { game: GameState; event: Fight
   const fb = game.fighters[bout.fighterBId];
   const shown = logs.slice(0, logIdx);
   const cur = shown[shown.length - 1];
+  const snap = [...shown].reverse().find((l) => l.snap)?.snap;
   const r = bout.result!;
+  const round = cur?.round ?? 1;
+  const opening = r.preFightProbA ?? 0.5;
+  const probA = done ? (r.winnerId === fa.id ? 1 : r.winnerId === fb.id ? 0 : 0.5) : (snap?.probA ?? opening);
+  const lb = event.liveFinishBonus;
+  // 이번 경기 중 한 번이라도 열기가 기준 아래로 떨어지면 경기 끝까지 선택지를 유지
+  const canBonus = !lb && ready && !done && lowInBout < BONUS_CONFIG.momentumThreshold && (round < bout.rounds || boutIdx < bouts.length - 1);
+  const bonusOnBout = lb?.coveredBoutIds.includes(bout.id);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-bold">{event.name}</h1>
+    <div className="space-y-3">
+      {/* 상단 방송 바 */}
+      <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-black/60 px-4 py-2.5">
         <Badge variant="destructive" className="animate-pulse">
           LIVE
         </Badge>
-        <div className="ml-4 flex gap-1">
-          {bouts.map((b, i) => (
-            <span key={b.id} className={cn('rounded px-2 py-1 text-[11px]', i === boutIdx ? 'bg-primary text-white' : i < boutIdx ? 'bg-secondary text-muted-foreground' : 'bg-muted text-muted-foreground')}>
-              {SLOT_LABEL[b.slot]}
-            </span>
-          ))}
+        <div className="min-w-0">
+          <div className="truncate text-sm font-bold">{event.name}</div>
+          <div className="text-[11px] text-muted-foreground">
+            {SLOT_LABEL[bout.slot]} · {bout.rounds}R{bout.isTitleFight ? ' · 타이틀전' : ''} · {boutIdx + 1}/{bouts.length}경기
+          </div>
         </div>
-        <div className="ml-auto flex gap-1">
+        <div className="mx-auto flex items-center gap-3">
+          <div className="rounded bg-primary px-2 py-1 text-sm font-black text-white">
+            R{round}
+            <span className="text-[10px] font-normal opacity-80">/{bout.rounds}</span>
+          </div>
+          <div className="w-20 text-center text-3xl font-black tabular">{fmtTime(done && r.method !== 'DECISION' && r.method !== 'DRAW' ? 300 - r.endTimeSec : liveClock(cur))}</div>
+          <div className="text-[11px] text-muted-foreground">{cur?.phase ? PHASE_KO[cur.phase] : '경기 시작 전'}</div>
+        </div>
+        <OddsBlock name={fa.nameKo} p={probA} open={opening} color="red" />
+        <OddsBlock name={fb.nameKo} p={1 - probA} open={1 - opening} color="blue" />
+        <div className="w-40">
+          <div className="flex justify-between text-[10px] text-muted-foreground">
+            <span className="flex items-center gap-1">
+              <Flame className="size-3" /> 관중 열기
+            </span>
+            <span className="tabular">{momentum}</span>
+          </div>
+          <Progress value={momentum} className="h-2" indicatorClassName={momentum >= 70 ? 'bg-amber-400' : momentum < BONUS_CONFIG.momentumThreshold ? 'bg-sky-500' : 'bg-primary'} />
+        </div>
+        <div className="flex gap-1">
           {SPEEDS.map((s) => (
             <Button key={s.ms} size="sm" variant={speed === s.ms ? 'secondary' : 'ghost'} onClick={() => setSpeed(s.ms)}>
               {s.label}
             </Button>
           ))}
+          <Button size="sm" variant="ghost" onClick={() => setPlaying((p) => !p)} disabled={done || !ready}>
+            {playing ? <Pause /> : <Play />}
+          </Button>
           <Button size="sm" variant="outline" disabled={done || !ready} onClick={() => setLogIdx(logs.length)}>
-            <FastForward /> 결과 보기
+            <FastForward /> 결과
           </Button>
         </div>
       </div>
 
-      {prelims.length > 0 && <PrelimSummary game={game} prelims={prelims} />}
+      <div className="flex gap-1">
+        {bouts.map((b, i) => (
+          <span key={b.id} className={cn('rounded px-2 py-0.5 text-[11px]', i === boutIdx ? 'bg-primary text-white' : i < boutIdx ? 'bg-secondary text-muted-foreground' : 'bg-muted text-muted-foreground')}>
+            {SLOT_LABEL[b.slot]}
+            {event.liveFinishBonus?.coveredBoutIds.includes(b.id) && ' 💰'}
+          </span>
+        ))}
+      </div>
 
+      {prelims.length > 0 && boutIdx === 0 && logIdx === 0 && <PrelimSummary game={game} prelims={prelims} />}
       {!ready && <AiWait event={event} bout={bout} bouts={bouts} />}
 
-      <Card className={cn(bout.slot === 'MAIN_EVENT' && 'border-primary/40')}>
-        <CardContent className="pt-4">
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
-            <Corner game={game} id={fa.id} logs={shown} color="red" />
-            <div className="text-center">
-              <div className="text-xs text-muted-foreground">
-                {SLOT_LABEL[bout.slot]} · {bout.rounds}R{bout.isTitleFight ? ' · 타이틀전' : ''}
-              </div>
-              <div className="text-3xl font-black tabular">{cur ? `${cur.round}R ${fmtTime(cur.elapsedSec)}` : '1R 0:00'}</div>
-              <div className="text-xs text-muted-foreground">{cur ? { STANDING: '스탠딩', CLINCH: '클린치', GROUND: '그라운드' }[cur.position] : '경기 시작 전'}</div>
-            </div>
-            <Corner game={game} id={fb.id} logs={shown} color="blue" align="right" />
+      {canBonus && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-400/50 bg-amber-400/10 px-4 py-3 text-sm">
+          <Megaphone className="size-5 text-amber-300" />
+          <div className="min-w-0 flex-1">
+            <b className="text-amber-200">관중 열기가 식었습니다 (최저 {lowInBout})</b>
+            <p className="text-xs text-muted-foreground">
+              백스테이지에서 즉석 보너스를 걸면 {round < bout.rounds ? `이 경기 ${round + 1}라운드부터와 ` : ''}남은 메인 카드 경기 선수들의 공격성·피니시 본능이 오릅니다. 피니시 1건마다 {usd(BONUS_CONFIG.amount)} 지급 (대회당 1회).
+            </p>
           </div>
+          <Button className="bg-amber-500 text-black hover:bg-amber-400" onClick={() => declareBonus(event.id, bout.id, round + 1)}>
+            <DollarSign /> +{usd(BONUS_CONFIG.amount)} 즉석 피니시 보너스 선언
+          </Button>
+        </div>
+      )}
+      {lb && bonusOnBout && !done && (
+        <p className="text-xs text-amber-300">
+          💰 즉석 피니시 보너스 적용 중{lb.boutId === bout.id ? ` (${lb.fromRound}라운드부터)` : ''}
+        </p>
+      )}
+
+      {/* 중앙: 선수 실루엣 · 실시간 스탯 */}
+      <Card className={cn(bout.slot === 'MAIN_EVENT' && 'border-primary/40')}>
+        <CardContent className="grid gap-4 pt-4 lg:grid-cols-[1fr_minmax(280px,1.1fr)_1fr]">
+          <FighterHud game={game} id={fa.id} s={snap?.a} color="red" />
+          <LiveStatsTable a={snap?.a} b={snap?.b} />
+          <FighterHud game={game} id={fb.id} s={snap?.b} color="blue" align="right" />
         </CardContent>
       </Card>
 
       {done && (
         <Card className="border-amber-400/40 bg-amber-400/5">
-          <CardContent className="flex flex-wrap items-center gap-4 pt-4">
-            <Trophy className="size-8 text-amber-300" />
-            <div>
-              <div className="text-xl font-black">{r.winnerId ? `${game.fighters[r.winnerId].nameKo} 승리!` : '무승부'}</div>
-              <div className="text-sm text-muted-foreground">
-                {resultLabel(r)} · {resultTime(r)} {r.decisionType && `(${r.methodDetail})`}
+          <CardContent className="space-y-3 pt-4">
+            <div className="flex flex-wrap items-center gap-4">
+              <Trophy className="size-8 text-amber-300" />
+              <div>
+                <div className="text-xl font-black">{r.winnerId ? `${game.fighters[r.winnerId].nameKo} 승리!` : '무승부'}</div>
+                <div className="text-sm text-muted-foreground">
+                  {resultLabel(r)} · {resultTime(r)}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                <Badge variant={r.qualityScore >= 80 ? 'success' : r.qualityScore <= 40 ? 'destructive' : 'secondary'}>퀄리티 {r.qualityScore}</Badge>
+                {r.isFightOfTheNight && <Badge variant="warning">Fight of the Night</Badge>}
+                {r.isPerformanceOfTheNight && <Badge variant="warning">Performance of the Night</Badge>}
+                {r.stoppage === 'TKO_DOCTOR_STOPPAGE' && <Badge variant="destructive">닥터 스톱</Badge>}
+                {r.deductions?.map((d, i) => (
+                  <Badge key={i} variant="secondary">
+                    감점: {game.fighters[d.fighterId].nameKo} {d.round}R
+                  </Badge>
+                ))}
+              </div>
+              <div className="ml-auto">
+                {allDone ? (
+                  <Button onClick={() => (finalize(event.id), onFinalized(event.id))}>
+                    <ReceiptIcon /> 대회 종료 & 정산
+                  </Button>
+                ) : (
+                  <Button onClick={() => (setBoutIdx(boutIdx + 1), setLogIdx(0), setPlaying(true))}>
+                    <SkipForward /> 다음 경기
+                  </Button>
+                )}
               </div>
             </div>
-            <div className="flex gap-1">
-              <Badge variant={r.qualityScore >= 80 ? 'success' : r.qualityScore <= 40 ? 'destructive' : 'secondary'}>퀄리티 {r.qualityScore}</Badge>
-              {r.isFightOfTheNight && <Badge variant="warning">Fight of the Night</Badge>}
-              {r.isPerformanceOfTheNight && <Badge variant="warning">Performance of the Night</Badge>}
-            </div>
-            <div className="ml-auto">
-              {allDone ? (
-                <Button onClick={() => (finalize(event.id), onFinalized(event.id))}>
-                  <ReceiptIcon /> 대회 종료 & 정산
-                </Button>
-              ) : (
-                <Button onClick={() => (setBoutIdx(boutIdx + 1), setLogIdx(0), setPlaying(true))}>
-                  <SkipForward /> 다음 경기
-                </Button>
-              )}
-            </div>
+            {(r.method === 'DECISION' || r.method === 'DRAW') && <JudgesReveal key={bout.id} game={game} bout={bout} />}
           </CardContent>
         </Card>
       )}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
-        <PlayByPlay bout={bout} shown={shown} />
+        <HighlightFeed game={game} bout={bout} shown={shown} />
         <SocialFeed bout={bout} done={done} />
       </div>
       {done && <FightStats game={game} bout={bout} />}
+    </div>
+  );
+}
+
+function OddsBlock({ name, p, open, color }: { name: string; p: number; open: number; color: 'red' | 'blue' }) {
+  const moved = Math.abs(p - open) >= 0.08;
+  return (
+    <div className="text-center">
+      <div className={cn('max-w-24 truncate text-[10px]', color === 'red' ? 'text-red-300' : 'text-sky-300')}>{name}</div>
+      <div className={cn('text-lg font-black tabular', p >= 0.5 ? 'text-foreground' : 'text-muted-foreground')}>{p >= 0.995 ? 'WIN' : p <= 0.005 ? '—' : americanOdds(p)}</div>
+      <div className={cn('text-[10px] tabular', moved ? 'text-amber-300' : 'text-muted-foreground')}>오픈 {americanOdds(open)}</div>
+    </div>
+  );
+}
+
+const LEVEL_FILL: Record<DamageLevel, string> = { OK: '#22c55e', CAUTION: '#f59e0b', DANGER: '#ef4444' };
+
+/** 선수 패널: 부위별 데미지 실루엣 · 체력 · 출혈 */
+function FighterHud({ game, id, s, color, align = 'left' }: { game: GameState; id: string; s?: LiveCornerStats; color: 'red' | 'blue'; align?: 'left' | 'right' }) {
+  const f = game.fighters[id];
+  const dmg = s?.damage ?? { HEAD: 0, BODY: 0, LEG: 0 };
+  const lv = { HEAD: damageLevel('HEAD', dmg.HEAD), BODY: damageLevel('BODY', dmg.BODY), LEG: damageLevel('LEG', dmg.LEG) };
+  return (
+    <div className={cn('flex gap-3', align === 'right' && 'flex-row-reverse text-right')}>
+      <svg viewBox="0 0 60 120" className="h-36 w-16 shrink-0" aria-label="부위별 데미지">
+        <circle cx="30" cy="14" r="11" fill={LEVEL_FILL[lv.HEAD]} opacity="0.85" />
+        {s && s.cut > 0 && <circle cx="36" cy="9" r={2 + s.cut} fill="#7f1d1d" />}
+        <rect x="16" y="28" width="28" height="40" rx="6" fill={LEVEL_FILL[lv.BODY]} opacity="0.85" />
+        <rect x="6" y="30" width="8" height="34" rx="4" fill="#64748b" opacity="0.6" />
+        <rect x="46" y="30" width="8" height="34" rx="4" fill="#64748b" opacity="0.6" />
+        <rect x="17" y="70" width="11" height="46" rx="5" fill={LEVEL_FILL[lv.LEG]} opacity="0.85" />
+        <rect x="32" y="70" width="11" height="46" rx="5" fill={LEVEL_FILL[lv.LEG]} opacity="0.85" />
+      </svg>
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <div className={cn('flex items-center gap-2', align === 'right' && 'flex-row-reverse')}>
+          <span className={cn('h-7 w-1.5 rounded', color === 'red' ? 'bg-red-500' : 'bg-sky-500')} />
+          <RankChip rank={f.rank} />
+          <div className="min-w-0">
+            <div className="truncate text-base font-bold">{f.nameKo}</div>
+            <div className="text-[11px] text-muted-foreground">{recordText(f)}</div>
+          </div>
+        </div>
+        <div>
+          <div className="flex justify-between text-[10px] text-muted-foreground">
+            <span>체력</span>
+            <span className="tabular">{s?.stamina ?? 100}</span>
+          </div>
+          <Progress value={s?.stamina ?? 100} className="h-1.5" indicatorClassName={(s?.stamina ?? 100) < 40 ? 'bg-red-500' : 'bg-success'} />
+        </div>
+        <div className={cn('flex flex-wrap gap-1 text-[10px]', align === 'right' && 'justify-end')}>
+          {(['HEAD', 'BODY', 'LEG'] as const).map((k) => (
+            <span key={k} className="rounded px-1.5 py-0.5" style={{ background: `${LEVEL_FILL[lv[k]]}26`, color: LEVEL_FILL[lv[k]] }}>
+              {{ HEAD: '머리', BODY: '몸통', LEG: '다리' }[k]} {DAMAGE_KO[lv[k]]}
+            </span>
+          ))}
+          {s && s.cut > 0 && <span className="rounded bg-red-900/40 px-1.5 py-0.5 text-red-300">출혈 {s.cut}단계</span>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LiveStatsTable({ a, b }: { a?: LiveCornerStats; b?: LiveCornerStats }) {
+  const rows: Array<[string, (s?: LiveCornerStats) => string]> = [
+    ['유효타', (s) => (s ? `${s.sigHead + s.sigBody + s.sigLeg}/${s.sigAttempted}` : '0/0')],
+    ['머리', (s) => String(s?.sigHead ?? 0)],
+    ['몸통', (s) => String(s?.sigBody ?? 0)],
+    ['다리', (s) => String(s?.sigLeg ?? 0)],
+    ['다운', (s) => String(s?.knockdowns ?? 0)],
+    ['테이크다운', (s) => (s ? `${s.takedowns}/${s.takedownAttempts}` : '0/0')],
+    ['컨트롤', (s) => fmtTime(s?.controlSec ?? 0)],
+  ];
+  return (
+    <div className="rounded-md border bg-background/40 px-3 py-2">
+      {rows.map(([k, f]) => (
+        <div key={k} className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 py-0.5 text-sm">
+          <span className="text-right font-semibold tabular text-red-200">{f(a)}</span>
+          <span className="w-16 text-center text-[11px] text-muted-foreground">{k}</span>
+          <span className="font-semibold tabular text-sky-200">{f(b)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** 하이라이트 중계 피드: 탐색전은 건너뛰고 실제 공방·다운·서브미션 위기·피니시와 해설만 */
+function HighlightFeed({ game, bout, shown }: { game: GameState; bout: Bout; shown: TurnLog[] }) {
+  const cur = shown[shown.length - 1];
+  const finished = shown.length === (bout.result?.turnLogs?.length ?? 0);
+  const at = (round: number, sec: number) => round * 1000 + sec;
+  const now = cur ? at(cur.round, cur.elapsedSec) : -1;
+  const comments = (bout.commentary?.lines ?? [])
+    .filter((l) => l.speaker !== 'OCTAGON_INTERVIEW' && (finished || at(l.round, l.elapsedSec) <= now))
+    .map((l) => ({ k: at(l.round, l.elapsedSec), round: l.round, sec: l.elapsedSec, kind: l.speaker === 'PLAY_BY_PLAY' ? '캐스터' : '해설', text: l.text, key: false }));
+  const plays = shown
+    .filter((l) => l.highlight && (l.isKeyMoment || l.action === 'KNOCKDOWN' || l.action === 'SUBMISSION_ATTEMPT' || (l.landed && l.damageDealt >= 6)))
+    .map((l) => ({ k: at(l.round, l.elapsedSec), round: l.round, sec: l.elapsedSec, kind: l.phase ? PHASE_KO[l.phase] : '', text: l.description, key: l.isKeyMoment }));
+  const feed = [...plays, ...comments].sort((x, y) => y.k - x.k);
+  const interview = finished ? (bout.commentary?.lines ?? []).filter((l) => l.speaker === 'OCTAGON_INTERVIEW') : [];
+  void game;
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="flex items-center gap-2">
+          하이라이트 중계 <span className="text-[11px] font-normal text-muted-foreground">탐색전은 시계와 기록만 넘어갑니다</span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="h-96 space-y-1.5 overflow-y-auto pr-2 text-sm">
+        {interview.map((l, i) => (
+          <p key={`iv${i}`} className="rounded bg-primary/10 p-2">
+            <span className="mr-1 text-xs font-bold text-primary">인터뷰</span>
+            {l.text}
+          </p>
+        ))}
+        {feed.map((x, i) => (
+          <p key={i} className={cn('flex gap-2', x.key ? 'font-semibold text-amber-200' : x.kind === '캐스터' || x.kind === '해설' ? '' : 'text-muted-foreground')}>
+            <span className="w-16 shrink-0 text-[11px] tabular text-muted-foreground">
+              {x.round}R {fmtTime(Math.max(0, 300 - x.sec))}
+            </span>
+            <span className={cn('w-14 shrink-0 text-[11px] font-bold', x.kind === '캐스터' || x.kind === '해설' ? 'text-primary' : 'text-muted-foreground')}>{x.kind}</span>
+            <span>{x.text}</span>
+          </p>
+        ))}
+        {!feed.length && <p className="text-xs text-muted-foreground">양 선수 탐색전 중…</p>}
+        <CommentarySource bout={bout} />
+      </CardContent>
+    </Card>
+  );
+}
+
+/** 부심 3인 채점표 순차 공개 */
+function JudgesReveal({ game, bout }: { game: GameState; bout: Bout }) {
+  const r = bout.result!;
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (shown >= 3) return;
+    const t = setTimeout(() => setShown((n) => n + 1), 1100);
+    return () => clearTimeout(t);
+  }, [shown]);
+  const fa = game.fighters[bout.fighterAId];
+  const fb = game.fighters[bout.fighterBId];
+  const rounds = Array.from({ length: bout.rounds }, (_, i) => i + 1);
+  return (
+    <div className="grid gap-2 md:grid-cols-3">
+      {([1, 2, 3] as const).map((j) => {
+        const cards = r.scorecards.filter((s) => s.judge === j);
+        const ta = cards.reduce((t, s) => t + s.scoreA, 0);
+        const tb = cards.reduce((t, s) => t + s.scoreB, 0);
+        const open = shown >= j;
+        return (
+          <div key={j} className={cn('rounded-md border p-3 transition-opacity', open ? 'opacity-100' : 'opacity-40')}>
+            <div className="text-[11px] text-muted-foreground">부심 {j}</div>
+            {open ? (
+              <>
+                <div className="text-2xl font-black tabular">
+                  {Math.max(ta, tb)}-{Math.min(ta, tb)}
+                </div>
+                <div className="text-xs">{ta === tb ? '무승부' : `${(ta > tb ? fa : fb).nameKo} 채점`}</div>
+                <div className="mt-1 flex gap-1 text-[10px] tabular text-muted-foreground">
+                  {rounds.map((rd) => {
+                    const c = cards.find((s) => s.round === rd);
+                    return c ? (
+                      <span key={rd} className="rounded bg-muted px-1">
+                        {rd}R {c.scoreA}-{c.scoreB}
+                      </span>
+                    ) : null;
+                  })}
+                </div>
+              </>
+            ) : (
+              <div className="text-2xl font-black text-muted-foreground">??-??</div>
+            )}
+          </div>
+        );
+      })}
+      {shown >= 3 && (
+        <p className="text-sm md:col-span-3">
+          {r.winnerId ? `${game.fighters[r.winnerId].nameKo}, ${r.decisionType === 'SPLIT' ? '스플릿' : r.decisionType === 'MAJORITY' ? '다수' : '만장일치'} 판정승!` : '판정 무승부!'}{' '}
+          <span className="text-xs text-muted-foreground">(왼쪽 숫자 = {fa.nameKo})</span>
+        </p>
+      )}
     </div>
   );
 }
@@ -351,76 +601,10 @@ function PrelimSummary({ game, prelims }: { game: GameState; prelims: Bout[] }) 
         })}
         {opened && (
           <div className="space-y-3 pt-2">
-            <PlayByPlay bout={opened} shown={opened.result?.turnLogs ?? []} />
+            <HighlightFeed game={game} bout={opened} shown={opened.result?.turnLogs ?? []} />
             <FightStats game={game} bout={opened} />
           </div>
         )}
-      </CardContent>
-    </Card>
-  );
-}
-
-const STRIKES = new Set(['STRIKE', 'POWER_STRIKE', 'KICK', 'GROUND_AND_POUND', 'KNOCKDOWN']);
-
-function Corner({ game, id, logs, color, align = 'left' }: { game: GameState; id: string; logs: TurnLog[]; color: 'red' | 'blue'; align?: 'left' | 'right' }) {
-  const f = game.fighters[id];
-  const landed = logs.filter((l) => l.attackerId === id && l.landed && STRIKES.has(l.action)).length;
-  const dmg = logs.filter((l) => l.attackerId === id).reduce((s, l) => s + l.damageDealt, 0);
-  const tds = logs.filter((l) => l.attackerId === id && l.landed && l.action === 'TAKEDOWN_ATTEMPT').length;
-  return (
-    <div className={cn('space-y-1', align === 'right' && 'text-right')}>
-      <div className={cn('flex items-center gap-2', align === 'right' && 'flex-row-reverse')}>
-        <span className={cn('h-8 w-1.5 rounded', color === 'red' ? 'bg-red-500' : 'bg-sky-500')} />
-        <RankChip rank={f.rank} />
-        <div>
-          <div className="text-lg font-bold">{f.nameKo}</div>
-          <div className="text-xs text-muted-foreground">
-            “{f.nickname}” · {recordText(f)}
-          </div>
-        </div>
-      </div>
-      <div className="text-xs tabular text-muted-foreground">
-        유효 공격 {landed} · 누적 데미지 {Math.round(dmg)} · 테이크다운 {tds}
-      </div>
-    </div>
-  );
-}
-
-function PlayByPlay({ bout, shown }: { bout: Bout; shown: TurnLog[] }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const cur = shown[shown.length - 1];
-  const lines = (bout.commentary?.lines ?? []).filter((l) => cur && (l.round < cur.round || (l.round === cur.round && l.elapsedSec <= cur.elapsedSec)) && l.speaker !== 'OCTAGON_INTERVIEW');
-  const finished = shown.length === (bout.result?.turnLogs?.length ?? 0);
-  const interview = finished ? (bout.commentary?.lines ?? []).filter((l) => l.speaker === 'OCTAGON_INTERVIEW') : [];
-  useEffect(() => {
-    ref.current?.scrollTo({ top: 0 });
-  }, [shown.length]);
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>중계</CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-4 md:grid-cols-2">
-        <div ref={ref} className="h-80 space-y-1 overflow-y-auto pr-2 text-xs">
-          {[...shown].reverse().map((l, i) => (
-            <p key={i} className={cn('flex gap-2', l.isKeyMoment ? 'font-semibold text-amber-200' : 'text-muted-foreground')}>
-              <span className="w-12 shrink-0 tabular">
-                {l.round}R {fmtTime(l.elapsedSec)}
-              </span>
-              <span>{l.description}</span>
-            </p>
-          ))}
-        </div>
-        <div className="h-80 space-y-2 overflow-y-auto text-sm">
-          {[...interview, ...[...lines].reverse()].map((l, i) => (
-            <p key={i} className={cn(l.speaker === 'OCTAGON_INTERVIEW' && 'rounded bg-primary/10 p-2')}>
-              <span className="mr-1 text-xs font-bold text-primary">{l.speaker === 'PLAY_BY_PLAY' ? '캐스터' : l.speaker === 'COLOR' ? '해설' : '인터뷰'}</span>
-              {l.text}
-            </p>
-          ))}
-          <CommentarySource bout={bout} />
-        </div>
       </CardContent>
     </Card>
   );

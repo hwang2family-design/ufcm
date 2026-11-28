@@ -4,6 +4,7 @@
  *          기존 세이브의 선수는 legacyRoster 변환기로 자동 변환합니다.
  * v2 → v3: 실제 캘린더(startDate), 대회 등급(tier)·8~10경기 카드(UNDERCARD → MAIN_CARD), 선수 경기 요청함(boutRequests)
  * v3 → v4: 경영진·스태프(staff, staffPool, staffSettings), 뉴스 기사(news), 연말 어워드(awards)
+ * v4 → v5: 국면 기반 엔진(옛 15초 턴 로그는 하이라이트 표시만 보정), 중계 재생 속도 단계 변경, 계약 협상 테이블 필드(선택)
  */
 import type { BoutSlot, FightEvent, GameState } from '../types/game';
 import { isLegacyStats, upgradeLegacyFighter } from '../data/legacyRoster';
@@ -16,6 +17,20 @@ function upgradeEvent(e: FightEvent): FightEvent {
     ...e,
     tier: e.tier ?? 'NUMBERED_PPV',
     bouts: e.bouts.map((b) => ((b.slot as string) === 'UNDERCARD' ? { ...b, slot: 'MAIN_CARD' as BoutSlot } : b)),
+  };
+}
+
+/** v4까지의 재생 속도(300/120/40ms) → v5 단계(500/220/60ms) */
+const SPEED_V5: Record<number, number> = { 300: 500, 120: 220, 40: 60 };
+
+/** 옛 15초 턴 로그: 국면 정보가 없으니 핵심 장면·적중만 하이라이트로 표시 */
+function markLegacyHighlights<E extends GameState['upcomingEvents'][number]>(e: E): E {
+  if (e.status !== 'LIVE') return e;
+  return {
+    ...e,
+    bouts: e.bouts.map((b) =>
+      b.result?.turnLogs?.some((l) => l.phase === undefined) ? { ...b, result: { ...b.result, turnLogs: b.result.turnLogs.map((l) => ({ ...l, highlight: l.isKeyMoment || l.landed })) } } : b,
+    ),
   };
 }
 
@@ -33,7 +48,8 @@ export function migrateGameState(state: GameState, fromVersion: number): GameSta
     staffSettings: state.staffSettings ?? { autoDelegateUnrankedRenewals: false },
     news: state.news ?? [],
     awards: state.awards ?? [],
-    upcomingEvents: state.upcomingEvents.map(upgradeEvent),
+    settings: { ...state.settings, simulationSpeedMs: SPEED_V5[state.settings?.simulationSpeedMs] ?? state.settings?.simulationSpeedMs ?? 220 },
+    upcomingEvents: state.upcomingEvents.map(upgradeEvent).map(markLegacyHighlights),
     pastEvents: state.pastEvents.map(upgradeEvent),
     saveVersion: SAVE_VERSION,
   };

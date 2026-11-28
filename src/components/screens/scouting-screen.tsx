@@ -12,7 +12,7 @@ import { AreaSummary, OriginBadge, PersonalityBadge, StyleBadge, TraitBadges } f
 export function ScoutingScreen() {
   const game = useGameStore((s) => s.game)!;
   const scout = useGameStore((s) => s.scout);
-  const sign = useGameStore((s) => s.sign);
+  const openNegotiation = useGameStore((s) => s.openNegotiation);
   const select = useGameStore((s) => s.selectFighter);
   const fas = game.freeAgentIds.map((id) => game.fighters[id]).filter(Boolean);
 
@@ -75,8 +75,8 @@ export function ScoutingScreen() {
                 <Button variant="outline" size="sm" disabled={f.scouting.isScouted} onClick={() => scout(f.id)}>
                   <Eye /> {f.scouting.isScouted ? '스카우팅 완료' : `스카우팅 (${usd(scoutingCost(game, f.scouting.scoutingCost))})`}
                 </Button>
-                <Button size="sm" disabled={game.promotion.funds < f.contract.signingBonus} onClick={() => sign(f.id)}>
-                  <PenLine /> 영입 ({usd(f.contract.signingBonus)})
+                <Button size="sm" disabled={game.promotion.funds < f.contract.signingBonus} onClick={() => openNegotiation(f.id, 'FREE_AGENT')}>
+                  <PenLine /> 협상 테이블 (서명 {usd(f.contract.signingBonus)})
                 </Button>
               </div>
             </CardContent>

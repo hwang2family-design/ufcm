@@ -22,7 +22,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   language: 'ko',
   aiEnabled: true,
   keepTurnLogs: true,
-  simulationSpeedMs: 120,
+  simulationSpeedMs: 220,
   difficulty: 'NORMAL',
 };
 

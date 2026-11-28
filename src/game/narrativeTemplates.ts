@@ -468,6 +468,11 @@ const LEVEL_CHANGE = ['오버핸드로 시선을 올리고, 그대로 레벨 체
 const SUB_DANGER = ['{desc}! 관중들이 일어납니다!', '깊게 들어갔습니다! {Y}, 탭하나요?! 버팁니다!', '{X}의 서브미션 시도! {Y:이} 간신히 빠져나옵니다!'];
 const LEGLOCK_DANGER = ['다리를 잡았습니다! {X}의 레그락! {Y}, 위험합니다!', '{X:이} 발목을 노립니다! 레그락 사냥꾼의 본능이에요!', '{Y}의 무릎이 꺾이는 각도입니다! 버틸 수 있을까요?!'];
 const LEGLOCK_FINISH = ['{X}의 {detail}! 레그락 사냥꾼이 또 다리를 수확합니다!', '다리를 내준 순간 끝났습니다! {X}, {detail}로 탭을 받아냅니다!'];
+const CUT_PBP = ['피가 납니다! {desc}!', '{Y}의 얼굴에 피가 흐릅니다! {desc}', '팔꿈치가 정확히 들어갔어요! {desc}'];
+const CUT_COLOR = ['출혈이 심해지면 닥터가 들여다볼 겁니다. {Y}에게는 시간이 많지 않아요.', '컷은 시야를 가립니다. {Y}에게 남은 라운드가 고비예요.'];
+const DEDUCTION_PBP = ['레퍼리가 경기를 멈춥니다! {desc}!', '감점입니다! {desc}. 채점에 큰 변수가 생겼어요!'];
+const SURGE_COLOR = ['라운드 사이 {X} 코너가 다급해졌습니다. 다음 라운드엔 전진 압박이 나올 겁니다.', '{X}의 세컨드가 승부수를 던집니다. 이대로면 판정패라는 걸 알고 있어요.', '{X} 코너에서 고함이 터집니다. "끝내러 가!" 다음 라운드를 주목하세요.'];
+const DOCTOR_FINISH = ['닥터가 경기를 끝냅니다! {desc}!', '출혈 때문에 더는 안 됩니다. {desc}.'];
 const COMEBACK = ['믿을 수 없는 역전극! {desc}', '지고 있던 {X:이} 판을 뒤집습니다! {desc}', '이것이 투지입니다! {desc}'];
 const FINISH_KO = ['끝났습니다!!! {desc}!', '레퍼리가 뛰어듭니다! {desc}!', '경기 끝! {X}의 {detail}! {time}!'];
 const FINISH_SUB = ['탭! 탭입니다! {desc}!', '{Y:이} 탭을 칩니다! {X}의 {detail}!', '끝났습니다! {X}, {detail}로 서브미션 승!'];
@@ -636,6 +641,16 @@ export function templateCommentary(
       case 'COMEBACK':
         sayAt(m.round, m.elapsedSec, 'COLOR', book.fresh(rng, [COMEBACK], v, m.description));
         break;
+      case 'CUT':
+        sayAt(m.round, m.elapsedSec, 'PLAY_BY_PLAY', book.fresh(rng, [CUT_PBP], v, `${m.description}!`));
+        sayAt(m.round, m.elapsedSec, 'COLOR', book.tryPick(rng, CUT_COLOR, v));
+        break;
+      case 'DEDUCTION':
+        sayAt(m.round, m.elapsedSec, 'PLAY_BY_PLAY', book.fresh(rng, [DEDUCTION_PBP], v, `${m.description}!`));
+        break;
+      case 'DESPERATION_SURGE':
+        sayAt(m.round, 300, 'COLOR', book.fresh(rng, [SURGE_COLOR], v, m.description));
+        break;
       case 'FINISH': {
         if (result.method === 'DECISION' || result.method === 'DRAW') {
           sayAt(m.round, m.elapsedSec, 'PLAY_BY_PLAY', m.description);
@@ -643,6 +658,10 @@ export function templateCommentary(
           break;
         }
         const legFinish = result.method === 'SUBMISSION' && has(x, 'LEG_LOCK_HUNTER') && /힐훅|니바|토홀드|카프 슬라이서/.test(result.methodDetail ?? '');
+        if (result.stoppage === 'TKO_DOCTOR_STOPPAGE') {
+          sayAt(m.round, m.elapsedSec, 'PLAY_BY_PLAY', book.fresh(rng, [DOCTOR_FINISH], v, m.description));
+          break;
+        }
         const pool =
           result.method === 'KO_TKO' && isBoxer(x)
             ? BOXER_KO_FINISH

@@ -1,5 +1,6 @@
 'use client';
 
+import { NegotiationDialog } from './negotiation-dialog';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AlertTriangle, Briefcase, CalendarDays, ChevronRight, Download, HandMetal, Inbox, Newspaper, RotateCcw, Search, Sparkles, Swords, Upload, Users } from 'lucide-react';
 import { useGameStore, type Screen } from '@/store/gameStore';
@@ -58,6 +59,7 @@ export function GameShell() {
         </main>
       </div>
       <FighterDialog />
+      <NegotiationDialog />
       <Toasts />
     </div>
   );

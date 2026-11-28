@@ -28,6 +28,7 @@ import {
   unavailableReason,
 } from './eventPlanner';
 import { staffEffects, staffOf } from './staff';
+import { ARCHETYPE_CONFIG, ARCHETYPE_INFO, classifyMatchup, matchupThreats, stylisticThreats, type MatchupArchetype } from './archetypes';
 
 const ovr = (f: Fighter) => overallRating(f.stats);
 /** 빠른 승률 추정 (OVR 차이 로지스틱) — 후보를 좁힐 때만 사용, 최종 추천은 시뮬레이션 */
@@ -136,6 +137,13 @@ export interface MatchRecommendation {
   winProbA: number;
   finishChance: number;
   warning?: string;
+  /** 매치업 아키타입 (도전자 결정전·악연 매치 등) */
+  archetype: MatchupArchetype | null;
+  storyline: string;
+  hypePts: number;
+  qualityPts: number;
+  /** 보호 대상의 상성 위험 */
+  threats: string[];
 }
 
 interface PairScore {
@@ -144,6 +152,7 @@ interface PairScore {
   hype: number;
   quality: number;
   protect: number;
+  archetype: MatchupArchetype | null;
 }
 
 const finisher = (f: Fighter) => (f.stats.striking.punchPower + f.stats.grappling.submissionOffense) / 2;
@@ -170,11 +179,13 @@ export function recommendMatches(s: GameState, eventId: ID, order: number): Matc
     for (let j = i + 1; j < pool.length; j++) {
       const [a, b] = [pool[i], pool[j]];
       if (rematchInfo(s.fightHistory, a.id, b.id, ev.week)?.penalty) continue;
-      const hype = calculateBoutHype(a, b, { isTitleFight: title(a, b) }).total;
+      const prof = classifyMatchup(a, b, { isTitleFight: title(a, b) });
+      const arch = prof.archetype;
+      const hype = prof.hypePts + (arch ? ARCHETYPE_CONFIG.hypeBonus[arch] : 0);
       const p = quickWinProb(a, b);
       const close = 1 - Math.abs(p - 0.5) * 2;
       const clash = a.style !== b.style && (a.style === 'STRIKER' || b.style === 'STRIKER') ? 5 : 0;
-      const quality = close * 50 + (ovr(a) + ovr(b)) * 1.3 + (finisher(a) + finisher(b)) * 0.6 + clash + (title(a, b) ? 6 : 0);
+      const quality = close * 50 + (ovr(a) + ovr(b)) * 1.3 + (finisher(a) + finisher(b)) * 0.6 + clash + (title(a, b) ? 6 : 0) + (arch ? ARCHETYPE_CONFIG.qualityBonus[arch] : 0);
       // 보호 육성: 잠재력 높은 젊은 선수가 65~85% 승률로 이길 만한 상대
       let protect = -Infinity;
       for (const [x, px] of [
@@ -182,9 +193,11 @@ export function recommendMatches(s: GameState, eventId: ID, order: number): Matc
         [b, 1 - p],
       ] as const) {
         const room = x.potential - ovr(x);
+        // 상성 위험 필터: 상대 주특기가 보호 대상의 치명적 약점을 찌르면 보호 육성 추천에서 제외
+        if (stylisticThreats(x, x === a ? b : a).length) continue;
         if (x.age <= 27 && room >= 1 && (x.rank === null || x.rank >= 8) && px >= 0.6 && px <= 0.88) protect = Math.max(protect, room * 10 + (30 - x.age) + px * 20 - Math.abs(px - 0.74) * 40);
       }
-      pairs.push({ a, b, hype, quality, protect });
+      pairs.push({ a, b, hype, quality, protect, archetype: arch });
     }
   }
   if (!pairs.length) return [];
@@ -230,6 +243,8 @@ export function recommendMatches(s: GameState, eventId: ID, order: number): Matc
         /* 슬롯 규칙 위반이면 추천에서 Hype 변화 없음 */
       }
       const reasons: string[] = [];
+      const prof = classifyMatchup(a, b, { isTitleFight: title(a, b) });
+      if (prof.archetype && prof.archetype !== 'TITLE_FIGHT') reasons.push(ARCHETYPE_INFO[prof.archetype].label);
       if (kind === 'HYPE') {
         if (title(a, b)) reasons.push('타이틀전');
         reasons.push(`인기도 ${Math.round(a.popularity)}·${Math.round(b.popularity)}`);
@@ -259,6 +274,11 @@ export function recommendMatches(s: GameState, eventId: ID, order: number): Matc
         winProbA: br.winProbabilityA,
         finishChance: br.finishChance,
         ...(br.warnings[0] ? { warning: br.warnings[0] } : {}),
+        archetype: prof.archetype,
+        storyline: prof.storyline,
+        hypePts: prof.hypePts,
+        qualityPts: prof.qualityPts,
+        threats: prof.threats.map((x) => x.text),
       };
     });
 }
@@ -357,9 +377,12 @@ export function autoFillCard(state: GameState, eventId: ID, preset: AutoFillPres
       PROSPECTS: (f) => idle(f) * 2 + (f.age <= 26 ? Math.max(0, f.potential - ovr(f)) * 8 : 0),
     };
     const pairScore: Record<Exclude<AutoFillPreset, 'MATCHMAKER'>, (a: Fighter, b: Fighter) => number> = {
-      RANKING: (a, b) => -Math.abs(rankKey(a) - rankKey(b)) - rankKey(b) * 0.1,
+      RANKING: (a, b) => {
+        const arch = classifyMatchup(a, b).archetype;
+        return -Math.abs(rankKey(a) - rankKey(b)) - rankKey(b) * 0.1 + (arch === 'TITLE_ELIMINATOR' || arch === 'GATEKEEPER_TEST' || arch === 'CROSSROADS_FIGHT' ? 1.5 : 0);
+      },
       STAR_POWER: (a, b) => calculateBoutHype(a, b, { isTitleFight: isTitle(a, b) }).total,
-      PROSPECTS: (a, b) => -Math.abs(ovr(a) - ovr(b)) * 6 + idle(b) / 4,
+      PROSPECTS: (a, b) => -Math.abs(ovr(a) - ovr(b)) * 6 + idle(b) / 4 - (matchupThreats(a, b).length ? 20 : 0),
     };
     const a = [...pool].sort((x, y) => firstScore[preset](y) - firstScore[preset](x))[0];
     const rest = pool.filter((f) => f.id !== a.id && fresh(a, f));
