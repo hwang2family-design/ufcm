@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Check, GraduationCap, Play, Trophy, Tv, Users, X } from 'lucide-react';
-import type { GameState, ID, ProgramBout, ProgramKind, ProgramSeason } from '@/types/game';
+import type { GameState, ID, ProgramBout, ProgramKind, ProgramSeason, WeightClass } from '@/types/game';
 import { useGameStore } from '@/store/gameStore';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,7 +13,8 @@ import { overallRating } from '@/engine/stats';
 import { weekLabel, weekLabelShort } from '@/game/calendar';
 import { findEvent } from '@/game/eventPlanner';
 import { activeSeason, advancer, coachCandidates, inviteCandidates, lastSeason, launchBlock, PROGRAM_CONFIG, PROGRAM_INFO, PROGRAM_STAGES, programBoutLine } from '@/game/programs';
-import { FighterLink, RankChip, Stat20 } from '../fighter-bits';
+import { ClassTag, FighterLink, RankChip, Stat20 } from '../fighter-bits';
+import { activeClasses, WEIGHT_CLASS_INFO, weightClassKo, weightClassLabel } from '@/game/weightClass';
 
 const KINDS: ProgramKind[] = ['DWCS', 'RTU', 'TUF'];
 const ICON: Record<ProgramKind, typeof Tv> = { DWCS: Tv, RTU: GraduationCap, TUF: Users };
@@ -64,10 +65,21 @@ function ProgramPanel({ game, kind }: { game: GameState; kind: ProgramKind }) {
 function LaunchCard({ game, kind }: { game: GameState; kind: ProgramKind }) {
   const launch = useGameStore((s) => s.launchProgram);
   const block = launchBlock(game, kind);
-  const candidates = useMemo(() => inviteCandidates(game), [game]);
-  const coaches = useMemo(() => (kind === 'TUF' ? coachCandidates(game) : []), [game, kind]);
+  const classes = activeClasses(game);
+  const multi = classes.length > 1;
+  const hosted = multi && (kind === 'RTU' || kind === 'TUF');
+  const [hostPick, setHostPick] = useState<WeightClass>(classes.includes('LIGHTWEIGHT') ? 'LIGHTWEIGHT' : (classes[0] ?? 'LIGHTWEIGHT'));
+  const host = classes.includes(hostPick) ? hostPick : (classes[0] ?? 'LIGHTWEIGHT');
+  const allCandidates = useMemo(() => inviteCandidates(game), [game]);
+  const candidates = hosted ? allCandidates.filter((f) => f.weightClass === host) : allCandidates;
+  const coaches = kind === 'TUF' ? coachCandidates(game, undefined, hosted ? host : undefined) : [];
   const [invites, setInvites] = useState<ID[]>([]);
   const [coachIdx, setCoachIdx] = useState(0);
+  const pickHost = (wc: WeightClass) => {
+    setHostPick(wc);
+    setInvites((xs) => xs.filter((id) => game.fighters[id]?.weightClass === wc));
+    setCoachIdx(0);
+  };
   const max = kind === 'DWCS' ? 10 : PROGRAM_CONFIG[kind].participants;
   const cost = PROGRAM_CONFIG[kind].launchCost + invites.length * PROGRAM_CONFIG.inviteCost;
   const toggle = (id: ID) => setInvites((xs) => (xs.includes(id) ? xs.filter((x) => x !== id) : xs.length < max ? [...xs, id] : xs));
@@ -82,6 +94,7 @@ function LaunchCard({ game, kind }: { game: GameState; kind: ProgramKind }) {
         <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
           {kind === 'DWCS' && (
             <>
+              {multi && <li>매주 {classes.map((wc) => WEIGHT_CLASS_INFO[wc].short).join('·')} 체급이 섞여 녹화됩니다. 경기는 같은 체급끼리만 짝지어지고, 계약한 선수는 자기 체급 로스터로 들어갑니다.</li>}
               <li>개막 다음 주부터 {PROGRAM_CONFIG.DWCS.weeks}주 동안 매주 {PROGRAM_CONFIG.DWCS.bouts[0]}~{PROGRAM_CONFIG.DWCS.bouts[1]}경기를 녹화합니다. 초청한 FA가 먼저 출전하고, 나머지는 자동 생성 신예입니다.</li>
               <li>KO·서브미션 피니시나 퀄리티 {PROGRAM_CONFIG.DWCS.offerQuality}+ 명경기 승자만 [정식 계약 체결 ($12k/$12k)] 후보가 됩니다. 판정승만으로는 계약을 못 땁니다.</li>
               <li>주간 제작비 {usd(PROGRAM_CONFIG.DWCS.weeklyCost)} · 중계 수입 {usd(PROGRAM_CONFIG.DWCS.weeklyRevenue)}</li>
@@ -102,11 +115,28 @@ function LaunchCard({ game, kind }: { game: GameState; kind: ProgramKind }) {
           )}
         </ul>
 
+        {hosted && (
+          <div className="space-y-1.5">
+            <h4 className="text-xs font-semibold uppercase text-muted-foreground">개최 체급</h4>
+            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="개최 체급">
+              {classes.map((wc) => (
+                <button key={wc} type="button" role="radio" aria-checked={host === wc} onClick={() => pickHost(wc)} className={cn('rounded-md border px-3 py-1.5 text-xs', host === wc ? 'border-primary bg-primary/10 font-semibold' : 'hover:bg-secondary')}>
+                  {weightClassLabel(wc)}
+                  <span className="ml-1.5 text-muted-foreground">FA {allCandidates.filter((f) => f.weightClass === wc).length}</span>
+                </button>
+              ))}
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              {kind === 'RTU' ? `${weightClassKo(host)} 유망주와 초청 FA만으로 8강 토너먼트를 엽니다.` : `${weightClassKo(host)} 랭커 두 명이 코치를 맡고, 참가자도 모두 ${weightClassKo(host)} 선수입니다.`} 우승자는 {weightClassKo(host)} 로스터로 계약합니다.
+            </p>
+          </div>
+        )}
+
         {kind === 'TUF' && (
           <div className="space-y-1.5">
             <h4 className="text-xs font-semibold uppercase text-muted-foreground">코치 지명 (피날레 주차에 출전 가능한 랭킹 1~10위)</h4>
             {coaches.length === 0 ? (
-              <p className="text-xs text-warning">지금은 피날레에 맞붙을 수 있는 코치 후보가 없습니다.</p>
+              <p className="text-xs text-warning">지금은 {hosted ? `${weightClassKo(host)}에서 ` : ''}피날레에 맞붙을 수 있는 코치 후보가 없습니다.</p>
             ) : (
               <div className="grid gap-1.5 md:grid-cols-2">
                 {coaches.map((c, i) => (
@@ -125,12 +155,13 @@ function LaunchCard({ game, kind }: { game: GameState; kind: ProgramKind }) {
             저비용 FA 초청 (요구 파이트머니 {usd(PROGRAM_CONFIG.inviteMaxFightMoney)} 이하 · 1명당 {usd(PROGRAM_CONFIG.inviteCost)}) {invites.length}/{max}
           </h4>
           {candidates.length === 0 ? (
-            <p className="text-xs text-muted-foreground">초청할 수 있는 저비용 FA가 없습니다. 참가자는 모두 자동 생성 신예로 채웁니다.</p>
+            <p className="text-xs text-muted-foreground">초청할 수 있는 {hosted ? `${weightClassKo(host)} ` : ''}저비용 FA가 없습니다. 참가자는 모두 자동 생성 신예로 채웁니다.</p>
           ) : (
             <div className="grid max-h-56 gap-1 overflow-y-auto pr-1 md:grid-cols-2">
               {candidates.map((f) => (
                 <label key={f.id} className={cn('flex cursor-pointer items-center gap-2 rounded border px-2 py-1.5 text-xs', invites.includes(f.id) ? 'border-primary bg-primary/10' : 'hover:bg-secondary')}>
                   <input type="checkbox" checked={invites.includes(f.id)} onChange={() => toggle(f.id)} />
+                  {multi && <ClassTag wc={f.weightClass} />}
                   <FighterLink f={f} />
                   <span className="text-muted-foreground">{f.age}세 · {f.record.wins}-{f.record.losses}</span>
                   <span className="ml-auto">
@@ -144,7 +175,7 @@ function LaunchCard({ game, kind }: { game: GameState; kind: ProgramKind }) {
 
         <div className="flex items-center gap-3 border-t pt-3">
           {block ? <span className="text-xs text-warning">{block}</span> : <span className="text-xs text-muted-foreground">개막 비용 {usd(cost)}</span>}
-          <Button className="ml-auto" disabled={Boolean(block) || (kind === 'TUF' && !coaches.length)} onClick={() => launch(kind, invites, kind === 'TUF' && coaches[coachIdx] ? [coaches[coachIdx].a.id, coaches[coachIdx].b.id] : undefined)}>
+          <Button className="ml-auto" disabled={Boolean(block) || (kind === 'TUF' && !coaches.length)} onClick={() => launch(kind, invites, kind === 'TUF' && coaches[coachIdx] ? [coaches[coachIdx].a.id, coaches[coachIdx].b.id] : undefined, hosted ? host : undefined)}>
             <Play /> 시즌 개막
           </Button>
         </div>
@@ -163,6 +194,7 @@ function SeasonView({ game, season }: { game: GameState; season: ProgramSeason }
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2">
           <Trophy className="size-4" /> {PROGRAM_INFO[season.kind].name} 시즌 {season.season}
+          {season.weightClass && <ClassTag wc={season.weightClass} />}
           <Badge variant={season.status === 'ACTIVE' ? 'success' : 'secondary'}>{season.status === 'ACTIVE' ? '진행 중' : '종료'}</Badge>
           <span className="text-xs font-normal text-muted-foreground">
             {weekLabelShort(game, season.startWeek)} 개막{season.status === 'ACTIVE' ? ` · ${weekLabelShort(game, season.endWeek)} 종료 예정` : ''}

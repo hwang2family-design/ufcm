@@ -14,16 +14,25 @@ import { previewBoutRequest, REQUEST_CONFIG, REQUEST_TYPE_KO } from '@/game/bout
 import { MatchupBadges } from '../matchup-badges';
 import { weekLabel, weekLabelShort } from '@/game/calendar';
 import { weeksIdle } from '@/engine/readiness';
-import { FighterLink } from '../fighter-bits';
+import { ClassFilter, ClassTag, FighterLink } from '../fighter-bits';
+import { activeClasses } from '@/game/weightClass';
+import type { WeightClass } from '@/types/game';
 import { TierBadge } from './event-screen';
 
-const TYPE_VARIANT: Record<BoutRequest['requestType'], 'warning' | 'info' | 'secondary'> = { CALLOUT: 'warning', RANK_UP: 'info', STAY_ACTIVE: 'secondary' };
+const TYPE_VARIANT: Record<BoutRequest['requestType'], 'warning' | 'info' | 'secondary' | 'violet'> = { CALLOUT: 'warning', RANK_UP: 'info', STAY_ACTIVE: 'secondary', SUPERFIGHT: 'violet' };
 
 export function RequestsScreen() {
   const game = useGameStore((s) => s.game)!;
   const openEvent = useGameStore((s) => s.openEvent);
   const [tab, setTab] = useState<'PENDING' | 'DONE'>('PENDING');
-  const all = game.boutRequests ?? [];
+  const [wc, setWc] = useState<WeightClass | 'ALL'>('ALL');
+  const classes = activeClasses(game);
+  const inClass = (r: BoutRequest) => {
+    if (wc === 'ALL') return true;
+    const ids = [r.fighterId, r.targetOpponentId].filter(Boolean) as string[];
+    return ids.some((id) => game.fighters[id]?.weightClass === wc);
+  };
+  const all = (game.boutRequests ?? []).filter(inClass);
   const pending = all.filter((r) => r.status === 'PENDING');
   const done = all.filter((r) => r.status !== 'PENDING');
   const planning = game.upcomingEvents.filter((e) => e.status === 'PLANNING');
@@ -39,6 +48,7 @@ export function RequestsScreen() {
         <Button size="sm" variant={tab === 'DONE' ? 'secondary' : 'ghost'} onClick={() => setTab('DONE')}>
           처리 기록 ({done.length})
         </Button>
+        <ClassFilter value={wc} onChange={setWc} classes={classes} />
         <span className="ml-auto text-xs text-muted-foreground">
           수락: 빈 슬롯에 바로 대진 + 사기 +{REQUEST_CONFIG.acceptMorale}, Hype +{REQUEST_CONFIG.acceptHype} · 거절: 사기 {REQUEST_CONFIG.declineMorale}
         </span>
@@ -86,7 +96,8 @@ function RequestCard({ game, req }: { game: GameState; req: BoutRequest }) {
         <CardTitle className="flex flex-wrap items-center gap-2 text-base">
           <FighterLink f={f} showRank />
           <Badge variant={TYPE_VARIANT[req.requestType]}>{REQUEST_TYPE_KO[req.requestType]}</Badge>
-          <Badge variant="outline">{req.preferredSlot === 'MAIN_CARD' ? '메인 카드 희망' : '프릴림 희망'}</Badge>
+          <Badge variant="outline">{req.preferredSlot === 'TITLE_SLOT' ? '메인 이벤트 희망' : req.preferredSlot === 'MAIN_CARD' ? '메인 카드 희망' : '프릴림 희망'}</Badge>
+          {activeClasses(game).length > 1 && <ClassTag wc={target && req.requestType === 'SUPERFIGHT' ? undefined : f.weightClass} superfight={req.requestType === 'SUPERFIGHT'} />}
           {req.status !== 'PENDING' && <Badge variant={req.status === 'ACCEPTED' ? 'success' : 'destructive'}>{req.status === 'ACCEPTED' ? '수락' : '거절'}</Badge>}
           <span className="ml-auto text-xs font-normal text-muted-foreground">{weekLabelShort(game, req.week)} 접수</span>
         </CardTitle>

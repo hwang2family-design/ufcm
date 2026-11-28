@@ -4,10 +4,12 @@ import { useMemo, useState } from "react";
 import { Brain, Crown, RotateCcw, UserPlus } from "lucide-react";
 import { FighterCreatorDialog } from "../fighter-editor";
 import { isSandbox } from "@/game/sandbox";
-import type { Fighter, FightEvent, WeightClass } from "@/types/game";
+import type { Fighter, FightEvent, GameState, WeightClass } from "@/types/game";
 import {
   activeClasses,
   championOf,
+  p4pScore,
+  reignsOf,
   WEIGHT_CLASS_INFO,
   weightClassKo,
   weightClassLabel,
@@ -50,6 +52,8 @@ type SortKey =
   | "age"
   | "popularity"
   | "fightMoney";
+type DivisionTab = WeightClass | "P4P" | "ALL";
+
 type QuickFilter =
   | "ALL"
   | "AVAILABLE"
@@ -115,14 +119,15 @@ export function RosterScreen() {
   const [creating, setCreating] = useState(false);
   const sandboxReset = useGameStore((s) => s.sandboxReset);
   const classes = activeClasses(game);
-  const [divisionPick, setDivision] = useState<WeightClass | "ALL">(
+  const [divisionPick, setDivision] = useState<DivisionTab>(
     classes.includes("LIGHTWEIGHT") ? "LIGHTWEIGHT" : (classes[0] ?? "LIGHTWEIGHT"),
   );
-  const division =
-    divisionPick === "ALL" || classes.includes(divisionPick)
+  const multi = classes.length > 1;
+  const tab: DivisionTab =
+    divisionPick === "ALL" || (divisionPick === "P4P" && multi) || classes.includes(divisionPick as WeightClass)
       ? divisionPick
       : (classes[0] ?? "LIGHTWEIGHT");
-  const multi = classes.length > 1;
+  const division: WeightClass | "ALL" = tab === "P4P" ? "ALL" : tab;
   const roster = rankedList(game, division === "ALL" ? undefined : division);
   const champ = division === "ALL" ? null : championOf(game, division);
   const lastEventId = game.pastEvents[0]?.id;
@@ -240,34 +245,59 @@ export function RosterScreen() {
         Math.max(a.restLeft, a.injuryLeft) - Math.max(b.restLeft, b.injuryLeft),
     );
 
+  const header = (
+    <div className="flex flex-wrap items-center gap-2">
+      <h1 className="text-lg font-bold">
+        로스터 & 랭킹 ·{" "}
+        {tab === "P4P"
+          ? "P4P 통합 랭킹"
+          : division === "ALL"
+            ? "전체 로스터"
+            : weightClassLabel(division)}
+      </h1>
+      {multi && (
+        <div className="flex flex-wrap gap-1">
+          {classes.map((wc) => (
+            <Button
+              key={wc}
+              size="sm"
+              variant={tab === wc ? "default" : "outline"}
+              onClick={() => setDivision(wc)}
+            >
+              {weightClassKo(wc)} {WEIGHT_CLASS_INFO[wc].lbs}
+            </Button>
+          ))}
+          <Button
+            size="sm"
+            variant={tab === "P4P" ? "default" : "outline"}
+            onClick={() => setDivision("P4P")}
+          >
+            P4P 통합 랭킹
+          </Button>
+          <Button
+            size="sm"
+            variant={tab === "ALL" ? "default" : "outline"}
+            onClick={() => setDivision("ALL")}
+          >
+            전체 로스터
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+
+  if (tab === "P4P")
+    return (
+      <div className="space-y-4">
+        {header}
+        <P4PBoard game={game} onPick={select} />
+      </div>
+    );
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-bold">
-          로스터 & 랭킹 ·{" "}
-          {division === "ALL" ? "전 체급" : weightClassLabel(division)}
-        </h1>
-        {multi && (
-          <div className="flex flex-wrap gap-1">
-            {classes.map((wc) => (
-              <Button
-                key={wc}
-                size="sm"
-                variant={division === wc ? "default" : "outline"}
-                onClick={() => setDivision(wc)}
-              >
-                {weightClassLabel(wc)}
-              </Button>
-            ))}
-            <Button
-              size="sm"
-              variant={division === "ALL" ? "default" : "outline"}
-              onClick={() => setDivision("ALL")}
-            >
-              전체
-            </Button>
-          </div>
-        )}
+        {header}
         <div className="ml-auto flex gap-2">
           {isSandbox(game) && (
             <Button variant="outline" size="sm" onClick={sandboxReset} title="샌드박스: 소속 선수 전원의 회복 기간과 부상을 즉시 초기화">
@@ -280,6 +310,9 @@ export function RosterScreen() {
         </div>
       </div>
       <FighterCreatorDialog open={creating} onOpenChange={setCreating} />
+      {multi && division !== "ALL" && (
+        <ChampionBanner game={game} wc={division} onPick={select} />
+      )}
 
       <Card>
         <CardHeader className="pb-2">
@@ -576,7 +609,10 @@ export function RosterScreen() {
         </Card>
 
         <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-1 2xl:content-start">
-          {champ && (
+          {multi && division !== "ALL" && (
+            <Top15Board game={game} wc={division} onPick={select} />
+          )}
+          {!multi && champ && (
             <Card className="border-amber-400/40">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-amber-300">
@@ -607,7 +643,7 @@ export function RosterScreen() {
               </CardContent>
             </Card>
           )}
-          {multi && p4p.length > 0 && (
+          {multi && division === "ALL" && p4p.length > 0 && (
             <Card>
               <CardHeader>
                 <CardTitle>P4P 랭킹 Top 15</CardTitle>
@@ -787,5 +823,207 @@ function AssistItem({
         )}
       </ul>
     </div>
+  );
+}
+
+/** 체급 챔피언 배너 (더블 챔피언이면 2체급 챔피언 배지) */
+function ChampionBanner({
+  game,
+  wc,
+  onPick,
+}: {
+  game: GameState;
+  wc: WeightClass;
+  onPick: (id: string) => void;
+}) {
+  const champ = championOf(game, wc);
+  const reign = game.titleReigns?.[wc];
+  if (!champ)
+    return (
+      <Card className="border-dashed">
+        <CardContent className="flex items-center gap-3 py-4 text-sm text-muted-foreground">
+          <Crown className="size-5" /> {weightClassLabel(wc)} 챔피언 공석: 상위 랭커끼리 타이틀전을 잡으세요.
+        </CardContent>
+      </Card>
+    );
+  const belts = champ.titles ?? [];
+  return (
+    <Card className="border-amber-400/40 bg-gradient-to-r from-amber-400/10 to-transparent">
+      <CardContent className="flex flex-wrap items-center gap-4 py-4">
+        <Crown className="size-8 text-amber-300" />
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-amber-300">
+            {weightClassLabel(wc)} 챔피언
+            {belts.length > 1 && (
+              <Badge variant="warning">
+                2체급 챔피언 · {belts.map((t) => WEIGHT_CLASS_INFO[t].short).join(" + ")}
+              </Badge>
+            )}
+            {champ.weightClass !== wc && (
+              <Badge variant="outline">주 체급 {weightClassKo(champ.weightClass)}</Badge>
+            )}
+          </div>
+          <button className="text-left" onClick={() => onPick(champ.id)}>
+            <div className="text-2xl font-bold hover:underline">{champ.nameKo}</div>
+          </button>
+          <div className="text-xs text-muted-foreground">
+            “{champ.nickname}” · {recordText(champ)} ·{" "}
+            {champ.record.streak > 0 ? `${champ.record.streak}연승` : "연승 없음"}
+            {reign && (
+              <>
+                {" "}· {reign.sinceWeek}주차 등극 · 방어 {reign.defenses}회 · 마지막 타이틀전{" "}
+                {game.currentWeek - reign.lastTitleFightWeek}주 전
+              </>
+            )}
+          </div>
+        </div>
+        <div className="ml-auto flex items-center gap-4">
+          <AreaSummary f={champ} />
+          <TraitBadges traits={champ.traits} />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** 체급 Top 15 랭킹 보드 */
+function Top15Board({
+  game,
+  wc,
+  onPick,
+}: {
+  game: GameState;
+  wc: WeightClass;
+  onPick: (id: string) => void;
+}) {
+  const ids = game.rankings?.[wc] ?? [];
+  const champ = championOf(game, wc);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{weightClassKo(wc)} Top 15</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <ol className="space-y-1 text-sm">
+          {champ && (
+            <li>
+              <button
+                className="flex w-full items-center gap-2 text-left hover:underline"
+                onClick={() => onPick(champ.id)}
+              >
+                <RankChip rank={0} />
+                <span className="truncate font-semibold">{champ.nameKo}</span>
+                <span className="ml-auto text-xs tabular text-muted-foreground">
+                  {recordText(champ)}
+                </span>
+              </button>
+            </li>
+          )}
+          {ids.map((id) => {
+            const f = game.fighters[id];
+            if (!f) return null;
+            return (
+              <li key={id}>
+                <button
+                  className="flex w-full items-center gap-2 text-left hover:underline"
+                  onClick={() => onPick(id)}
+                >
+                  <RankChip rank={f.rank} />
+                  <span className="truncate">{f.nameKo}</span>
+                  <span className="ml-auto text-xs tabular text-muted-foreground">
+                    {recordText(f)}
+                    {f.record.streak >= 2 ? ` · ${f.record.streak}연승` : ""}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** P4P 통합 랭킹 보드: 3체급 통합 1~15위, 보유 벨트·체급 */
+function P4PBoard({
+  game,
+  onPick,
+}: {
+  game: GameState;
+  onPick: (id: string) => void;
+}) {
+  const list = (game.p4pRankings ?? []).map((id) => game.fighters[id]).filter(Boolean);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          P4P 통합 랭킹 Top 15
+          <span className="text-xs font-normal text-muted-foreground">
+            매주 갱신 · 보유 벨트, 방어 횟수, 이긴 상대의 랭킹, 연승, 종합 능력치 반영
+          </span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="overflow-x-auto">
+        <Table className="whitespace-nowrap">
+          <THead>
+            <TR className="hover:bg-transparent">
+              <TH className="w-12">P4P</TH>
+              <TH>선수</TH>
+              <TH>체급</TH>
+              <TH>체급 랭킹</TH>
+              <TH>보유 벨트</TH>
+              <TH className="text-right">방어</TH>
+              <TH className="text-right">전적</TH>
+              <TH className="text-right">연승</TH>
+              <TH className="text-right">종합</TH>
+              <TH className="text-right">P4P 점수</TH>
+            </TR>
+          </THead>
+          <TBody>
+            {list.map((f, i) => {
+              const reigns = reignsOf(game, f.id);
+              return (
+                <TR key={f.id} className={cn("cursor-pointer", (f.titles ?? []).length > 0 && "bg-amber-400/5")} onClick={() => onPick(f.id)}>
+                  <TD className="text-lg font-bold tabular">{i + 1}</TD>
+                  <TD>
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">{f.nameKo}</span>
+                      {(f.titles ?? []).length > 1 && <Badge variant="warning">2체급 챔피언</Badge>}
+                    </div>
+                  </TD>
+                  <TD>
+                    <Badge variant="outline">{weightClassLabel(f.weightClass)}</Badge>
+                  </TD>
+                  <TD>
+                    <RankChip rank={f.rank} />
+                  </TD>
+                  <TD>
+                    {(f.titles ?? []).length ? (
+                      <span className="flex gap-1">
+                        {(f.titles ?? []).map((t) => (
+                          <Badge key={t} className="bg-amber-400/20 text-amber-300">
+                            {WEIGHT_CLASS_INFO[t].short} 벨트
+                          </Badge>
+                        ))}
+                      </span>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">-</span>
+                    )}
+                  </TD>
+                  <TD className="text-right tabular">{reigns.reduce((n, r) => n + r.defenses, 0)}</TD>
+                  <TD className="text-right tabular">{recordText(f)}</TD>
+                  <TD className="text-right tabular">{f.record.streak > 0 ? `W${f.record.streak}` : f.record.streak < 0 ? `L${-f.record.streak}` : "-"}</TD>
+                  <TD className="text-right">
+                    <Stat20 v={overallRating(f.stats)} />
+                  </TD>
+                  <TD className="text-right tabular text-muted-foreground">{Math.round(p4pScore(game, f))}</TD>
+                </TR>
+              );
+            })}
+          </TBody>
+        </Table>
+        {list.length === 0 && <p className="p-4 text-sm text-muted-foreground">아직 P4P 랭킹이 없습니다.</p>}
+      </CardContent>
+    </Card>
   );
 }

@@ -30,6 +30,17 @@ import {
 } from './eventPlanner';
 import { staffEffects, staffOf } from './staff';
 import { eligibleForSlot, fnBudgetOk, pairSlotIssue } from './cardHierarchy';
+import { pairingClass } from './weightClass';
+
+/** 매치메이커 체급 혼합 편성 가중치 */
+export const MATCHMAKER_MIX = {
+  /** 카드 평균보다 한 경기 적게 잡힌 체급마다 추천 점수 + */
+  balanceBonus: 6,
+  /** 넘버링 PPV 코메인 다른 체급 타이틀전 (더블 타이틀전) */
+  doubleTitleBonus: 10,
+  /** 챔프 대 챔프 슈퍼파이트 */
+  superfightBonus: 8,
+};
 import { ARCHETYPE_CONFIG, ARCHETYPE_INFO, classifyMatchup, matchupThreats, stylisticThreats, type MatchupArchetype } from './archetypes';
 
 const ovr = (f: Fighter) => overallRating(f.stats);
@@ -161,12 +172,41 @@ interface PairScore {
   archetype: MatchupArchetype | null;
 }
 
+/** 챔피언(타이틀전)을 넣을 수 있는 슬롯: 메인 이벤트, 넘버링 PPV는 코메인까지 (더블 타이틀전) */
+const champSlot = (ev: FightEvent, order: number) => order === 0 || (order === 1 && ev.tier === 'NUMBERED_PPV');
+
+/** 체급 혼합 편성: 이미 카드에 잡힌 체급별 경기 수 */
+function classCounts(s: GameState, ev: FightEvent, skipOrder?: number): Record<string, number> {
+  const c: Record<string, number> = {};
+  for (const b of ev.bouts) if (b.order !== skipOrder && b.status !== 'CANCELLED') {
+    const wc = b.weightClass ?? s.fighters[b.fighterAId]?.weightClass;
+    if (wc) c[wc] = (c[wc] ?? 0) + 1;
+  }
+  return c;
+}
+
+/** 두 선수 매칭 가능 여부: 같은 체급, 또는 타이틀 슬롯의 챔프 대 챔프 슈퍼파이트만 예외 */
+function canPair(s: GameState, ev: FightEvent, order: number, a: Fighter, b: Fighter): boolean {
+  if (a.weightClass === b.weightClass) return true;
+  if (!champSlot(ev, order)) return false;
+  const p = pairingClass(s, a, b);
+  return !('error' in p) && p.superfight;
+}
+
+/** 같은 체급 타이틀전·슈퍼파이트가 이미 다른 슬롯에 있으면 또 잡지 않음 */
+function titleClash(s: GameState, ev: FightEvent, order: number, a: Fighter, b: Fighter): boolean {
+  if (!champSlot(ev, order) || !(a.rank === 0 || b.rank === 0)) return false;
+  const p = pairingClass(s, a, b);
+  if ('error' in p) return false;
+  return ev.bouts.some((x) => x.order !== order && x.isTitleFight && x.status !== 'CANCELLED' && (x.weightClass === p.weightClass || (x.isSuperfight && p.superfight)));
+}
+
 const finisher = (f: Fighter) => (f.stats.striking.punchPower + f.stats.grappling.submissionOffense) / 2;
 
 /** 이 슬롯에 넣을 수 있는 후보 선수 (매치메이커 탐색 폭만큼) */
 function slotPool(s: GameState, ev: FightEvent, order: number, width: number, level: 0 | 1 = 0): Fighter[] {
   const slot = slotForOrder(order);
-  const all = signedFighters(s).filter((f) => !unavailableReason(s, ev, f.id, order) && (order === 0 || f.rank !== 0) && eligibleForSlot(f, slot, ev.tier, level) && (level === 1 || fnBudgetOk(f, ev.tier)));
+  const all = signedFighters(s).filter((f) => !unavailableReason(s, ev, f.id, order) && (champSlot(ev, order) || f.rank !== 0) && eligibleForSlot(f, slot, ev.tier, level) && (level === 1 || fnBudgetOk(f, ev.tier)));
   // 관련성: 랭커·인기·장기 미출전·유망주 고르게 (체급마다 탐색 폭만큼)
   const scored = all
     .map((f) => ({ f, w: (f.rank !== null ? 30 - f.rank : 0) + f.popularity / 3 + weeksIdle(f, s.currentWeek) / 2 + Math.max(0, f.potential - ovr(f)) * 4 }))
@@ -186,7 +226,13 @@ export function recommendMatches(s: GameState, eventId: ID, order: number): Matc
   if (!ev) return [];
   const eff = staffEffects(s);
   const slot = slotForOrder(order);
-  const title = (a: Fighter, b: Fighter) => order === 0 && (a.rank === 0 || b.rank === 0);
+  const title = (a: Fighter, b: Fighter) => champSlot(ev, order) && (a.rank === 0 || b.rank === 0);
+  // 체급 혼합: 카드에 적게 잡힌 체급일수록 가산점, PPV 코메인 다른 체급 타이틀전(더블 타이틀전) 가산점
+  const counts = classCounts(s, ev, order);
+  const filledN = Object.values(counts).reduce((x, y) => x + y, 0);
+  const nClasses = new Set(signedFighters(s).map((f) => f.weightClass)).size;
+  const balance = (a: Fighter) => (nClasses > 1 ? (filledN / nClasses - (counts[a.weightClass] ?? 0)) * MATCHMAKER_MIX.balanceBonus : 0);
+  const doubleTitle = (a: Fighter, b: Fighter) => (order === 1 && title(a, b) && ev.bouts.some((x) => x.order === 0 && x.isTitleFight) ? MATCHMAKER_MIX.doubleTitleBonus : 0);
   // 카드 위계: 엄격 기준으로 조합이 없으면 완화 기준 (프릴림 제외 규칙은 항상 유지)
   const collect = (level: 0 | 1): PairScore[] => {
     const pairs: PairScore[] = [];
@@ -194,16 +240,19 @@ export function recommendMatches(s: GameState, eventId: ID, order: number): Matc
     for (let i = 0; i < pool.length; i++) {
       for (let j = i + 1; j < pool.length; j++) {
         const [a, b] = [pool[i], pool[j]];
-        if (a.weightClass !== b.weightClass) continue; // 추천은 같은 체급끼리 (슈퍼파이트·드림매치는 직접 편성)
+        if (!canPair(s, ev, order, a, b)) continue; // 같은 체급끼리 (타이틀 슬롯 챔프 대 챔프 슈퍼파이트만 예외)
+        if (titleClash(s, ev, order, a, b)) continue;
         if (rematchInfo(s.fightHistory, a.id, b.id, ev.week)?.penalty) continue;
         if (pairSlotIssue(a, b, slot, ev.tier, level)) continue;
         const prof = classifyMatchup(a, b, { isTitleFight: title(a, b) });
         const arch = prof.archetype;
-        const hype = prof.hypePts + (arch ? ARCHETYPE_CONFIG.hypeBonus[arch] : 0);
+        const superfight = a.weightClass !== b.weightClass ? MATCHMAKER_MIX.superfightBonus : 0;
+        const mix = balance(a) + doubleTitle(a, b) + superfight;
+        const hype = prof.hypePts + (arch ? ARCHETYPE_CONFIG.hypeBonus[arch] : 0) + mix;
         const p = quickWinProb(a, b);
         const close = 1 - Math.abs(p - 0.5) * 2;
         const clash = a.style !== b.style && (a.style === 'STRIKER' || b.style === 'STRIKER') ? 5 : 0;
-        const quality = close * 50 + (ovr(a) + ovr(b)) * 1.3 + (finisher(a) + finisher(b)) * 0.6 + clash + (title(a, b) ? 6 : 0) + (arch ? ARCHETYPE_CONFIG.qualityBonus[arch] : 0);
+        const quality = close * 50 + (ovr(a) + ovr(b)) * 1.3 + (finisher(a) + finisher(b)) * 0.6 + clash + (title(a, b) ? 6 : 0) + (arch ? ARCHETYPE_CONFIG.qualityBonus[arch] : 0) + mix;
         // 보호 육성: 잠재력 높은 젊은 선수가 65~85% 승률로 이길 만한 상대
         let protect = -Infinity;
         for (const [x, px] of [
@@ -215,6 +264,7 @@ export function recommendMatches(s: GameState, eventId: ID, order: number): Matc
           if (stylisticThreats(x, x === a ? b : a).length) continue;
           if (x.age <= 27 && room >= 1 && (x.rank === null || x.rank >= 8) && px >= 0.6 && px <= 0.88) protect = Math.max(protect, room * 10 + (30 - x.age) + px * 20 - Math.abs(px - 0.74) * 40);
         }
+        if (Number.isFinite(protect)) protect += balance(a);
         pairs.push({ a, b, hype, quality, protect, archetype: arch });
       }
     }
@@ -400,14 +450,15 @@ export function autoFillCard(state: GameState, eventId: ID, preset: AutoFillPres
     if (ev.bouts.some((b) => b.order === order)) continue;
     const slot = slotForOrder(order);
     let level: 0 | 1 = 0;
-    let pool = signedFighters(t).filter((f) => !unavailableReason(t, ev, f.id, order) && (order === 0 || f.rank !== 0) && eligibleForSlot(f, slot, ev.tier, 0) && fnBudgetOk(f, ev.tier));
+    let pool = signedFighters(t).filter((f) => !unavailableReason(t, ev, f.id, order) && (champSlot(ev, order) || f.rank !== 0) && eligibleForSlot(f, slot, ev.tier, 0) && fnBudgetOk(f, ev.tier));
     if (pool.length < 2) {
       level = 1;
-      pool = signedFighters(t).filter((f) => !unavailableReason(t, ev, f.id, order) && (order === 0 || f.rank !== 0) && eligibleForSlot(f, slot, ev.tier, 1));
+      pool = signedFighters(t).filter((f) => !unavailableReason(t, ev, f.id, order) && (champSlot(ev, order) || f.rank !== 0) && eligibleForSlot(f, slot, ev.tier, 1));
     }
+    const counts = classCounts(t, ev, order);
     if (pool.length < 2) continue;
     const fresh = (a: Fighter, b: Fighter) => !rematchInfo(t.fightHistory, a.id, b.id, ev.week)?.penalty;
-    const isTitle = (a: Fighter, b: Fighter) => order === 0 && (a.rank === 0 || b.rank === 0);
+    const isTitle = (a: Fighter, b: Fighter) => champSlot(ev, order) && (a.rank === 0 || b.rank === 0);
     const idle = (f: Fighter) => weeksIdle(f, t.currentWeek);
     const firstScore: Record<Exclude<AutoFillPreset, 'MATCHMAKER'>, (f: Fighter) => number> = {
       RANKING: (f) => -rankKey(f),
@@ -426,8 +477,10 @@ export function autoFillCard(state: GameState, eventId: ID, preset: AutoFillPres
     let a: Fighter | undefined;
     let b: Fighter | undefined;
     for (const lv of level === 0 ? ([0, 1] as const) : ([1] as const)) {
-      for (const x of [...pool].sort((p, q) => firstScore[preset](q) - firstScore[preset](p)).slice(0, 12)) {
-        const rest = pool.filter((f) => f.id !== x.id && f.weightClass === x.weightClass && fresh(x, f) && !pairSlotIssue(x, f, slot, ev.tier, lv));
+      // 체급 혼합: 카드에 적게 잡힌 체급의 선수부터 (같으면 프리셋 점수 순)
+      const firstOrder = [...pool].sort((p, q) => (counts[p.weightClass] ?? 0) - (counts[q.weightClass] ?? 0) || firstScore[preset](q) - firstScore[preset](p));
+      for (const x of firstOrder.slice(0, 12)) {
+        const rest = pool.filter((f) => f.id !== x.id && f.weightClass === x.weightClass && fresh(x, f) && !pairSlotIssue(x, f, slot, ev.tier, lv) && !titleClash(t, ev, order, x, f));
         if (!rest.length) continue;
         a = x;
         b = rest.sort((p, q) => pairScore[preset](x, q) - pairScore[preset](x, p))[0];
@@ -532,7 +585,7 @@ export function emergencyReplacements(s: GameState, ev: FightEvent, bout: Bout, 
         ...ev,
         bouts: ev.bouts.map((b) =>
           b.id === bout.id
-            ? { ...b, fighterAId: b.fighterAId === outId ? x.id : b.fighterAId, fighterBId: b.fighterBId === outId ? x.id : b.fighterBId, isShortNotice: true, isTitleFight: b.isTitleFight && (x.rank === 0 || opp.rank === 0) }
+            ? { ...b, fighterAId: b.fighterAId === outId ? x.id : b.fighterAId, fighterBId: b.fighterBId === outId ? x.id : b.fighterBId, isShortNotice: true, isTitleFight: b.isTitleFight && (x.rank === 0 || opp.rank === 0), isSuperfight: false }
             : b,
         ),
       };

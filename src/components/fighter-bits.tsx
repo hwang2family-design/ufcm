@@ -1,6 +1,6 @@
 'use client';
 
-import type { Fighter, FighterOrigin, FighterTrait, FightingStyle, HiddenStatKey, Personality, StatArea, StatKey } from '@/types/game';
+import type { Fighter, FighterOrigin, FighterTrait, FightingStyle, HiddenStatKey, Personality, StatArea, StatKey, WeightClass } from '@/types/game';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { rankLabel } from '@/game/core';
@@ -24,6 +24,50 @@ export function PersonalityBadge({ p }: { p: Personality }) {
 export function OriginBadge({ origin }: { origin: FighterOrigin }) {
   if (origin === 'HOMEGROWN') return null;
   return <Badge variant={origin === 'RIVAL_MMA' ? 'success' : 'default'}>{ORIGIN_KO[origin]}</Badge>;
+}
+
+/** 매치 슬롯 체급 태그: LW / FW / WW, 슈퍼파이트면 CHAMP-CHAMP SUPERFIGHT */
+export function ClassTag({ wc, superfight = false, className }: { wc?: WeightClass; superfight?: boolean; className?: string }) {
+  if (superfight)
+    return (
+      <span className={cn('inline-flex items-center rounded bg-fuchsia-500/20 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-fuchsia-300', className)} title="챔피언 대 챔피언 슈퍼파이트">
+        CHAMP-CHAMP SUPERFIGHT{wc ? ` · ${WEIGHT_CLASS_INFO[wc].short}` : ''}
+      </span>
+    );
+  if (!wc) return null;
+  return (
+    <span className={cn('inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-bold tracking-wide', CLASS_TONE[wc], className)} title={weightClassLabel(wc)}>
+      {WEIGHT_CLASS_INFO[wc].short}
+    </span>
+  );
+}
+
+const CLASS_TONE: Record<WeightClass, string> = {
+  FEATHERWEIGHT: 'border-sky-400/40 text-sky-300',
+  LIGHTWEIGHT: 'border-emerald-400/40 text-emerald-300',
+  WELTERWEIGHT: 'border-orange-400/40 text-orange-300',
+};
+
+/** 체급 필터 배지 (전체 / 145 / 155 / 170) */
+export function ClassFilter({ value, onChange, classes, counts }: { value: WeightClass | 'ALL'; onChange: (v: WeightClass | 'ALL') => void; classes: WeightClass[]; counts?: Partial<Record<WeightClass | 'ALL', number>> }) {
+  if (classes.length < 2) return null;
+  const opts: (WeightClass | 'ALL')[] = ['ALL', ...classes];
+  return (
+    <div className="inline-flex overflow-hidden rounded-full border text-xs" role="group" aria-label="체급 필터">
+      {opts.map((o) => (
+        <button
+          key={o}
+          type="button"
+          onClick={() => onChange(o)}
+          title={o === 'ALL' ? '전 체급' : weightClassLabel(o)}
+          className={cn('px-2.5 py-1 tabular', value === o ? 'bg-secondary font-semibold' : 'text-muted-foreground hover:bg-secondary/50')}
+        >
+          {o === 'ALL' ? '전체' : WEIGHT_CLASS_INFO[o].lbs}
+          {counts?.[o] !== undefined && <span className="ml-1 text-muted-foreground">{counts[o]}</span>}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 /** 체급 배지 (더블 챔피언이면 보유 벨트 체급 표시) */

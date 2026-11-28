@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import { Crown, Handshake, LogOut, Scissors, Skull, Sunset, TrendingUp } from 'lucide-react';
-import type { GameState } from '@/types/game';
+import type { GameState, WeightClass } from '@/types/game';
+import { activeClasses } from '@/game/weightClass';
 import { useGameStore } from '@/store/gameStore';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -10,18 +11,32 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { recordText, usd } from '@/game/core';
 import { persuadeOdds, ROSTER_MGMT_CONFIG, rosterReport, type RosterReportEntry } from '@/game/retirement';
-import { FighterLink } from '../fighter-bits';
+import { ClassFilter, ClassTag, FighterLink } from '../fighter-bits';
 
 const pct = (p: number) => `${Math.round(p * 100)}%`;
 
 export function RosterManagementScreen() {
   const game = useGameStore((s) => s.game)!;
-  const report = useMemo(() => rosterReport(game), [game]);
+  const full = useMemo(() => rosterReport(game), [game]);
+  const classes = activeClasses(game);
+  const [wc, setWc] = useState<WeightClass | 'ALL'>('ALL');
+  const report = useMemo(() => {
+    if (wc === 'ALL') return full;
+    const keep = (list: RosterReportEntry[]) => list.filter((e) => e.fighter.weightClass === wc);
+    return { ...full, cut: keep(full.cut), lastChance: keep(full.lastChance), retirement: keep(full.retirement) };
+  }, [full, wc]);
+  const counts: Partial<Record<WeightClass | 'ALL', number>> = {};
+  for (const c of ['ALL' as const, ...classes]) counts[c] = [...full.cut, ...full.lastChance, ...full.retirement].filter((e) => c === 'ALL' || e.fighter.weightClass === c).length;
   return (
     <div className="space-y-4">
       <div>
         <h1 className="text-lg font-bold">로스터 관리</h1>
         <p className="text-xs text-muted-foreground">수석 매치메이커와 CBO가 매주 올리는 정리 리포트입니다. 강제 은퇴는 없고, 선수의 나이·연패·KO패·사기와 성향(야망·금전욕)에 따라 스스로 은퇴를 고민합니다.</p>
+        {classes.length > 1 && (
+          <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+            체급 <ClassFilter value={wc} onChange={setWc} classes={classes} counts={counts} />
+          </div>
+        )}
       </div>
       <div className="grid gap-4 xl:grid-cols-3">
         <Section icon={Scissors} title="방출 강력 추천" hint={`언랭커 ${ROSTER_MGMT_CONFIG.cutLosingStreak}연패 이상 · 고액 연봉 대비 지루한 경기`} tone="destructive" empty="방출할 만한 선수가 없습니다.">
@@ -61,8 +76,10 @@ function Section({ icon: Icon, title, hint, tone, empty, children }: { icon: typ
 
 function Head({ e }: { e: RosterReportEntry }) {
   const f = e.fighter;
+  const multi = useGameStore((s) => (s.game ? activeClasses(s.game).length > 1 : false));
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {multi && <ClassTag wc={f.weightClass} />}
       <FighterLink f={f} showRank />
       <span className="text-[11px] text-muted-foreground">
         {f.age}세 · {recordText(f)} · {usd(f.contract.fightMoney)} · 사기 {Math.round(f.morale)}

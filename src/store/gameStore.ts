@@ -137,7 +137,7 @@ interface GameStore {
   editFighter(id: ID, draft: FighterDraft): boolean;
   createFighter(draft: FighterDraft, dest: 'ROSTER' | 'FA'): ID | null;
   // 등용문
-  launchProgram(kind: ProgramKind, invites: ID[], coachIds?: [ID, ID]): void;
+  launchProgram(kind: ProgramKind, invites: ID[], coachIds?: [ID, ID], weightClass?: WeightClass): void;
   signProgramOffer(seasonId: ID, fighterId: ID): void;
   passProgramOffer(seasonId: ID, fighterId: ID): void;
   // 로스터 관리 · 은퇴
@@ -426,7 +426,7 @@ export const useGameStore = create<GameStore>()(
           }, dest === 'ROSTER' ? '신규 파이터를 로스터에 등록했습니다' : '신규 파이터를 FA 풀에 등록했습니다');
           return id;
         },
-        launchProgram: (kind, invites, coachIds) => run((g) => launchProgram(g, kind, invites, coachIds ? { coachIds } : {}), '시즌을 개막했습니다'),
+        launchProgram: (kind, invites, coachIds, weightClass) => run((g) => launchProgram(g, kind, invites, { ...(coachIds ? { coachIds } : {}), ...(weightClass ? { weightClass } : {}) }), '시즌을 개막했습니다'),
         signProgramOffer: (seasonId, fighterId) => run((g) => signProgramOffer(g, seasonId, fighterId), '정식 계약을 체결했습니다'),
         passProgramOffer: (seasonId, fighterId) => run((g) => passProgramOffer(g, seasonId, fighterId)),
         decideRetirement: (fighterId, action) => {

@@ -73,9 +73,9 @@ export function inviteCandidates(s: GameState): Fighter[] {
 }
 
 /** TUF 코치 후보: 랭킹 1~10위(챔피언 제외) 두 명, 피날레 주차에 출전 가능, 라이벌 수치가 높은 순 */
-export function coachCandidates(s: GameState, finaleWeek = s.currentWeek + PROGRAM_CONFIG.TUF.weeks): Array<{ a: Fighter; b: Fighter; rivalry: number }> {
+export function coachCandidates(s: GameState, finaleWeek = s.currentWeek + PROGRAM_CONFIG.TUF.weeks, weightClass?: WeightClass): Array<{ a: Fighter; b: Fighter; rivalry: number }> {
   const pool = signedFighters(s).filter(
-    (f) => f.rank !== null && f.rank >= 1 && f.rank <= 10 && (f.status === 'ACTIVE' || f.status === 'INJURED') && getNextAvailableWeek(f, s.fightHistory) <= finaleWeek && !bookedElsewhere(s, '', f.id),
+    (f) => (!weightClass || f.weightClass === weightClass) && f.rank !== null && f.rank >= 1 && f.rank <= 10 && (f.status === 'ACTIVE' || f.status === 'INJURED') && getNextAvailableWeek(f, s.fightHistory) <= finaleWeek && !bookedElsewhere(s, '', f.id),
   );
   const out: Array<{ a: Fighter; b: Fighter; rivalry: number }> = [];
   for (let i = 0; i < pool.length; i++)
@@ -143,7 +143,7 @@ function seedBracket(ids: ID[], s: GameState): Array<[ID, ID]> {
 /**
  * 시즌 개막. invitedIds = 플레이어가 초청한 저비용 FA, coachIds = TUF 코치 (없으면 자동 지명)
  */
-export function launchProgram(state: GameState, kind: ProgramKind, invitedIds: ID[] = [], opts: { coachIds?: [ID, ID] } = {}): GameState {
+export function launchProgram(state: GameState, kind: ProgramKind, invitedIds: ID[] = [], opts: { coachIds?: [ID, ID]; weightClass?: WeightClass } = {}): GameState {
   const block = launchBlock(state, kind);
   if (block) throw new Error(block);
   const okInvites = new Set(inviteCandidates(state).map((f) => f.id));
@@ -172,16 +172,18 @@ export function launchProgram(state: GameState, kind: ProgramKind, invitedIds: I
       const [a, b] = opts.coachIds.map((id) => s.fighters[id]);
       if (!a || !b || a.id === b.id) throw new Error('코치 두 명을 골라 주세요');
       if (a.weightClass !== b.weightClass) throw new Error('TUF 코치는 같은 체급이어야 합니다 (피날레 맞대결)');
+      if (opts.weightClass && a.weightClass !== opts.weightClass) throw new Error('TUF 코치는 개최 체급 선수여야 합니다');
       coaches = [a, b];
     } else {
-      const c = coachCandidates(s, s.currentWeek + PROGRAM_CONFIG.TUF.weeks)[0];
+      const c = coachCandidates(s, s.currentWeek + PROGRAM_CONFIG.TUF.weeks, opts.weightClass)[0];
       if (c) coaches = [c.a, c.b];
     }
     if (!coaches) throw new Error('피날레 주차에 맞붙을 수 있는 랭킹 1~10위 코치 후보가 없습니다');
   }
 
   if (kind === 'RTU' || kind === 'TUF') {
-    const wc = kind === 'TUF' ? coaches![0].weightClass : pickSeasonClass(s, rng, invites);
+    if (opts.weightClass && !activeClasses(s).includes(opts.weightClass)) throw new Error('운영 중인 체급만 개최할 수 있습니다');
+    const wc = kind === 'TUF' ? coaches![0].weightClass : opts.weightClass ?? pickSeasonClass(s, rng, invites);
     if (activeClasses(s).length > 1) season.weightClass = wc;
     const need = PROGRAM_CONFIG[kind].participants;
     // 시즌 체급이 아닌 초청 FA는 제외 (초청비는 환불)

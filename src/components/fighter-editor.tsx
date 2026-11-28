@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Pencil, Save, UserPlus, X } from 'lucide-react';
 import type { FighterOrigin, FighterTrait, FightingStyle, HiddenStatKey, Personality, StatKey, WeightClass } from '@/types/game';
-import { WEIGHT_CLASSES, weightClassLabel } from '@/game/weightClass';
+import { adjacentClass, WEIGHT_CLASSES, weightClassLabel } from '@/game/weightClass';
 import { useGameStore } from '@/store/gameStore';
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/input';
@@ -44,7 +44,7 @@ function Field({ label, children, className }: { label: string; children: React.
 }
 
 /** 선수 편집 폼 (인게임 에디터 · 신규 파이터 생성기 공용) */
-export function FighterEditorForm({ draft, onChange }: { draft: FighterDraft; onChange: (d: FighterDraft) => void }) {
+export function FighterEditorForm({ draft, onChange, classSelect = true }: { draft: FighterDraft; onChange: (d: FighterDraft) => void; classSelect?: boolean }) {
   const set = <K extends keyof FighterDraft>(k: K, v: FighterDraft[K]) => onChange({ ...draft, [k]: v });
   const setStat = (area: keyof FighterDraft['stats'], k: StatKey, v: number) => onChange({ ...draft, stats: { ...draft.stats, [area]: { ...draft.stats[area], [k]: v } } });
   const setHidden = (k: HiddenStatKey, v: number) => onChange({ ...draft, hiddenStats: { ...draft.hiddenStats, [k]: v } });
@@ -65,6 +65,7 @@ export function FighterEditorForm({ draft, onChange }: { draft: FighterDraft; on
         <Field label="국적 (3자리 코드)">
           <Input value={draft.nationality} maxLength={3} onChange={(e) => set('nationality', e.target.value.toUpperCase())} />
         </Field>
+        {classSelect && (
         <Field label="체급">
           <NativeSelect value={draft.weightClass ?? 'LIGHTWEIGHT'} onChange={(e) => set('weightClass', e.target.value as WeightClass)}>
             {WEIGHT_CLASSES.map((x) => (
@@ -74,6 +75,7 @@ export function FighterEditorForm({ draft, onChange }: { draft: FighterDraft; on
             ))}
           </NativeSelect>
         </Field>
+        )}
         <Field label="스타일">
           <NativeSelect value={draft.style} onChange={(e) => set('style', e.target.value as FightingStyle)}>
             {STYLES.map((x) => (
@@ -189,7 +191,31 @@ export function InGameEditor({ fighterId, onClose }: { fighterId: string; onClos
           </Button>
         </div>
       </div>
-      <FighterEditorForm draft={draft} onChange={setDraft} />
+      <WeightClassMoveRow fighterId={fighterId} />
+      <FighterEditorForm draft={draft} onChange={setDraft} classSelect={false} />
+    </div>
+  );
+}
+
+/** 인게임 에디터: 현재 체급 + 인접 체급 이동 (랭킹 재배치·월장 보정 포함) */
+function WeightClassMoveRow({ fighterId }: { fighterId: string }) {
+  const game = useGameStore((s) => s.game!);
+  const change = useGameStore((s) => s.changeWeightClass);
+  const f = game.fighters[fighterId];
+  const booked = game.upcomingEvents.some((e) => e.bouts.some((b) => b.status !== 'CANCELLED' && (b.fighterAId === f.id || b.fighterBId === f.id)));
+  const targets = (['DOWN', 'UP'] as const).map((d) => ({ d, wc: adjacentClass(f.weightClass, d) })).filter((x): x is { d: 'DOWN' | 'UP'; wc: WeightClass } => !!x.wc);
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-md border bg-background/40 px-3 py-2 text-xs">
+      <span className="text-muted-foreground">체급</span>
+      <b>{weightClassLabel(f.weightClass)}</b>
+      {(f.titles ?? []).length > 0 && <span className="text-amber-300">벨트 {(f.titles ?? []).map((t) => weightClassLabel(t)).join(' · ')}</span>}
+      <span className="ml-auto flex flex-wrap gap-1">
+        {targets.map(({ d, wc }) => (
+          <Button key={wc} size="sm" variant="outline" disabled={booked} onClick={() => change(f.id, wc)} title={booked ? '대회에 잡힌 경기를 마친 뒤 옮길 수 있습니다' : '인접 체급으로 즉시 이동 (랭킹 재배치)'}>
+            {d === 'UP' ? '▲ 월장' : '▼ 하향'} → {weightClassLabel(wc)}
+          </Button>
+        ))}
+      </span>
     </div>
   );
 }

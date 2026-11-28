@@ -136,10 +136,16 @@ export function setBout(state: GameState, eventId: ID, order: number, fighterAId
   const pairing = pairingClass(s, s.fighters[fighterAId], s.fighters[fighterBId], { dreamMatch: opts.dreamMatch });
   if ('error' in pairing) throw new Error(pairing.error);
   const champion = [fighterAId, fighterBId].some((id) => (s.fighters[id].titles ?? []).length > 0 || s.fighters[id].rank === 0);
-  if (champion && slot !== 'MAIN_EVENT' && !opts.dreamMatch) throw new Error('챔피언은 메인 이벤트(타이틀전)에만 배정할 수 있습니다');
-  if (pairing.superfight && slot !== 'MAIN_EVENT') throw new Error('슈퍼파이트는 메인 이벤트로만 잡을 수 있습니다');
+  // 타이틀전·슈퍼파이트: 메인 이벤트, 넘버링 PPV는 코메인까지 (다른 체급 = 더블 타이틀전)
+  const titleSlot = slot === 'MAIN_EVENT' || (slot === 'CO_MAIN_EVENT' && event.tier === 'NUMBERED_PPV');
+  if (champion && !titleSlot && !opts.dreamMatch) throw new Error('챔피언은 메인 이벤트(넘버링 PPV는 코메인까지) 타이틀전에만 배정할 수 있습니다');
+  if (pairing.superfight && !titleSlot) throw new Error('슈퍼파이트는 메인 이벤트(넘버링 PPV는 코메인까지)로만 잡을 수 있습니다');
   const prev = event.bouts.find((b) => b.order === order);
-  const isTitleFight = pairing.title && slot === 'MAIN_EVENT';
+  const isTitleFight = pairing.title && titleSlot;
+  if (isTitleFight) {
+    const clash = event.bouts.find((b) => b.order !== order && b.isTitleFight && b.status !== 'CANCELLED' && (b.weightClass === pairing.weightClass || (b.isSuperfight && pairing.superfight)));
+    if (clash) throw new Error(`이 대회에는 이미 ${clash.isSuperfight ? '슈퍼파이트가' : '같은 체급 타이틀전이'} 있습니다`);
+  }
   const bout: Bout = {
     id: newId(s, 'bout'),
     slot,
@@ -207,14 +213,15 @@ export function validateEvent(s: GameState, event: FightEvent): string[] {
       if (why && !(b.dreamMatch && !why.includes('배정') && !why.includes('출전 예정'))) errors.push(`${s.fighters[id]?.nameKo ?? id}: ${why}`);
     }
   }
-  const champInUndercard = event.bouts.some((b) => !b.dreamMatch && b.slot !== 'MAIN_EVENT' && [b.fighterAId, b.fighterBId].some((id) => s.fighters[id]?.rank === 0 || (s.fighters[id]?.titles ?? []).length > 0));
+  const titleSlot = (b: Bout) => b.slot === 'MAIN_EVENT' || (b.slot === 'CO_MAIN_EVENT' && event.tier === 'NUMBERED_PPV');
+  const champInUndercard = event.bouts.some((b) => !b.dreamMatch && !titleSlot(b) && [b.fighterAId, b.fighterBId].some((id) => s.fighters[id]?.rank === 0 || (s.fighters[id]?.titles ?? []).length > 0));
   for (const b of event.bouts) {
     if (b.dreamMatch || b.status === 'CANCELLED') continue;
     const fa = s.fighters[b.fighterAId];
     const fb = s.fighters[b.fighterBId];
     if (fa && fb && fa.weightClass !== fb.weightClass && 'error' in pairingClass(s, fa, fb)) errors.push(`${fa.nameKo} vs ${fb.nameKo}: 체급이 다릅니다`);
   }
-  if (champInUndercard) errors.push('챔피언은 메인 이벤트(타이틀전)에만 배정할 수 있습니다');
+  if (champInUndercard) errors.push('챔피언은 메인 이벤트(넘버링 PPV는 코메인까지) 타이틀전에만 배정할 수 있습니다');
   return errors;
 }
 

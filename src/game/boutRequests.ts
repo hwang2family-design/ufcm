@@ -5,6 +5,8 @@
  * - CALLOUT: 특정 상대 지목 (이미 싸운 상대는 제외하는 스마트 콜아웃 규칙)
  * - RANK_UP: 연승·랭커가 랭킹을 끌어올릴 경기를 요구
  * - STAY_ACTIVE: 오래 쉰 선수가 경기 감각을 위해 출전 요구
+ * - SUPERFIGHT: 2차 방어 이상 챔피언이 인접 체급 챔피언에게 챔프 대 챔프 슈퍼파이트 콜아웃 (메인·PPV 코메인)
+ * 요청은 모두 같은 체급 안 상대 (슈퍼파이트만 인접 체급 챔피언).
  * 수락하면 빈 메인카드/프릴림 슬롯에 바로 대진이 잡히고(사기 +6, Hype +4), 거절하면 사기 -4.
  */
 import type { BoutRequest, BoutSlot, Fighter, FightEvent, GameState, ID, Personality } from '../types/game';
@@ -18,6 +20,7 @@ import { clone, newId, rankLabel, signedFighters, weekRng } from './core';
 import { prelimBlockReason } from './cardHierarchy';
 import { bookedElsewhere, cardSize, findEvent, isAvailable, MAIN_CARD_SIZE, setBout, slotForOrder } from './eventPlanner';
 import { weekLabelShort } from './calendar';
+import { adjacentClass, pairingClass, superfightIssue, totalDefenses, WEIGHT_CLASS_CONFIG, weightClassKo } from './weightClass';
 
 export const REQUEST_CONFIG = {
   perWeek: [2, 4] as const,
@@ -28,9 +31,18 @@ export const REQUEST_CONFIG = {
   returnWithinWeeks: 4,
   maxPending: 12,
   keepResolved: 30,
+  /** 슈퍼파이트 콜아웃: 이 방어 횟수 이상 챔피언만, 자격 챔피언 한 명당 주간 확률 */
+  superfightDefenses: WEIGHT_CLASS_CONFIG.superfightDefenses,
+  superfightChance: 0.3,
 };
 
-export const REQUEST_TYPE_KO: Record<BoutRequest['requestType'], string> = { CALLOUT: '상대 지목', RANK_UP: '랭킹 도약', STAY_ACTIVE: '경기 감각 유지' };
+export const REQUEST_TYPE_KO: Record<BoutRequest['requestType'], string> = { CALLOUT: '상대 지목', RANK_UP: '랭킹 도약', STAY_ACTIVE: '경기 감각 유지', SUPERFIGHT: '챔프 대 챔프 슈퍼파이트' };
+
+/** 슈퍼파이트 요청이 들어갈 타이틀 슬롯 (메인 이벤트, 넘버링 PPV는 코메인까지) */
+export function openTitleSlots(event: FightEvent): number[] {
+  const taken = new Set(event.bouts.map((b) => b.order));
+  return [0, ...(event.tier === 'NUMBERED_PPV' ? [1] : [])].filter((o) => !taken.has(o));
+}
 
 /** 요청으로 채울 수 있는 빈 슬롯 (메인·코메인은 대표가 직접 편성) */
 export function openRequestSlots(event: FightEvent): { order: number; slot: BoutSlot }[] {
@@ -68,7 +80,7 @@ export function findOpponent(s: GameState, event: FightEvent, f: Fighter, exclud
 // 요청 대사
 // ─────────────────────────────────────────────────────────────
 
-const LINES: Record<BoutRequest['requestType'], Record<Personality, string[]>> = {
+const LINES: Record<Exclude<BoutRequest['requestType'], 'SUPERFIGHT'>, Record<Personality, string[]>> = {
   CALLOUT: {
     TRASH_TALKER: ['{T:을} 데려와요. {E}에서 망신 주고 싶어서 손이 근질거립니다.', '{T}? 맨날 SNS에서만 떠들죠. {E}에서 입 닫게 해 드리죠.'],
     VILLAIN: ['{T:와} 붙여 줘요. 관중이 야유할수록 더 세게 때릴 겁니다.', '{T}, 숨지 마. 대표님, {E}에 그놈 이름 넣어 주세요.'],
@@ -121,7 +133,7 @@ export function generateBoutRequests(s: GameState) {
     .sort((a, b) => b.w - a.w);
 
   const count = Math.min(rng.int(REQUEST_CONFIG.perWeek[0], REQUEST_CONFIG.perWeek[1]), REQUEST_CONFIG.maxPending - pending.length);
-  let made = 0;
+  let made = superfightCallouts(s, busy, horizon);
   for (const { f } of candidates) {
     if (made >= count) break;
     const ready = Math.max(getNextAvailableWeek(f, s.fightHistory), f.injury ? f.injury.sinceWeek + f.injury.weeksOut : -Infinity, s.currentWeek + 2);
@@ -132,6 +144,53 @@ export function generateBoutRequests(s: GameState) {
     s.boutRequests.unshift(req);
     made++;
   }
+}
+
+const SUPERFIGHT_LINES: Record<Personality, string[]> = {
+  TRASH_TALKER: ['{D}차 방어까지 했는데 이 체급엔 더 이길 사람이 없어요. {T}, {W} 벨트 걸고 나와. {E} 메인에서 두 벨트 다 가져갈게.', '{T}? {W} 챔피언이라고? 내 앞에선 그냥 도전자야. {E}에서 증명하죠.'],
+  VILLAIN: ['벨트 하나로는 부족해. {T}, {W} 벨트까지 내가 가져간다. {E}로 잡아.', '{T}, 도망치지 마. {E}에서 챔피언끼리 결판 내자.'],
+  GENTLEMAN: ['{D}차 방어를 마쳤습니다. 이제 {W} 챔피언 {T} 선수와 역사적인 경기를 하고 싶습니다. {E}는 어떨까요?', '{T} 선수는 존경하는 챔피언입니다. 두 벨트를 걸고 최고와 겨뤄 보고 싶습니다.'],
+  VETERAN: ['커리어 마지막 퍼즐은 두 체급 석권이다. {T}, {E}에서 보자.', '{D}번 지켰다. 이제 {W}로 간다. {T:와} 붙여 줘.'],
+};
+
+/** 2차 방어 이상 챔피언의 인접 체급 챔피언 슈퍼파이트 콜아웃 (만든 요청 수) */
+function superfightCallouts(s: GameState, busy: Set<ID>, horizon: number): number {
+  const events = s.upcomingEvents.filter((e) => e.status === 'PLANNING' && openTitleSlots(e).length > 0).sort((a, b) => a.week - b.week);
+  if (!events.length) return 0;
+  const rng = weekRng(s, 'superfight-callouts');
+  const pendingSf = s.boutRequests.filter((r) => r.status === 'PENDING' && r.requestType === 'SUPERFIGHT');
+  let made = 0;
+  for (const f of signedFighters(s).filter((x) => x.rank === 0 && (x.titles ?? []).length > 0).sort((a, b) => a.id.localeCompare(b.id))) {
+    if (busy.has(f.id) || totalDefenses(s, f.id) < REQUEST_CONFIG.superfightDefenses) continue;
+    if (f.status !== 'ACTIVE' || bookedElsewhere(s, '', f.id) || getNextAvailableWeek(f, s.fightHistory) > horizon) continue;
+    if (!rng.chance(REQUEST_CONFIG.superfightChance)) continue;
+    const targets = (['UP', 'DOWN'] as const)
+      .map((d) => adjacentClass(f.weightClass, d))
+      .map((wc) => (wc ? signedFighters(s).find((x) => x.weightClass === wc && x.rank === 0) : undefined))
+      .filter((x): x is Fighter => !!x && !busy.has(x.id) && !bookedElsewhere(s, '', x.id) && !superfightIssue(s, f, x))
+      .filter((x) => !pendingSf.some((r) => [r.fighterId, r.targetOpponentId].includes(x.id)))
+      .sort((a, b) => b.popularity - a.popularity);
+    const target = targets[0];
+    if (!target) continue;
+    const ready = Math.max(getNextAvailableWeek(f, s.fightHistory), getNextAvailableWeek(target, s.fightHistory), s.currentWeek + 2);
+    const event = events.find((e) => e.week >= ready && openTitleSlots(e).length > 0);
+    if (!event) continue;
+    s.boutRequests.unshift({
+      id: newId(s, 'req'),
+      week: s.currentWeek,
+      fighterId: f.id,
+      targetEventId: event.id,
+      targetOpponentId: target.id,
+      preferredSlot: 'TITLE_SLOT',
+      requestType: 'SUPERFIGHT',
+      message: render(rngPick(SUPERFIGHT_LINES[f.personality], f.id + event.id), { T: target.nameKo, E: event.name, D: totalDefenses(s, f.id), W: weightClassKo(target.weightClass) }),
+      status: 'PENDING',
+    });
+    busy.add(f.id);
+    busy.add(target.id);
+    made++;
+  }
+  return made;
 }
 
 function buildRequest(s: GameState, f: Fighter, event: FightEvent, coin: boolean): BoutRequest | null {
@@ -184,7 +243,7 @@ export function cleanupBoutRequests(s: GameState) {
     const e = findEvent(s, r.targetEventId);
     const f = s.fighters[r.fighterId];
     if (!e || e.status !== 'PLANNING' || !f || f.status === 'FREE_AGENT' || f.status === 'RETIRED' || f.status === 'NEGOTIATING') return false;
-    if (openRequestSlots(e).length === 0) return false;
+    if (r.requestType === 'SUPERFIGHT' ? openTitleSlots(e).length === 0 : openRequestSlots(e).length === 0) return false;
     if (s.upcomingEvents.some((x) => x.bouts.some((b) => b.status !== 'CANCELLED' && (b.fighterAId === f.id || b.fighterBId === f.id)))) return false;
     return true;
   });
@@ -216,7 +275,8 @@ export function previewBoutRequest(s: GameState, req: BoutRequest): RequestPrevi
   const none = { order: null, opponent: null, hypeBefore: event?.hype.total ?? 0, hypeAfter: event?.hype.total ?? 0, boutHype: 0 };
   if (!event || event.status !== 'PLANNING') return { ...none, error: '대회가 더 이상 편성 중이 아닙니다' };
   if (!f || !isAvailable(s, event, f.id)) return { ...none, error: `${f?.nameKo ?? '선수'}가 지금은 출전할 수 없습니다` };
-  const order = slotForRequest(event, req.preferredSlot, f);
+  if (req.requestType === 'SUPERFIGHT') return previewSuperfight(s, event, req, f, none);
+  const order = slotForRequest(event, req.preferredSlot === 'TITLE_SLOT' ? 'MAIN_CARD' : req.preferredSlot, f);
   if (order === null) return { ...none, error: prelimBlockReason(f) ? '빈 메인 카드 슬롯이 없습니다 (랭커는 프릴림에 넣을 수 없음)' : '빈 메인카드/프릴림 슬롯이 없습니다' };
   const prelim = order >= MAIN_CARD_SIZE;
   const named = req.targetOpponentId ? s.fighters[req.targetOpponentId] : null;
@@ -249,6 +309,32 @@ export function previewBoutRequest(s: GameState, req: BoutRequest): RequestPrevi
   };
 }
 
+function previewSuperfight(s: GameState, event: FightEvent, req: BoutRequest, f: Fighter, none: RequestPreview): RequestPreview {
+  const order = openTitleSlots(event)[0] ?? null;
+  if (order === null) return { ...none, error: '메인 이벤트·코메인 슬롯이 이미 차 있습니다' };
+  const opp = req.targetOpponentId ? s.fighters[req.targetOpponentId] : null;
+  if (!opp || !isAvailable(s, event, opp.id)) return { ...none, order, error: `${opp?.nameKo ?? '상대 챔피언'}가 지금은 출전할 수 없습니다` };
+  const p = pairingClass(s, f, opp);
+  if ('error' in p || !p.superfight) return { ...none, order, opponent: opp, error: 'error' in p ? p.error : '슈퍼파이트 조건이 맞지 않습니다' };
+  const bout = {
+    id: 'preview',
+    slot: slotForOrder(order),
+    order,
+    fighterAId: f.id,
+    fighterBId: opp.id,
+    isTitleFight: true,
+    isSuperfight: true,
+    rounds: 5 as const,
+    isShortNotice: false,
+    baseHype: 0,
+    requestBonus: REQUEST_CONFIG.acceptHype,
+    weightClass: p.weightClass,
+    status: 'SCHEDULED' as const,
+  };
+  const after = calculateEventHype({ ...event, bouts: [...event.bouts, bout] }, s.fighters);
+  return { order, opponent: opp, hypeBefore: event.hype.total, hypeAfter: after.total, boutHype: Math.round(calculateBoutHype(f, opp, bout).total) };
+}
+
 export function acceptBoutRequest(state: GameState, requestId: ID): GameState {
   const req = state.boutRequests?.find((r) => r.id === requestId);
   if (!req || req.status !== 'PENDING') throw new Error('처리할 수 없는 요청입니다');
@@ -258,6 +344,7 @@ export function acceptBoutRequest(state: GameState, requestId: ID): GameState {
   s = clone(s);
   const f = s.fighters[req.fighterId];
   f.morale = clamp(f.morale + REQUEST_CONFIG.acceptMorale, 0, 100);
+  if (req.requestType === 'SUPERFIGHT') s.fighters[p.opponent.id].morale = clamp(s.fighters[p.opponent.id].morale + REQUEST_CONFIG.acceptMorale, 0, 100);
   const r = s.boutRequests.find((x) => x.id === requestId)!;
   r.status = 'ACCEPTED';
   // 상대도 이 경기로 출전이 정해졌으니 기존 요청은 정리

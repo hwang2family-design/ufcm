@@ -1201,8 +1201,9 @@ export interface BoutRequest {
   targetEventId: ID;
   /** 특정 상대 지목 (없으면 null → 수락 시 엔진이 상대 선정) */
   targetOpponentId: ID | null;
-  preferredSlot: 'MAIN_CARD' | 'PRELIM';
-  requestType: 'CALLOUT' | 'RANK_UP' | 'STAY_ACTIVE';
+  /** TITLE_SLOT = 메인 이벤트(넘버링 PPV는 코메인까지): 챔프 대 챔프 슈퍼파이트 콜아웃 */
+  preferredSlot: 'MAIN_CARD' | 'PRELIM' | 'TITLE_SLOT';
+  requestType: 'CALLOUT' | 'RANK_UP' | 'STAY_ACTIVE' | 'SUPERFIGHT';
   /** 선수 성격·라이벌 관계가 반영된 요청 대사 */
   message: string;
   status: 'PENDING' | 'ACCEPTED' | 'DECLINED';

@@ -7,7 +7,7 @@ import { isSandbox } from '@/game/sandbox';
 import { activeClasses, pairingClass, WEIGHT_CLASS_INFO, weightClassLabel } from '@/game/weightClass';
 import { programStageNote } from '@/game/programs';
 import { faceoffTension, inFightWeek, pendingIncidentCards, WEIGH_IN_KO, weighInStatus, type WeighIn } from '@/game/fightWeek';
-import type { Bout, EventTier, FightEvent, Fighter, GameState, MatchmakerBriefing, MediaDayResult, MediaStance } from '@/types/game';
+import type { Bout, EventTier, FightEvent, Fighter, GameState, MatchmakerBriefing, MediaDayResult, MediaStance, WeightClass } from '@/types/game';
 import { useGameStore } from '@/store/gameStore';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -21,7 +21,7 @@ import { broadcastRevenue, FINANCE_CONFIG, projectEventFinancials, TIER_CARD } f
 import { rematchInfo } from '@/engine/matchHistory';
 import { weekLabel, weekLabelShort, weekToShortDate } from '@/game/calendar';
 import { analyzeMatchup } from '@/engine/matchSimulator';
-import { FighterLink, STYLE_KO } from '../fighter-bits';
+import { ClassFilter, ClassTag, FighterLink, STYLE_KO } from '../fighter-bits';
 import { MatchupBadges } from '../matchup-badges';
 import { mainEventRoles, STANCE_INFO } from '@/game/narrativeTemplates';
 import { AUTO_FILL_KO, MATCH_REC_KO, matchmakerName, recommendMatches, recommendSchedule, type AutoFillPreset, type MatchRecKind } from '@/game/matchmaker';
@@ -609,9 +609,10 @@ function BoutSlotCard({ game, event, order, bout, compact = false }: { game: Gam
   const [recOpen, setRecOpen] = useState(false);
   const slot = slotForOrder(order);
   const planning = event.status === 'PLANNING';
-  const roster = rankedList(game).filter((f) => slot === 'MAIN_EVENT' || f.rank !== 0);
+  const roster = rankedList(game).filter((f) => slot === 'MAIN_EVENT' || (slot === 'CO_MAIN_EVENT' && event.tier === 'NUMBERED_PPV') || f.rank !== 0);
   const classes = activeClasses(game);
   const multi = classes.length > 1;
+  const [classPick, setClassPick] = useState<WeightClass | 'ALL'>('ALL');
   // 출전 가능한 선수 먼저, 회복/캠프 중·다른 대회 배정 선수는 이유와 함께 비활성 표시
   const withReason = planning ? roster.map((f) => ({ f, why: unavailableReason(game, event, f.id, order) })) : [];
   const options = withReason.filter((x) => !x.why).map((x) => x.f);
@@ -623,7 +624,7 @@ function BoutSlotCard({ game, event, order, bout, compact = false }: { game: Gam
     return !('error' in p) && (!p.superfight || slot === 'MAIN_EVENT');
   };
   const optionList = (otherId: string) => {
-    const list = options.filter((f) => f.id !== otherId && compatible(f, otherId));
+    const list = options.filter((f) => f.id !== otherId && compatible(f, otherId) && (classPick === 'ALL' || f.weightClass === classPick || f.id === a || f.id === b));
     if (!multi) return list.map((f) => <option key={f.id} value={f.id}>{fighterOption(f)}</option>);
     return classes.map((wc) => {
       const inWc = list.filter((f) => f.weightClass === wc);
@@ -671,11 +672,12 @@ function BoutSlotCard({ game, event, order, bout, compact = false }: { game: Gam
               위계 밖 배치
             </Badge>
           )}
-          {multi && bout?.weightClass && <Badge variant="outline">{weightClassLabel(bout.weightClass)}</Badge>}
+          {multi && bout?.weightClass && !bout.isSuperfight && <ClassTag wc={bout.weightClass} />}
+          {bout?.isSuperfight && <ClassTag wc={bout.weightClass} superfight />}
           {bout?.isSuperfight && (
-            <Badge className="bg-fuchsia-500/20 text-fuchsia-300" title="챔피언 대 챔피언: Hype +20, PPV 구매 +25%. 승자는 두 벨트를 모두 가집니다">
-              슈퍼파이트 · 벨트 {[fa, fb].flatMap((x) => x?.titles ?? []).map((t) => WEIGHT_CLASS_INFO[t].short).join(' + ')}
-            </Badge>
+            <span className="text-[11px] text-fuchsia-300" title="챔피언 대 챔피언: Hype +20, PPV 구매 +25%. 승자는 두 벨트를 모두 가집니다">
+              벨트 {[fa, fb].flatMap((x) => x?.titles ?? []).map((t) => WEIGHT_CLASS_INFO[t].short).join(' + ')}
+            </span>
           )}
           {bout?.isTitleFight && !bout.isSuperfight && <Badge className="bg-amber-400/20 text-amber-300">타이틀전</Badge>}
           {bout?.isShortNotice && <Badge variant="warning">긴급 대체</Badge>}
@@ -696,6 +698,12 @@ function BoutSlotCard({ game, event, order, bout, compact = false }: { game: Gam
         </div>
         {fa && fb && <MatchupBadges a={fa} b={fb} isTitleFight={bout?.isTitleFight} showStory />}
 
+        {planning && multi && (
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            체급 <ClassFilter value={classPick} onChange={setClassPick} classes={classes} />
+            {slot === 'MAIN_EVENT' || (slot === 'CO_MAIN_EVENT' && event.tier === 'NUMBERED_PPV') ? <span>챔피언끼리는 인접 체급 슈퍼파이트 가능</span> : null}
+          </div>
+        )}
         {planning ? (
           <div className="grid grid-cols-[1fr_auto_1fr_auto] items-center gap-2">
             <NativeSelect value={a} onChange={(e) => pick(e.target.value, b)}>

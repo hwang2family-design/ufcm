@@ -3,7 +3,7 @@
  * 슬롯마다 출전 자격 커트라인을 정해 톱 랭커가 프릴림에 추천·자동 편성되는 일을 막습니다.
  *
  * - MAIN_EVENT (PPV): 챔피언(타이틀전), 랭킹 1~3위, 인기도 85+ 슈퍼스타
- * - CO_MAIN_EVENT: 타이틀전 또는 랭킹 1~6위 컨텐더 포함 필수
+ * - CO_MAIN_EVENT: 타이틀전(PPV: 메인과 다른 체급, 더블 타이틀전) 또는 랭킹 1~6위 컨텐더 포함 필수
  * - MAIN_CARD: 랭킹 4~15위, 또는 3연승+ 상승세 신예 vs 베테랑 문지기 (인기 70+ 스타 예외)
  * - PRELIM: 언랭커·신인·2연패+ 하위권, 랭킹 13~15위까지 (1~12위·고액 파이트머니 선수 제외)
  *
@@ -73,7 +73,8 @@ export function eligibleForSlot(f: Fighter, slot: BoutSlot, tier: EventTier = 'N
       if (level === 0) return ppv ? ranked(f, 1, C.titleChallengerMaxRank) || isSuperstar(f) : ranked(f, 1, C.fnMainMaxRank) || f.popularity >= C.fnMainPop;
       return true;
     case 'CO_MAIN_EVENT':
-      if (f.rank === 0) return false;
+      // 넘버링 PPV 코메인: 다른 체급 타이틀전(더블 타이틀전) 허용
+      if (f.rank === 0) return ppv;
       if (level === 0) return ranked(f, 1, 15) || f.popularity >= C.starPop;
       return true;
     case 'MAIN_CARD':
@@ -102,6 +103,11 @@ export function pairSlotIssue(a: Fighter, b: Fighter, slot: BoutSlot, tier: Even
       return [a, b].every((f) => ranked(f, 1, C.ppvMainMaxRank) || isSuperstar(f)) ? null : `PPV 메인 이벤트는 랭킹 1~${C.ppvMainMaxRank}위 또는 인기 ${C.superstarPop}+ 슈퍼스타끼리`;
     }
     case 'CO_MAIN_EVENT': {
+      if (a.rank === 0 && b.rank === 0) return null; // 슈퍼파이트
+      if (title) {
+        const ch = a.rank === 0 ? b : a;
+        return ranked(ch, 1, C.titleChallengerMaxRank) || isSuperstar(ch) ? null : `타이틀 도전자는 랭킹 1~${C.titleChallengerMaxRank}위 또는 슈퍼스타`;
+      }
       const top = ppv ? C.coMainContenderRank : C.fnCoMainContenderRank;
       return [a, b].some((f) => ranked(f, 1, top)) ? null : `코메인에는 랭킹 1~${top}위 컨텐더가 필요합니다`;
     }
@@ -124,7 +130,7 @@ export function slotRuleText(slot: BoutSlot, tier: EventTier = 'NUMBERED_PPV'): 
     case 'MAIN_EVENT':
       return ppv ? `챔피언·랭킹 1~${C.ppvMainMaxRank}위·인기 ${C.superstarPop}+ 슈퍼스타` : `챔피언·랭킹 1~${C.fnMainMaxRank}위·인기 ${C.fnMainPop}+`;
     case 'CO_MAIN_EVENT':
-      return `랭킹 1~${ppv ? C.coMainContenderRank : C.fnCoMainContenderRank}위 컨텐더 포함`;
+      return `랭킹 1~${ppv ? C.coMainContenderRank : C.fnCoMainContenderRank}위 컨텐더 포함${ppv ? ' · 다른 체급 타이틀전 가능' : ''}`;
     case 'MAIN_CARD':
       return `랭킹 ${C.mainCardMinRank}~${C.mainCardMaxRank}위 또는 ${C.riserStreak}연승 신예 vs 문지기`;
     case 'PRELIM':

@@ -8,6 +8,8 @@
  * 6. 체급 이동: 인접 체급만, 월장 보정, 랭킹 재배치
  * 7. 계체 실패 2회 → 월장 명령/권고/유지 선택지, 예약 이동
  * 8. 같은 체급 매칭: 매치메이커 자동 편성·추천, 다른 체급 대진 거부
+ * 9. 1년 자동 운영 체급 불변식
+ * 10. (2단계) PPV 더블 타이틀전, 혼합 자동 편성, 슈퍼파이트 추천·콜아웃 요청, RTU/TUF 개최 체급, DWCS 혼합
  * 실행: npm run check:divisions
  */
 import { loadBuiltinRoster } from '../src/data/roster';
@@ -19,6 +21,8 @@ import { chooseInboxOption } from '../src/game/inbox';
 import { migrateGameState } from '../src/game/migrate';
 import { clone, signedFighters, SAVE_VERSION } from '../src/game/core';
 import { autoFillCard, recommendMatches } from '../src/game/matchmaker';
+import { acceptBoutRequest, generateBoutRequests, previewBoutRequest } from '../src/game/boutRequests';
+import { activeSeason, coachCandidates, launchProgram } from '../src/game/programs';
 import { calculateBoutHype, calculateRevenue } from '../src/engine/financeEngine';
 import {
   applyPendingWeightClassMoves,
@@ -144,11 +148,11 @@ const base = createNewGame(21, loadBuiltinRoster('ufc'));
   let s = booked0.s;
   let threw = false;
   try {
-    setBout(s, ev.id, 1, volk.id, gaethje.id);
+    setBout(s, ev.id, 2, volk.id, gaethje.id);
   } catch {
     threw = true;
   }
-  ok(threw, '슈퍼파이트는 메인 이벤트에만');
+  ok(threw, '슈퍼파이트는 메인·코메인(PPV)에만');
   s = setBout(s, ev.id, 0, volk.id, gaethje.id);
   const main = findEvent(s, ev.id)!.bouts[0];
   ok(main.isSuperfight && main.isTitleFight && main.weightClass === 'LIGHTWEIGHT', '메인 이벤트 슈퍼파이트 편성 (타이틀전·라이트급)');
@@ -306,6 +310,115 @@ const base = createNewGame(21, loadBuiltinRoster('ufc'));
   ok(perClass.every((n) => n >= 10), `세 체급 모두 경기 진행 (${perClass.join(' / ')})`);
   ok(g.p4pRankings.length === 15, '1년 뒤 P4P 15명');
   console.log(`  1년 운영: 대회 ${st.events}회 · 체급별 경기 ${perClass.join(' / ')} · 챔피언 ${WEIGHT_CLASSES.map((wc) => g.fighters[g.champions[wc]!].nameKo).join(' / ')} · P4P 1위 ${g.fighters[g.p4pRankings[0]].nameKo}`);
+}
+
+// ─── 10. 2단계: 대회 편성·요청·프로그램 연동 ────────────────
+{
+  const champ = (s: GameState, wc: WeightClass) => s.champions[wc]!;
+  const top = (s: GameState, wc: WeightClass, n: number) => s.rankings[wc][n];
+  const attempt = (fn: () => GameState) => {
+    try {
+      return { s: fn(), err: '' };
+    } catch (e) {
+      return { s: null, err: (e as Error).message };
+    }
+  };
+
+  // PPV 더블 타이틀전: 메인 라이트급 + 코메인 웰터급
+  {
+    const { s, ev } = bookedEvent(base);
+    let t = setBout(s, ev.id, 0, champ(s, 'LIGHTWEIGHT'), top(s, 'LIGHTWEIGHT', 0));
+    t = setBout(t, ev.id, 1, champ(t, 'WELTERWEIGHT'), top(t, 'WELTERWEIGHT', 0));
+    const bouts = findEvent(t, ev.id)!.bouts;
+    ok(bouts.filter((b) => b.isTitleFight).length === 2 && new Set(bouts.map((b) => b.weightClass)).size === 2, 'PPV 메인+코메인 더블 타이틀전 (체급 2개)');
+    const fn = createEvent(base, { venueId: base.venues[0].id, week: base.currentWeek + 10, tier: 'FIGHT_NIGHT' });
+    const fnEv = fn.upcomingEvents.at(-1)!;
+    const r = attempt(() => setBout(fn, fnEv.id, 1, champ(fn, 'FEATHERWEIGHT'), top(fn, 'FEATHERWEIGHT', 0)));
+    ok(!r.s, `파이트 나이트 코메인에는 챔피언 불가 (${r.err})`);
+    const r2 = attempt(() => setBout(t, ev.id, 2, champ(t, 'FEATHERWEIGHT'), top(t, 'FEATHERWEIGHT', 0)));
+    ok(!r2.s, '타이틀전은 메인·코메인(PPV)에서만');
+  }
+
+  // 혼합 자동 편성: 세 체급 균형 + 같은 체급끼리
+  {
+    const { s, ev } = bookedEvent(base);
+    for (const preset of ['MATCHMAKER', 'RANKING', 'STAR_POWER'] as const) {
+      const out = autoFillCard(s, ev.id, preset).state;
+      const bouts = findEvent(out, ev.id)!.bouts;
+      const counts = WEIGHT_CLASSES.map((wc) => bouts.filter((b) => b.weightClass === wc).length);
+      ok(bouts.length >= 10 && counts.every((n) => n >= 2) && Math.max(...counts) - Math.min(...counts) <= 3, `자동 편성(${preset}) 체급 혼합 FW/LW/WW = ${counts.join('/')}`);
+      ok(bouts.every((b) => b.isSuperfight || out.fighters[b.fighterAId].weightClass === out.fighters[b.fighterBId].weightClass), `자동 편성(${preset}) 같은 체급 대진만 (슈퍼파이트 예외)`);
+      const titles = bouts.filter((b) => b.isTitleFight);
+      ok(titles.every((b) => b.order <= 1) && new Set(titles.map((b) => b.weightClass)).size === titles.length, `자동 편성(${preset}) 타이틀전 ${titles.length}개: 메인·코메인, 체급 중복 없음`);
+    }
+  }
+
+  // 매치 추천: 메인 슬롯은 같은 체급 + 인접 체급 챔피언 슈퍼파이트만
+  {
+    const { s, ev } = bookedEvent(base);
+    for (const order of [0, 1]) {
+      const recs = recommendMatches(s, ev.id, order);
+      const ok2 = recs.every((r) => {
+        const [a, b] = [s.fighters[r.aId], s.fighters[r.bId]];
+        if (a.weightClass === b.weightClass) return true;
+        const p = pairingClass(s, a, b);
+        return !('error' in p) && p.superfight;
+      });
+      ok(recs.length > 0 && ok2, `매치 추천 ${order + 1}번 슬롯: 같은 체급 또는 챔프 대 챔프 (${recs.length}안)`);
+    }
+  }
+
+  // 슈퍼파이트 콜아웃 요청 → 미리보기 → 수락
+  {
+    let found: { s: GameState; id: string } | null = null;
+    for (let k = 0; k < 40 && !found; k++) {
+      const { s } = bookedEvent(base, 8);
+      s.rngSeed = base.rngSeed + k * 7919;
+      const lw = s.titleReigns.LIGHTWEIGHT!;
+      lw.defenses = Math.max(lw.defenses, 2);
+      generateBoutRequests(s);
+      const r = s.boutRequests.find((x) => x.requestType === 'SUPERFIGHT');
+      if (r) found = { s, id: r.id };
+    }
+    ok(found, '2차 방어 챔피언의 인접 체급 슈퍼파이트 콜아웃 요청 생성');
+    if (found) {
+      const req = found.s.boutRequests.find((x) => x.id === found!.id)!;
+      const caller = found.s.fighters[req.fighterId];
+      const target = found.s.fighters[req.targetOpponentId!];
+      ok(caller.rank === 0 && target.rank === 0 && caller.weightClass !== target.weightClass && req.preferredSlot === 'TITLE_SLOT', `콜아웃: ${caller.nameKo} → ${target.nameKo} (메인 이벤트 희망)`);
+      const pv = previewBoutRequest(found.s, req);
+      ok(!pv.error && pv.order !== null && pv.order <= 1, `슈퍼파이트 요청 미리보기: ${pv.order! + 1}번 슬롯`);
+      const acc = acceptBoutRequest(found.s, req.id);
+      const bout = findEvent(acc, req.targetEventId)!.bouts.find((b) => b.order === pv.order)!;
+      ok(bout.isSuperfight && bout.isTitleFight && bout.rounds === 5, '요청 수락 → 5라운드 챔프 대 챔프 슈퍼파이트 편성');
+    }
+  }
+
+  // RTU / TUF 개최 체급 선택, DWCS 혼합
+  {
+    for (const wc of ['FEATHERWEIGHT', 'WELTERWEIGHT'] as const) {
+      const g = clone(base);
+      g.promotion.funds += 8_000_000;
+      const rtu = launchProgram(g, 'RTU', [], { weightClass: wc });
+      const season = activeSeason(rtu, 'RTU')!;
+      ok(season.weightClass === wc && season.participantIds.every((id) => rtu.fighters[id].weightClass === wc), `RTU 개최 체급 ${weightClassLabel(wc)}: 참가자 8명 모두 같은 체급`);
+      const coaches = coachCandidates(g, undefined, wc);
+      ok(coaches.length > 0 && coaches.every((c) => c.a.weightClass === wc && c.b.weightClass === wc), `TUF ${weightClassLabel(wc)} 코치 후보 ${coaches.length}쌍`);
+      const tuf = launchProgram(g, 'TUF', [], { weightClass: wc });
+      const ts = activeSeason(tuf, 'TUF')!;
+      ok(ts.weightClass === wc && [...ts.participantIds, ...ts.coachIds!].every((id) => tuf.fighters[id].weightClass === wc), `TUF 개최 체급 ${weightClassLabel(wc)}: 코치·참가자 모두 같은 체급`);
+    }
+    const g = clone(base);
+    g.promotion.funds += 5_000_000;
+    let d = launchProgram(g, 'DWCS', []);
+    const dst = newStats();
+    for (let i = 0; i < 7; i++) d = autoPlayWeek(d, dst);
+    const dw = d.programs!.find((x) => x.kind === 'DWCS')!;
+    const classesSeen = new Set(dw.bouts.map((b) => d.fighters[b.fighterAId].weightClass));
+    ok(classesSeen.size === 3 && dw.bouts.every((b) => d.fighters[b.fighterAId].weightClass === d.fighters[b.fighterBId].weightClass), `DWCS 세 체급 혼합 (${dw.bouts.length}경기), 같은 체급끼리`);
+    const signed = dw.offers.filter((o) => o.status === 'SIGNED').map((o) => d.fighters[o.fighterId]);
+    ok(signed.every((f) => f.status !== 'FREE_AGENT' && WEIGHT_CLASSES.includes(f.weightClass)), `DWCS 계약 선수는 자기 체급 로스터로 (${signed.length}명)`);
+  }
 }
 
 console.log(`✓ 3체급 검사 ${checks}개 통과`);
