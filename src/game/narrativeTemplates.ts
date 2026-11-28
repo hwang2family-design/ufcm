@@ -12,6 +12,7 @@ import type {
   CommentaryResult,
   Fighter,
   FighterTrait,
+  FightHistoryEntry,
   FightResult,
   MediaDayResult,
   MediaStance,
@@ -23,6 +24,7 @@ import type {
 import { createRng, type Rng } from '../engine/rng';
 import { fmtTime, josa } from '../engine/matchSimulator';
 import { getStat, overallRating, STAT_KO } from '../engine/stats';
+import { pickCalloutTarget } from '../engine/matchHistory';
 
 // ─────────────────────────────────────────────────────────────
 // 문장 조립 도구
@@ -259,7 +261,7 @@ export function templateMediaDay(bouts: Bout[], fighters: Record<string, Fighter
   const press: PressConferenceLine[] = [];
   const social: SocialPost[] = [];
   let heat = 0;
-  const featured = bouts.filter((b) => b.slot !== 'UNDERCARD' && b.status !== 'CANCELLED');
+  const featured = bouts.filter((b) => (b.slot === 'MAIN_EVENT' || b.slot === 'CO_MAIN_EVENT') && b.status !== 'CANCELLED');
   const roles = mainEventRoles(bouts, fighters);
   const base: Vars = roles ? { C: roles.champ.nameKo, D: roles.challenger.nameKo, A: roles.champ.nameKo, B: roles.challenger.nameKo } : {};
 
@@ -524,7 +526,13 @@ const SOC_DRAW = ['무승부라니… 재대결 가자', '채점 이게 맞냐? 
  * 경기 중계 템플릿: 엔진 키 모먼트를 해설 문장과 팬 반응으로 변환.
  * book을 넘기면 같은 대회의 다른 경기와 문장이 겹치지 않음
  */
-export function templateCommentary(bout: Bout, result: FightResult, fighters: Record<string, Fighter>, book: Phrasebook = new Phrasebook()): CommentaryResult {
+export function templateCommentary(
+  bout: Bout,
+  result: FightResult,
+  fighters: Record<string, Fighter>,
+  book: Phrasebook = new Phrasebook(),
+  history: FightHistoryEntry[] = [],
+): CommentaryResult {
   const rng = createRng(result.seed ^ 0x5eed);
   const lines: CommentaryLine[] = [];
   const a = fighters[bout.fighterAId];
@@ -679,14 +687,8 @@ export function templateCommentary(bout: Bout, result: FightResult, fighters: Re
     const quote = book.fresh(rng, [interviewPool, INTERVIEW[winner.personality], INTERVIEW.GENTLEMAN, INTERVIEW.VETERAN], wv);
     if (quote) end('OCTAGON_INTERVIEW', `${winner.nameKo}: "${quote}"`);
 
-    // 콜아웃: 라이벌 → 상위 랭커 (신사는 하지 않음)
-    const rivals = Object.entries(winner.rivalries)
-      .sort((x, y) => y[1] - x[1])
-      .map(([id]) => fighters[id])
-      .filter((f) => f && f.id !== loser.id && f.status === 'ACTIVE');
-    const target =
-      rivals[0] ??
-      Object.values(fighters).find((f) => f.rank !== null && f.status === 'ACTIVE' && f.id !== winner.id && f.id !== loser.id && (winner.rank === null || (f.rank ?? 99) < winner.rank));
+    // 콜아웃: 이미 싸운 상대는 제외 → ① 1~4계단 위 미대결 랭커 ② 미대결 영입 스타 ③ 미대결 라이벌 (신사는 하지 않음)
+    const target = pickCalloutTarget(winner, fighters, history, [loser.id])?.target;
     if (target && winner.personality !== 'GENTLEMAN') {
       const text = book.fresh(rng, [CALLOUT], { T: target.nameKo }, `${target.nameKo}, 기다려라. 곧 간다!`);
       if (text) {

@@ -1,48 +1,72 @@
 /**
- * 대회 편성: 대회 생성 → 4경기 슬롯 배치 → 검증 → 대진 확정
+ * 대회 편성: 대회 생성(PPV 10경기 / 파이트 나이트 8경기) → 슬롯 배치 → 검증 → 대진 확정
  */
-import type { Bout, BoutSlot, FightEvent, GameState, ID, MediaDayResult, MediaStance } from '../types/game';
+import type { Bout, BoutSlot, EventTier, FightEvent, GameState, ID, MediaDayResult, MediaStance } from '../types/game';
 import { createRng, deriveSeed } from '../engine/rng';
 import { mainEventRoles, STANCE_INFO, templateMediaDay } from './narrativeTemplates';
-import { calculateBoutHype, calculateEventHype } from '../engine/financeEngine';
+import { calculateBoutHype, calculateEventHype, TIER_CARD } from '../engine/financeEngine';
+import { restLabel } from '../engine/readiness';
+import { rematchInfo } from '../engine/matchHistory';
 import { addLedger, clone, newId, pushInbox, usd } from './core';
 
-export const CARD_SIZE = 4;
 export const MIN_WEEKS_AHEAD = 2;
-export const MAX_WEEKS_AHEAD = 10;
+/** 계획표에 미리 잡을 수 있는 최대 주수 */
+export const MAX_WEEKS_AHEAD = 30;
+/** 계획표에 동시에 등록할 수 있는 미래 대회 수 */
+export const MAX_UPCOMING_EVENTS = 6;
+/** 파이트 나이트는 중소 경기장에서만 */
+export const FIGHT_NIGHT_MAX_CAPACITY = 15_000;
 
-export const slotForOrder = (order: number): BoutSlot => (order === 0 ? 'MAIN_EVENT' : order === 1 ? 'CO_MAIN_EVENT' : 'UNDERCARD');
-export const SLOT_LABEL: Record<BoutSlot, string> = { MAIN_EVENT: '메인 이벤트', CO_MAIN_EVENT: '코메인 이벤트', UNDERCARD: '언더카드' };
+/** 등급별 카드 크기 (PPV 10, 파이트 나이트 8) */
+export const cardSize = (tier: EventTier = 'NUMBERED_PPV') => TIER_CARD[tier].size;
+/** 하위 호환: 기본(PPV) 카드 크기 */
+export const CARD_SIZE = TIER_CARD.NUMBERED_PPV.size;
+/** 메인 카드 경기 수 (메인 + 코메인 + 메인카드 3) */
+export const MAIN_CARD_SIZE = 5;
+
+export const slotForOrder = (order: number): BoutSlot => (order === 0 ? 'MAIN_EVENT' : order === 1 ? 'CO_MAIN_EVENT' : order < MAIN_CARD_SIZE ? 'MAIN_CARD' : 'PRELIM');
+export const SLOT_LABEL: Record<BoutSlot, string> = { MAIN_EVENT: '메인 이벤트', CO_MAIN_EVENT: '코메인 이벤트', MAIN_CARD: '메인 카드', PRELIM: '프릴림' };
+export const isMainCard = (slot: BoutSlot) => slot !== 'PRELIM';
+export const isFeatured = (slot: BoutSlot) => slot === 'MAIN_EVENT' || slot === 'CO_MAIN_EVENT';
 
 export const findEvent = (s: GameState, eventId: ID) => s.upcomingEvents.find((e) => e.id === eventId);
 
-/** 지금 편성 중이거나 예정된 대회 (프로토타입은 한 번에 하나) */
-export const activeEvent = (s: GameState): FightEvent | undefined => s.upcomingEvents[0];
+/** 가장 가까운 예정 대회 */
+export const activeEvent = (s: GameState): FightEvent | undefined => [...s.upcomingEvents].sort((a, b) => a.week - b.week)[0];
 
 export function recalcEvent(s: GameState, event: FightEvent) {
   for (const b of event.bouts) {
     const fa = s.fighters[b.fighterAId];
     const fb = s.fighters[b.fighterBId];
-    if (fa && fb) b.baseHype = Math.round(calculateBoutHype(fa, fb, b).total);
+    if (!fa || !fb) continue;
+    // 최근 50주 재대결 → 팬 피로도 (경기 Hype와 대회 Hype 모두에 반영)
+    const rm = b.status === 'COMPLETED' ? null : rematchInfo(s.fightHistory, fa.id, fb.id, event.week);
+    if (rm?.penalty) b.rematchPenalty = rm.penalty;
+    else delete b.rematchPenalty;
+    b.baseHype = Math.max(0, Math.round(calculateBoutHype(fa, fb, b).total - (b.rematchPenalty ?? 0)));
   }
   event.hype = calculateEventHype(event, s.fighters);
 }
 
-export function createEvent(state: GameState, opts: { venueId: ID; week: number; name?: string }): GameState {
-  if (activeEvent(state)) throw new Error('이미 예정된 대회가 있습니다');
+export function createEvent(state: GameState, opts: { venueId: ID; week: number; name?: string; tier?: EventTier }): GameState {
+  const tier = opts.tier ?? 'NUMBERED_PPV';
+  if (state.upcomingEvents.length >= MAX_UPCOMING_EVENTS) throw new Error(`계획표에는 대회를 최대 ${MAX_UPCOMING_EVENTS}개까지 등록할 수 있습니다`);
+  if (state.upcomingEvents.some((e) => e.week === opts.week)) throw new Error(`${opts.week}주차에는 이미 대회가 있습니다`);
   const venue = state.venues.find((v) => v.id === opts.venueId);
   if (!venue) throw new Error('대회장을 찾을 수 없습니다');
   if (venue.prestigeRequired > state.promotion.prestige) throw new Error(`이 대회장은 평판 ${venue.prestigeRequired} 이상이 필요합니다`);
+  if (tier === 'FIGHT_NIGHT' && venue.capacity > FIGHT_NIGHT_MAX_CAPACITY) throw new Error('파이트 나이트는 중소 경기장(1만 5천 석 이하)에서만 열 수 있습니다');
   if (opts.week < state.currentWeek + MIN_WEEKS_AHEAD) throw new Error(`대회는 최소 ${MIN_WEEKS_AHEAD}주 뒤로 잡아야 합니다`);
+  if (opts.week > state.currentWeek + MAX_WEEKS_AHEAD) throw new Error(`대회는 최대 ${MAX_WEEKS_AHEAD}주 뒤까지만 잡을 수 있습니다`);
 
   const s = clone(state);
-  const number = s.promotion.eventsHeld + 1;
   const event: FightEvent = {
     id: newId(s, 'evt'),
-    name: opts.name?.trim() || `${s.promotion.shortName} ${number}`,
+    name: opts.name?.trim() || defaultEventName(s, tier),
     week: opts.week,
     venueId: venue.id,
     status: 'PLANNING',
+    tier,
     bouts: [],
     ppvPrice: 60,
     ticketPrice: venue.baseTicketPrice,
@@ -50,26 +74,60 @@ export function createEvent(state: GameState, opts: { venueId: ID; week: number;
     incidents: [],
   };
   s.upcomingEvents.push(event);
+  s.upcomingEvents.sort((a, b) => a.week - b.week);
   return s;
 }
 
-/** 선수가 이 대회에 출전 가능한지 (부상·미계약·다른 슬롯 배정 제외) */
-export function isAvailable(s: GameState, event: FightEvent, fighterId: ID, ignoreOrder?: number): boolean {
-  const f = s.fighters[fighterId];
-  if (!f || f.status !== 'ACTIVE') return false;
-  return !event.bouts.some((b) => b.order !== ignoreOrder && b.status !== 'CANCELLED' && (b.fighterAId === fighterId || b.fighterBId === fighterId));
+/** 자동 대회명: 넘버링 PPV는 "UFC 336", 파이트 나이트는 "UFC Fight Night 5" (기존 최대 번호 + 1) */
+export function defaultEventName(s: GameState, tier: EventTier): string {
+  const short = s.promotion.shortName;
+  const prefix = tier === 'FIGHT_NIGHT' ? `${short} Fight Night ` : `${short} `;
+  const all = [...s.pastEvents, ...s.upcomingEvents];
+  let max = all.filter((e) => (e.tier ?? 'NUMBERED_PPV') === tier).length;
+  for (const e of all) {
+    if (!e.name.startsWith(prefix)) continue;
+    const n = Number(e.name.slice(prefix.length).trim());
+    if (Number.isInteger(n) && n > max) max = n;
+  }
+  return `${prefix}${max + 1}`;
 }
 
-export function setBout(state: GameState, eventId: ID, order: number, fighterAId: ID, fighterBId: ID): GameState {
+/** 다른 예정 대회에 이미 잡힌 선수의 그 대회 (같은 대회 제외) */
+export function bookedElsewhere(s: GameState, eventId: ID, fighterId: ID): FightEvent | undefined {
+  return s.upcomingEvents.find((e) => e.id !== eventId && e.bouts.some((b) => b.status !== 'CANCELLED' && (b.fighterAId === fighterId || b.fighterBId === fighterId)));
+}
+
+/**
+ * 선수가 이 대회에 출전할 수 없는 이유 (가능하면 null)
+ * 부상·미계약·이미 배정·다른 대회 배정·회복/캠프 기간
+ */
+export function unavailableReason(s: GameState, event: FightEvent, fighterId: ID, ignoreOrder?: number): string | null {
+  const f = s.fighters[fighterId];
+  if (!f) return '없는 선수';
+  if (f.status === 'INJURED') return `부상 (${f.injury ? Math.max(1, f.injury.sinceWeek + f.injury.weeksOut - s.currentWeek) : '?'}주)`;
+  if (f.status !== 'ACTIVE') return f.status === 'NEGOTIATING' ? '재계약 협상 중' : '출전 불가';
+  if (event.bouts.some((b) => b.order !== ignoreOrder && b.status !== 'CANCELLED' && (b.fighterAId === fighterId || b.fighterBId === fighterId))) return '이 대회에 배정됨';
+  const other = bookedElsewhere(s, event.id, fighterId);
+  if (other) return `${other.name} 출전 예정`;
+  return restLabel(f, s.fightHistory, event.week, s.currentWeek);
+}
+
+/** 선수가 이 대회에 출전 가능한지 */
+export const isAvailable = (s: GameState, event: FightEvent, fighterId: ID, ignoreOrder?: number): boolean => unavailableReason(s, event, fighterId, ignoreOrder) === null;
+
+export function setBout(state: GameState, eventId: ID, order: number, fighterAId: ID, fighterBId: ID, opts: { requestBonus?: number } = {}): GameState {
   const s = clone(state);
   const event = findEvent(s, eventId);
   if (!event || event.status !== 'PLANNING') throw new Error('편성 중인 대회가 아닙니다');
+  if (order < 0 || order >= cardSize(event.tier)) throw new Error('없는 슬롯입니다');
   if (fighterAId === fighterBId) throw new Error('같은 선수끼리는 붙일 수 없습니다');
   for (const id of [fighterAId, fighterBId]) {
-    if (!isAvailable(s, event, id, order)) throw new Error(`${s.fighters[id]?.nameKo ?? id} 선수는 출전할 수 없습니다`);
+    const why = unavailableReason(s, event, id, order);
+    if (why) throw new Error(`${s.fighters[id]?.nameKo ?? id} 선수는 출전할 수 없습니다: ${why}`);
   }
   const champion = [fighterAId, fighterBId].some((id) => s.fighters[id].rank === 0);
   const slot = slotForOrder(order);
+  if (champion && slot !== 'MAIN_EVENT') throw new Error('챔피언은 메인 이벤트(타이틀전)에만 배정할 수 있습니다');
   const isTitleFight = champion && slot === 'MAIN_EVENT';
   const bout: Bout = {
     id: newId(s, 'bout'),
@@ -81,6 +139,7 @@ export function setBout(state: GameState, eventId: ID, order: number, fighterAId
     rounds: slot === 'MAIN_EVENT' || isTitleFight ? 5 : 3,
     isShortNotice: false,
     baseHype: 0,
+    ...(opts.requestBonus ? { requestBonus: opts.requestBonus } : {}),
     status: 'SCHEDULED',
   };
   event.bouts = event.bouts.filter((b) => b.order !== order).concat(bout).sort((a, b) => a.order - b.order);
@@ -108,12 +167,15 @@ export function setPrices(state: GameState, eventId: ID, prices: { ppvPrice?: nu
 
 export function validateEvent(s: GameState, event: FightEvent): string[] {
   const errors: string[] = [];
-  if (event.bouts.length !== CARD_SIZE) errors.push(`경기 ${CARD_SIZE}개를 모두 채워야 합니다 (현재 ${event.bouts.length}개)`);
+  const size = cardSize(event.tier);
+  if (event.bouts.length !== size) errors.push(`${TIER_CARD[event.tier ?? 'NUMBERED_PPV'].label} 카드 ${size}경기를 모두 채워야 합니다 (현재 ${event.bouts.length}개)`);
   const ids = event.bouts.flatMap((b) => [b.fighterAId, b.fighterBId]);
   if (new Set(ids).size !== ids.length) errors.push('한 선수가 두 경기에 배정되어 있습니다');
-  for (const id of ids) {
-    const f = s.fighters[id];
-    if (!f || f.status !== 'ACTIVE') errors.push(`${f?.nameKo ?? id}: 출전 불가 상태`);
+  for (const b of event.bouts) {
+    for (const id of [b.fighterAId, b.fighterBId]) {
+      const why = unavailableReason(s, event, id, b.order);
+      if (why) errors.push(`${s.fighters[id]?.nameKo ?? id}: ${why}`);
+    }
   }
   const champInUndercard = event.bouts.some((b) => b.slot !== 'MAIN_EVENT' && [b.fighterAId, b.fighterBId].some((id) => s.fighters[id]?.rank === 0));
   if (champInUndercard) errors.push('챔피언은 메인 이벤트(타이틀전)에만 배정할 수 있습니다');
@@ -175,7 +237,7 @@ export function mediaBrawlers(s: GameState, e: FightEvent, stance: MediaStance):
   const rng = createRng(deriveSeed(s.rngSeed, `brawl:${e.id}`));
   const ids: ID[] = [];
   for (const b of e.bouts) {
-    if (b.status === 'CANCELLED' || b.slot === 'UNDERCARD') continue;
+    if (b.status === 'CANCELLED' || !isFeatured(b.slot)) continue;
     for (const id of [b.fighterAId, b.fighterBId]) {
       const f = s.fighters[id];
       if (f?.personality === 'VILLAIN' && rng.chance(0.2 + f.hiddenStats.dirtiness / 50)) ids.push(id);

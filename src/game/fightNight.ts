@@ -40,7 +40,7 @@ export function startFightNight(state: GameState, eventId: ID, opts: { withTempl
   const sim = simulateEvent(e, s.fighters, deriveSeed(s.rngSeed, `event:${e.id}`), { keepTurnLogs: true });
   // 한 대회 안에서 같은 해설 문장이 반복되지 않도록 문장 장부를 공유
   const book = new Phrasebook();
-  e.bouts = sim.bouts.map((b) => (b.result && withTemplate ? { ...b, commentary: templateCommentary(b, b.result, s.fighters, book) } : b));
+  e.bouts = sim.bouts.map((b) => (b.result && withTemplate ? { ...b, commentary: templateCommentary(b, b.result, s.fighters, book, s.fightHistory) } : b));
   e.status = 'LIVE';
   return s;
 }
@@ -52,7 +52,7 @@ export function fillTemplateCommentary(state: GameState, eventId: ID): GameState
   const s = clone(state);
   const ev = findEvent(s, eventId)!;
   const book = new Phrasebook(ev.bouts.flatMap((b) => [...(b.commentary?.lines.map((l) => l.text) ?? []), ...(b.commentary?.socialPosts.map((p) => p.text) ?? [])]));
-  for (const b of ev.bouts) if (b.result && !b.commentary) b.commentary = templateCommentary(b, b.result, s.fighters, book);
+  for (const b of ev.bouts) if (b.result && !b.commentary) b.commentary = templateCommentary(b, b.result, s.fighters, book, s.fightHistory);
   return s;
 }
 

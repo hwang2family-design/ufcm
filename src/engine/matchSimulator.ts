@@ -7,6 +7,7 @@
  * 결과(FightResult)의 keyMoments는 4단계에서 LLM 중계 입력으로 사용됩니다.
  */
 import type {
+  FightHistoryEntry,
   BodyTarget,
   Bout,
   DecisionType,
@@ -31,6 +32,7 @@ import type {
 } from '../types/game';
 import { clamp, createRng, deriveSeed, type Rng } from './rng';
 import { ALL_STAT_KEYS, getStat } from './stats';
+import { rematchInfo } from './matchHistory';
 
 // ─────────────────────────────────────────────────────────────
 // 설정값 (밸런스 조정은 여기서)
@@ -1228,7 +1230,7 @@ export function analyzeMatchup(
   a: Fighter,
   b: Fighter,
   rounds: 3 | 5,
-  options: { samples?: number; seed?: number } = {},
+  options: { samples?: number; seed?: number; history?: FightHistoryEntry[]; week?: number } = {},
 ): MatchmakerBriefing {
   const samples = options.samples ?? 200;
   const seed = options.seed ?? deriveSeed(0, `${a.id}-${b.id}`);
@@ -1273,6 +1275,9 @@ export function analyzeMatchup(
     }
   }
   if (lossesByWeakness > samples * 0.3) warnings.push('서브미션 패배 가능성이 매우 높습니다.');
+  // 반복 매치업: 최근 50주 안의 재대결이면 팬 피로도 경고
+  const rm = options.week !== undefined ? rematchInfo(options.history, a.id, b.id, options.week) : null;
+  if (rm) warnings.unshift(rm.warning);
 
   const favorite = winProbabilityA >= 0.5 ? a : b;
   const favPct = Math.round(Math.max(winProbabilityA, 1 - winProbabilityA) * 100);

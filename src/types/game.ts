@@ -254,8 +254,10 @@ export interface Fighter {
   injury: InjuryInfo | null;
   scouting: ScoutingInfo;
 
-  /** 마지막 경기 주차 (휴식 기간 계산용) */
+  /** 마지막 경기 주차 (휴식 기간 계산용, 0 이하 = 게임 시작 전) */
   lastFightWeek: Week | null;
+  /** 우리 단체와 계약한 주차 (장기 미출전 계산용, 처음부터 소속이면 없음) */
+  joinedWeek?: Week;
 
   /** 모드용 이미지 경로 (public/ 기준 상대 경로 또는 URL) */
   imagePath?: string;
@@ -286,7 +288,11 @@ export interface OrganizationInfo {
 // 2. 매치메이킹 & 대회 편성
 // ─────────────────────────────────────────────────────────────
 
-export type BoutSlot = 'MAIN_EVENT' | 'CO_MAIN_EVENT' | 'UNDERCARD';
+/** 메인 카드 5경기(메인·코메인·메인카드 3) + 프릴림 */
+export type BoutSlot = 'MAIN_EVENT' | 'CO_MAIN_EVENT' | 'MAIN_CARD' | 'PRELIM';
+
+/** 대회 등급: 넘버링 PPV(10경기, PPV 판매) / 파이트 나이트(8경기, 고정 중계권료) */
+export type EventTier = 'NUMBERED_PPV' | 'FIGHT_NIGHT';
 
 export interface Bout {
   id: ID;
@@ -304,6 +310,10 @@ export interface Bout {
   shortNoticeFighterId?: ID;
   /** 경기 개별 기본 Hype (라이벌, 인기도, 랭킹 기반) */
   baseHype: number;
+  /** 선수 경기 요청을 수락해 성사된 경기의 팬 기대 보너스 (Hype +4) */
+  requestBonus?: number;
+  /** 최근 50주 안의 재대결 (팬 피로도 Hype 페널티) */
+  rematchPenalty?: number;
   briefing?: MatchmakerBriefing;
   result?: FightResult;
   /** 경기 중계 & SNS 반응 (AI 또는 템플릿) */
@@ -352,7 +362,9 @@ export interface FightEvent {
   week: Week; // 대회 개최 주차
   venueId: ID;
   status: EventStatus;
-  /** 정확히 4경기: 메인 1, 코메인 1, 언더카드 2 */
+  /** 대회 등급 (넘버링 PPV 10경기 / 파이트 나이트 8경기) */
+  tier: EventTier;
+  /** 메인 1, 코메인 1, 메인카드 3, 프릴림 5(PPV) 또는 3(파이트 나이트) */
   bouts: Bout[];
   ppvPrice: Money;
   ticketPrice: Money;
@@ -372,7 +384,9 @@ export interface HypeBreakdown {
   starPower: number;
   /** 미디어데이 보너스 (+5 ~ +25) */
   mediaDay: number;
-  /** 대진 변경, 부상 등으로 인한 감소 */
+  /** 선수 경기 요청 수락 보너스 */
+  requests?: number;
+  /** 대진 변경, 부상, 재대결 피로도 등으로 인한 감소 */
   penalties: number;
   /** 최종 Hype (0~100) */
   total: number;
@@ -552,6 +566,8 @@ export interface RankingChange {
 // ─────────────────────────────────────────────────────────────
 
 export interface EventRevenue {
+  /** 파이트 나이트 고정 중계권료 (PPV 대회는 0) */
+  broadcast?: Money;
   ppv: Money;
   ppvBuys: number;
   tickets: Money;
@@ -828,12 +844,15 @@ export interface FightHistoryEntry {
   endRound: number;
   isTitleFight: boolean;
   qualityScore: number;
+  decisionType?: DecisionType;
 }
 
 export type GameOverReason = 'BANKRUPT' | 'OTT_DEAL_SIGNED';
 
 export interface GameState {
   saveVersion: number;
+  /** 1주차의 실제 날짜 (YYYY-MM-DD). 이후 주차마다 7일씩 */
+  startDate: string;
   currentWeek: Week;
   promotion: Promotion;
   /** 전체 선수 (소속 + FA) — ID로 조회 */
@@ -855,8 +874,25 @@ export interface GameState {
   /** ID 발급용 증가 카운터 */
   idCounter: number;
   gameOver: GameOverReason | null;
+  /** 선수 경기 요청함 */
+  boutRequests: BoutRequest[];
   /** 아직 리포트로 보내지 않은 훈련 캠프 능력치 변화 (4주마다 받은편지함으로 묶어서 발송) */
   trainingLog?: Record<ID, Array<{ key: StatKey; delta: number }>>;
+}
+
+/** 선수 경기 요청 (계획표에 등록된 대회에 출전하고 싶다는 요청) */
+export interface BoutRequest {
+  id: ID;
+  week: Week;
+  fighterId: ID;
+  targetEventId: ID;
+  /** 특정 상대 지목 (없으면 null → 수락 시 엔진이 상대 선정) */
+  targetOpponentId: ID | null;
+  preferredSlot: 'MAIN_CARD' | 'PRELIM';
+  requestType: 'CALLOUT' | 'RANK_UP' | 'STAY_ACTIVE';
+  /** 선수 성격·라이벌 관계가 반영된 요청 대사 */
+  message: string;
+  status: 'PENDING' | 'ACCEPTED' | 'DECLINED';
 }
 
 /** 세이브/로드 JSON 파일 구조 */

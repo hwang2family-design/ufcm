@@ -35,6 +35,7 @@ export function signFighter(state: GameState, fighterId: ID): GameState {
   addLedger(s, 'SIGNING_BONUS', -target.contract.signingBonus, `${target.nameKo} 영입 서명 보너스`, target.id);
   target.status = 'ACTIVE';
   target.rank = null;
+  target.joinedWeek = s.currentWeek;
   target.morale = Math.min(100, target.morale + 10);
   s.freeAgentIds = s.freeAgentIds.filter((id) => id !== fighterId);
 

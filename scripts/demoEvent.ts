@@ -22,7 +22,7 @@ const bout = (id: string, order: number, a: string, b: string, title = false): B
   isShortNotice: false,
   baseHype: 0,
   status: 'SCHEDULED',
-  slot: order === 0 ? 'MAIN_EVENT' : order === 1 ? 'CO_MAIN_EVENT' : 'UNDERCARD',
+  slot: order === 0 ? 'MAIN_EVENT' : order === 1 ? 'CO_MAIN_EVENT' : 'MAIN_CARD',
   rounds: order === 0 || title ? 5 : 3,
 });
 
@@ -44,6 +44,7 @@ let event: FightEvent = {
   week: 4,
   venueId: venue.id,
   status: 'ANNOUNCED',
+  tier: 'NUMBERED_PPV', // 데모는 메인 카드 4경기만 (축약 카드)
   ppvPrice: 60,
   ticketPrice: 140,
   incidents: [],

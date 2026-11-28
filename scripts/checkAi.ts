@@ -7,6 +7,7 @@
 import { loadBuiltinRoster } from '../src/data/roster';
 import { createNewGame } from '../src/game/newGame';
 import { announceEvent, createEvent, runMediaDay, setBout } from '../src/game/eventPlanner';
+import { autoBook } from './autoPlayer';
 import { fillTemplateCommentary, startFightNight } from '../src/game/fightNight';
 import { buildCommentaryRequest, buildMediaDayRequest } from '../src/ai/client';
 import { commentaryPrompt, mediaDayPrompt } from '../src/ai/prompts';
@@ -24,15 +25,18 @@ const ok = (cond: unknown, msg: string) => {
 
 // 1. 실제 게임으로 대회 편성
 let g = createNewGame(7, loadBuiltinRoster('ufa-fictional')); // 고정 테스트 데이터: 가상 로스터
-g = createEvent(g, { venueId: 'venue-02', week: g.currentWeek + 3 });
+// 시작 시 선수들이 회복/캠프 중일 수 있으므로 12주 뒤 넘버링 PPV(10경기)로 편성
+g = createEvent(g, { venueId: 'venue-02', week: g.currentWeek + 12, tier: 'NUMBERED_PPV' });
 const eventId = g.upcomingEvents[0].id;
 const pairs = [['lw-001', 'lw-002'], ['lw-003', 'lw-014'], ['lw-005', 'lw-006'], ['lw-004', 'lw-008']];
 pairs.forEach(([a, b], i) => (g = setBout(g, eventId, i, a, b)));
+g = autoBook(g, eventId); // 나머지 6경기 (메인 카드 1 + 프릴림 5)
+ok(g.upcomingEvents[0].bouts.length === 10, 'PPV 10경기 편성');
 g = announceEvent(g, eventId);
 
 // 2. 미디어데이 요청/프롬프트
 const mreq = buildMediaDayRequest(g, g.upcomingEvents[0]);
-ok(mreq.bouts.length === 4, '미디어데이 요청에 4경기');
+ok(mreq.bouts.length === 5, '미디어데이 요청은 메인 카드 5경기만 (프릴림 제외)');
 const mp = mediaDayPrompt(mreq);
 ok(mp.user.includes('lw-001') && mp.user.includes('카이라트'), '프롬프트에 선수 ID와 이름');
 ok(!/UFC/.test(mp.user), '프롬프트에 실존 단체명 없음');

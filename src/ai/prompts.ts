@@ -44,7 +44,7 @@ function persona(p: FighterPersona): string {
     .join('\n');
 }
 
-const SLOT_KO = { MAIN_EVENT: '메인 이벤트', CO_MAIN_EVENT: '코메인 이벤트', UNDERCARD: '언더카드' } as const;
+const SLOT_KO = { MAIN_EVENT: '메인 이벤트', CO_MAIN_EVENT: '코메인 이벤트', MAIN_CARD: '메인 카드', PRELIM: '프릴림' } as const;
 
 export function mediaDayPrompt(req: MediaDayRequest): { system: string; user: string } {
   const system = `당신은 가상 MMA 단체 "${req.promotionName}"를 운영하는 프로모터 시뮬레이션 게임의 작가입니다.
@@ -64,7 +64,7 @@ S|플랫폼|작성자유형|감정|계정명|본문
 구성:
 1. H 한 줄.
 2. P 줄 12~18개: HOST 개회 → 메인·코메인 선수들이 번갈아 2~3마디씩 (서로 받아치기) → 필요하면 HOST의 상황 묘사(예: 페이스오프에서 몸싸움, 괄호로 표기) → PROMOTER 마무리 한 마디.
-   언더카드 선수는 한 마디씩만 해도 됩니다.
+   메인 카드 나머지 선수는 한 마디씩만 해도 됩니다.
 3. S 줄 6~9개: 팬 예측, 반응, 기자 한 줄 평 등. 짧고 커뮤니티 말투로.`;
 
   const bouts = req.bouts

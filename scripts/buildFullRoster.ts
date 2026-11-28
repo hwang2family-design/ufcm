@@ -1,5 +1,5 @@
 /**
- * 실제 UFC 라이트급 풀 로스터(55명) 생성기 → src/data/lightweightRoster.json
+ * 실제 UFC 라이트급 풀 로스터(70명: 현역 65 + FA 5) 생성기 → src/data/lightweightRoster.json
  *
  *   npx tsx scripts/buildFullRoster.ts
  *
@@ -90,7 +90,7 @@ interface Def {
 const K = 1000;
 
 // ─────────────────────────────────────────────────────────────
-// 55명 정의
+// 70명 정의 (현역 65 + FA 5)
 // ─────────────────────────────────────────────────────────────
 const DEFS: Def[] = [
   // ── 챔피언 ──
@@ -453,6 +453,98 @@ const DEFS: Def[] = [
     style: 'ALL_ROUNDER', pers: 'TRASH_TALKER', rank: null, rec: [17, 3, 0, 8, 3, 6, 0], tier: 12.3, prof: ['allround', 'volume', 'brawler'],
     pop: 25, money: [30 * K, 30 * K, 0, 3, 0],
     bio: '웨일스 출신 전 케이지 워리어스 두 체급 챔피언.', tags: ['웨일스 자부심'],
+  },
+
+  // ── 8~10경기 풀 카드용 보강: 언랭커·신예 15명 ──
+  {
+    id: 'ufc-jalvarez', name: 'Joel Alvarez', nameKo: '조엘 알바레즈', nick: 'El Fenomeno', nat: 'ESP', age: 33, h: 191, r: 196,
+    style: 'BJJ_SPECIALIST', pers: 'GENTLEMAN', rank: null, rec: [21, 4, 0, 3, 16, 2, 0], tier: 12.8, prof: ['grappler', 'tall'],
+    o: { submissionOffense: 17, guardPlay: 16 }, pop: 30, money: [40 * K, 40 * K, 0, 3, 0],
+    bio: '스페인의 장신 서브미션 머신. 승리 대부분을 초크와 관절기로 따냈다.', tags: ['스페인'],
+  },
+  {
+    id: 'ufc-bahamondes', name: 'Ignacio Bahamondes', nameKo: '이그나시오 바하몬데스', nick: 'La Jaula', nat: 'CHL', age: 28, h: 191, r: 196,
+    style: 'STRIKER', pers: 'GENTLEMAN', rank: null, rec: [17, 5, 0, 9, 4, 4, 2], tier: 12.7, prof: ['striker', 'kickboxer', 'tall', 'young'],
+    o: { kicking: 17, kickPower: 16 }, traits: ['COUNTER_SNIPER'], hid: { ambition: 16 }, pop: 30, money: [35 * K, 35 * K, 0, 3, 0],
+    bio: '긴 리치와 스피닝 킥이 무기인 칠레의 장신 타격가. 하이라이트 KO를 여러 번 만들었다.', tags: ['칠레', '하이라이트 KO'],
+  },
+  {
+    id: 'ufc-rongzhu', name: 'Rongzhu', nameKo: '룽주', nick: 'The Assassin', nat: 'CHN', age: 31, h: 175, r: 180,
+    style: 'STRIKER', pers: 'GENTLEMAN', rank: null, rec: [26, 6, 0, 15, 7, 4, 0], tier: 12.3, prof: ['striker', 'power', 'brawler'],
+    traits: ['PHONE_BOOTH_BRAWLER'], pop: 22, money: [25 * K, 25 * K, 0, 3, 0],
+    bio: '난타전을 마다하지 않는 중국의 하드펀처.', tags: ['중국'],
+  },
+  {
+    id: 'ufc-ismagulov', name: 'Damir Ismagulov', nameKo: '다미르 이스마굴로프', nick: 'Tiger', nat: 'KAZ', age: 35, h: 175, r: 180,
+    style: 'ALL_ROUNDER', pers: 'GENTLEMAN', rank: null, rec: [24, 2, 0, 7, 3, 14, 0], tier: 12.5, prof: ['allround', 'volume'],
+    pop: 18, money: [35 * K, 35 * K, 0, 3, 0],
+    bio: '패배가 거의 없는 카자흐스탄의 판정형 올라운더.', tags: [],
+  },
+  {
+    id: 'ufc-kutateladze', name: 'Guram Kutateladze', nameKo: '구람 쿠타텔라제', nick: 'Guga', nat: 'GEO', age: 33, h: 178, r: 183,
+    style: 'ALL_ROUNDER', pers: 'GENTLEMAN', rank: null, rec: [14, 3, 0, 4, 5, 5, 0], tier: 12.2, prof: ['allround', 'wrestler'],
+    pop: 16, money: [25 * K, 25 * K, 0, 3, 0],
+    bio: '조지아 출신의 단단한 올라운더.', tags: ['조지아'],
+  },
+  {
+    id: 'ufc-gibsonjr', name: 'Lance Gibson Jr.', nameKo: '랜스 깁슨 주니어', nick: 'Lance', nat: 'USA', age: 29, h: 178, r: 183,
+    style: 'STRIKER', pers: 'GENTLEMAN', rank: null, rec: [9, 1, 0, 6, 1, 2, 0], tier: 11.6, prof: ['striker', 'power', 'young'],
+    hid: { ambition: 17 }, potential: 15, pop: 18, money: [20 * K, 20 * K, 0, 4, 0],
+    bio: '컨텐더 시리즈를 거친 신예 KO 아티스트. 아버지도 종합격투기 선수였다.', tags: ['신성'],
+  },
+  {
+    id: 'ufc-oki', name: 'Bolaji Oki', nameKo: '볼라지 오키', nick: 'Bolaji', nat: 'BEL', age: 30, h: 178, r: 183,
+    style: 'STRIKER', pers: 'TRASH_TALKER', rank: null, rec: [10, 2, 0, 6, 0, 4, 0], tier: 11.7, prof: ['striker', 'boxer', 'young'],
+    hid: { ambition: 16 }, potential: 14, pop: 16, money: [20 * K, 20 * K, 0, 4, 0],
+    bio: '벨기에 출신의 빠른 손을 가진 신예 타격가.', tags: ['신성', '벨기에'],
+  },
+  {
+    id: 'ufc-flowers', name: 'Darrius Flowers', nameKo: '대리어스 플라워스', nick: 'Dirty', nat: 'USA', age: 32, h: 180, r: 185,
+    style: 'STRIKER', pers: 'VILLAIN', rank: null, rec: [12, 5, 0, 7, 2, 3, 0], tier: 11.4, prof: ['striker', 'brawler'],
+    traits: ['BRAWL_WHEN_TIRED'], pop: 14, money: [20 * K, 20 * K, 0, 3, 0],
+    bio: '거친 압박으로 난전을 만드는 파이터.', tags: [],
+  },
+  {
+    id: 'ufc-holobaugh', name: 'Kurt Holobaugh', nameKo: '커트 홀로바', nick: 'Kurt', nat: 'USA', age: 39, h: 180, r: 180,
+    style: 'BJJ_SPECIALIST', pers: 'VETERAN', rank: null, rec: [21, 8, 0, 4, 12, 5, 0], tier: 11.8, prof: ['grappler'],
+    pop: 15, money: [25 * K, 25 * K, 0, 2, 0],
+    bio: '오랜 경력의 서브미션 베테랑.', tags: ['베테랑'],
+  },
+  {
+    id: 'ufc-moises', name: 'Thiago Moises', nameKo: '치아구 모이세스', nick: 'Thiago', nat: 'BRA', age: 31, h: 175, r: 178,
+    style: 'BJJ_SPECIALIST', pers: 'GENTLEMAN', rank: null, rec: [18, 8, 0, 2, 8, 8, 0], tier: 12.0, prof: ['grappler', 'allround'],
+    traits: ['LEG_LOCK_HUNTER'], pop: 16, money: [25 * K, 25 * K, 0, 3, 0],
+    bio: '힐훅을 노리는 브라질의 그래플러.', tags: ['브라질'],
+  },
+  {
+    id: 'ufc-brener', name: 'Elves Brener', nameKo: '엘베스 브레너', nick: 'Elves', nat: 'BRA', age: 28, h: 178, r: 183,
+    style: 'ALL_ROUNDER', pers: 'GENTLEMAN', rank: null, rec: [16, 5, 0, 5, 7, 4, 0], tier: 11.9, prof: ['allround', 'grappler', 'young'],
+    hid: { ambition: 15 }, potential: 14, pop: 18, money: [22 * K, 22 * K, 0, 3, 0],
+    bio: '서브미션과 타격을 겸비한 브라질 신예.', tags: ['신성', '브라질'],
+  },
+  {
+    id: 'ufc-ogden', name: 'Trey Ogden', nameKo: '트레이 오그덴', nick: 'Trey', nat: 'USA', age: 36, h: 178, r: 183,
+    style: 'WRESTLER', pers: 'VETERAN', rank: null, rec: [19, 6, 1, 3, 8, 8, 0], tier: 11.7, prof: ['wrestler', 'grappler'],
+    pop: 12, money: [20 * K, 20 * K, 0, 3, 0],
+    bio: '끈적한 그래플링으로 상대 체력을 빼는 베테랑.', tags: ['베테랑'],
+  },
+  {
+    id: 'ufc-leavitt', name: 'Jordan Leavitt', nameKo: '조던 레빗', nick: 'The Monkey King', nat: 'USA', age: 30, h: 178, r: 178,
+    style: 'BJJ_SPECIALIST', pers: 'TRASH_TALKER', rank: null, rec: [12, 3, 0, 1, 7, 4, 0], tier: 11.6, prof: ['grappler', 'wrestler'],
+    pop: 16, money: [20 * K, 20 * K, 0, 3, 0],
+    bio: '슬램과 서브미션을 섞는 괴짜 그래플러.', tags: ['쇼맨십'],
+  },
+  {
+    id: 'ufc-levy', name: 'Natan Levy', nameKo: '나탄 레비', nick: 'Natan', nat: 'ISR', age: 34, h: 178, r: 180,
+    style: 'ALL_ROUNDER', pers: 'GENTLEMAN', rank: null, rec: [9, 2, 0, 3, 3, 3, 0], tier: 11.4, prof: ['allround', 'counter'],
+    pop: 14, money: [20 * K, 20 * K, 0, 3, 0],
+    bio: '크라브마가 수련 배경의 침착한 올라운더.', tags: [],
+  },
+  {
+    id: 'ufc-motta', name: 'Nikolas Motta', nameKo: '니콜라스 모타', nick: 'Nikolas', nat: 'BRA', age: 32, h: 178, r: 180,
+    style: 'STRIKER', pers: 'GENTLEMAN', rank: null, rec: [13, 6, 0, 7, 2, 4, 0], tier: 11.3, prof: ['striker', 'kickboxer'],
+    pop: 12, money: [20 * K, 20 * K, 0, 3, 0],
+    bio: '킥이 좋은 브라질 타격가.', tags: ['브라질'],
   },
 
   // ── FA ──

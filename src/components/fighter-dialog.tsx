@@ -11,6 +11,8 @@ import { STAT_KO } from '@/engine/stats';
 import { cn } from '@/lib/utils';
 import type { Fighter, StatKey, TrainingFocus } from '@/types/game';
 import { overallRating } from '@/engine/stats';
+import { getNextAvailableWeek, REST_CONFIG, weeksIdle } from '@/engine/readiness';
+import { weekLabel, weekToDateString } from '@/game/calendar';
 import { HiddenStatList, OriginBadge, PersonalityBadge, RankChip, Stat20, StatGrid, StyleBadge, TraitBadges } from './fighter-bits';
 
 export function FighterDialog() {
@@ -97,6 +99,7 @@ export function FighterDialog() {
                 <Info label="승리 수당" value={usd(f.contract.winBonus)} />
                 <Info label="PPV 러닝개런티" value={`${f.contract.ppvSharePercent}%`} />
                 <Info label={f.status === 'FREE_AGENT' ? '서명 보너스' : '잔여 경기'} value={f.status === 'FREE_AGENT' ? usd(f.contract.signingBonus) : `${f.contract.fightsRemaining}경기`} />
+                {f.status !== 'FREE_AGENT' && f.status !== 'RETIRED' && <Readiness f={f} />}
               </div>
               {Object.keys(f.rivalries).length > 0 && (
                 <div>
@@ -122,6 +125,20 @@ export function FighterDialog() {
         </DialogContent>
       )}
     </Dialog>
+  );
+}
+
+/** 다음 출전 가능일 + 미출전 주수 */
+function Readiness({ f }: { f: Fighter }) {
+  const game = useGameStore((s) => s.game)!;
+  const next = getNextAvailableWeek(f, game.fightHistory);
+  const idle = weeksIdle(f, game.currentWeek);
+  const ready = next <= game.currentWeek;
+  return (
+    <>
+      <Info label="출전 가능" value={ready ? '지금 가능' : `${weekToDateString(game.startDate, next)} (${next - game.currentWeek}주 후)`} />
+      <Info label="마지막 경기 후" value={f.lastFightWeek === null && !f.joinedWeek ? '-' : `${idle}주${idle >= REST_CONFIG.ringRustWeeks ? ' ⚠ 장기 미출전' : ''}`} />
+    </>
   );
 }
 
@@ -151,7 +168,7 @@ function History({ fighterId }: { fighterId: string }) {
               <Badge variant={w === '승' ? 'success' : w === '패' ? 'destructive' : 'secondary'}>{w}</Badge>
               <span>vs {opp.nameKo}</span>
               <span className="text-muted-foreground">
-                {resultLabel(r)} · {e.name}
+                {resultLabel(r)} · {e.name} · {weekLabel(game, e.week)}
               </span>
             </li>
           );

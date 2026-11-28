@@ -10,7 +10,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { rankLabel, recordText, usd } from '@/game/core';
-import { SLOT_LABEL } from '@/game/eventPlanner';
+import { activeEvent, SLOT_LABEL } from '@/game/eventPlanner';
+import { weekLabel, weekLabelShort } from '@/game/calendar';
+import { TierBadge } from './event-screen';
 import { eventToday } from '@/game/weekly';
 import { resultLabel, resultTime } from '@/game/narrativeTemplates';
 import { fmtTime } from '@/engine/matchSimulator';
@@ -56,7 +58,7 @@ export function FightNightScreen() {
                   <THead>
                     <TR className="hover:bg-transparent">
                       <TH>대회</TH>
-                      <TH>주차</TH>
+                      <TH>날짜</TH>
                       <TH>메인 이벤트</TH>
                       <TH className="text-right">Hype</TH>
                       <TH className="text-right">순이익</TH>
@@ -69,8 +71,12 @@ export function FightNightScreen() {
                       const main = e.bouts.find((b) => b.order === 0)!;
                       return (
                         <TR key={e.id}>
-                          <TD className="font-medium">{e.name}</TD>
-                          <TD>{e.week}</TD>
+                          <TD className="font-medium">
+                            <span className="flex items-center gap-1.5">
+                              <TierBadge tier={e.tier} /> {e.name}
+                            </span>
+                          </TD>
+                          <TD className="text-xs text-muted-foreground">{weekLabelShort(game, e.week)}</TD>
                           <TD>
                             {game.fighters[main.fighterAId].nameKo} vs {game.fighters[main.fighterBId].nameKo}
                           </TD>
@@ -98,14 +104,14 @@ export function FightNightScreen() {
 
 function NextEventNotice({ game }: { game: GameState }) {
   const setScreen = useGameStore((s) => s.setScreen);
-  const ev = game.upcomingEvents[0];
+  const ev = activeEvent(game);
   return (
     <Card>
       <CardContent className="flex items-center gap-4 pt-4">
         <Swords className="size-8 text-muted-foreground" />
         {ev ? (
           <p className="text-sm">
-            다음 대회 <b>{ev.name}</b>은 {ev.week}주차입니다 ({ev.week - game.currentWeek}주 남음). 대회 주차가 되면 여기서 경기를 진행합니다.
+            다음 대회 <b>{ev.name}</b>은 {weekLabel(game, ev.week)}입니다 ({ev.week - game.currentWeek}주 남음). 대회 주차가 되면 여기서 경기를 진행합니다.
           </p>
         ) : (
           <p className="text-sm">예정된 대회가 없습니다.</p>
@@ -130,9 +136,27 @@ function PreFight({ game, event }: { game: GameState; event: FightEvent }) {
       <div className="text-center">
         <p className="text-xs uppercase tracking-widest text-primary">Fight Night · {venue.name}</p>
         <h1 className="mt-1 text-3xl font-black">{event.name}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">사전 흥행도 {event.hype.total}</p>
+        <p className="mt-1 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+          <TierBadge tier={event.tier} /> {weekLabel(game, event.week)} · 사전 흥행도 {event.hype.total}
+        </p>
       </div>
-      {[...event.bouts].sort((a, b) => a.order - b.order).map((b) => (
+      <h2 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">프릴림 (먼저 진행, 결과 요약)</h2>
+      <div className="grid gap-1.5 sm:grid-cols-2">
+        {[...event.bouts]
+          .filter((b) => b.slot === 'PRELIM')
+          .sort((a, b) => b.order - a.order)
+          .map((b) => (
+            <div key={b.id} className={cn('flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-xs', b.status === 'CANCELLED' && 'opacity-40')}>
+              <FighterLink f={game.fighters[b.fighterAId]} showRank />
+              <span className="font-black text-muted-foreground">VS</span>
+              <FighterLink f={game.fighters[b.fighterBId]} showRank />
+              {b.isShortNotice && <Badge variant="warning">대체</Badge>}
+              {b.status === 'CANCELLED' && <Badge variant="destructive">취소</Badge>}
+            </div>
+          ))}
+      </div>
+      <h2 className="pt-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">메인 카드</h2>
+      {[...event.bouts].filter((b) => b.slot !== 'PRELIM').sort((a, b) => a.order - b.order).map((b) => (
         <Card key={b.id} className={cn(b.status === 'CANCELLED' && 'opacity-40')}>
           <CardContent className="flex items-center gap-3 pt-4">
             <span className="w-24 text-xs font-bold text-primary">{SLOT_LABEL[b.slot]}</span>
@@ -152,7 +176,7 @@ function PreFight({ game, event }: { game: GameState; event: FightEvent }) {
         <Button size="lg" onClick={() => start(event.id)}>
           <Play /> 대회 시작
         </Button>
-        {aiOn && <p className="mt-2 text-xs text-violet-300">AI 모드: 경기마다 AI가 중계를 쓰고, 준비된 경기부터 시작합니다.</p>}
+        {aiOn && <p className="mt-2 text-xs text-violet-300">AI 모드: 메인 카드 경기마다 AI가 중계를 쓰고, 준비된 경기부터 시작합니다. 프릴림은 결과 요약으로 보여 줍니다.</p>}
       </div>
     </div>
   );
@@ -162,7 +186,9 @@ function LiveEvent({ game, event, onFinalized }: { game: GameState; event: Fight
   const finalize = useGameStore((s) => s.finalizeFightNight);
   const speed = useGameStore((s) => s.game!.settings.simulationSpeedMs);
   const setSpeed = useGameStore((s) => s.setSpeed);
-  const bouts = useMemo(() => event.bouts.filter((b) => b.result).sort((a, b) => b.order - a.order), [event.bouts]);
+  // 프릴림은 요약 리스트로 먼저 보여 주고, 재생·중계는 메인 카드 5경기 중심
+  const bouts = useMemo(() => event.bouts.filter((b) => b.result && b.slot !== 'PRELIM').sort((a, b) => b.order - a.order), [event.bouts]);
+  const prelims = useMemo(() => event.bouts.filter((b) => b.result && b.slot === 'PRELIM').sort((a, b) => b.order - a.order), [event.bouts]);
   const [boutIdx, setBoutIdx] = useState(0);
   const [logIdx, setLogIdx] = useState(0);
   const [playing, setPlaying] = useState(true);
@@ -191,8 +217,9 @@ function LiveEvent({ game, event, onFinalized }: { game: GameState; event: Fight
 
   if (!bout) {
     return (
-      <div className="text-center">
-        <p className="text-sm text-muted-foreground">진행할 경기가 없습니다 (모두 취소).</p>
+      <div className="space-y-4 text-center">
+        {prelims.length > 0 && <PrelimSummary game={game} prelims={prelims} />}
+        <p className="text-sm text-muted-foreground">진행할 메인 카드 경기가 없습니다 (모두 취소).</p>
         <Button className="mt-4" onClick={() => (finalize(event.id), onFinalized(event.id))}>
           정산하기
         </Button>
@@ -231,6 +258,8 @@ function LiveEvent({ game, event, onFinalized }: { game: GameState; event: Fight
           </Button>
         </div>
       </div>
+
+      {prelims.length > 0 && <PrelimSummary game={game} prelims={prelims} />}
 
       {!ready && <AiWait event={event} bout={bout} bouts={bouts} />}
 
@@ -286,6 +315,48 @@ function LiveEvent({ game, event, onFinalized }: { game: GameState; event: Fight
       </div>
       {done && <FightStats game={game} bout={bout} />}
     </div>
+  );
+}
+
+/** 프릴림 결과 요약: 한 줄씩, 누르면 경기 로그·통계 */
+function PrelimSummary({ game, prelims }: { game: GameState; prelims: Bout[] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const opened = prelims.find((b) => b.id === open);
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm">프릴림 결과 ({prelims.length}경기) · 눌러서 상세 로그 보기</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-1">
+        {prelims.map((b) => {
+          const r = b.result!;
+          const w = r.winnerId ? game.fighters[r.winnerId] : null;
+          const l = r.loserId ? game.fighters[r.loserId] : null;
+          return (
+            <button
+              key={b.id}
+              type="button"
+              onClick={() => setOpen(open === b.id ? null : b.id)}
+              className={cn('flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs hover:bg-muted/40', open === b.id && 'bg-muted/40')}
+            >
+              <span className="w-28 truncate font-semibold">{w ? w.nameKo : '무승부'}</span>
+              <span className="text-muted-foreground">{w ? `def. ${l?.nameKo}` : `${game.fighters[b.fighterAId].nameKo} vs ${game.fighters[b.fighterBId].nameKo}`}</span>
+              <span className="ml-auto text-muted-foreground">
+                {resultLabel(r)} · {resultTime(r)}
+              </span>
+              <Badge variant={r.qualityScore >= 80 ? 'success' : r.qualityScore <= 40 ? 'destructive' : 'secondary'}>Q {r.qualityScore}</Badge>
+              {r.isFightOfTheNight && <Badge variant="warning">FOTN</Badge>}
+            </button>
+          );
+        })}
+        {opened && (
+          <div className="space-y-3 pt-2">
+            <PlayByPlay bout={opened} shown={opened.result?.turnLogs ?? []} />
+            <FightStats game={game} bout={opened} />
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -495,7 +566,9 @@ export function EventReceipt({ game, event }: { game: GameState; event: FightEve
         </CardHeader>
         <CardContent className="text-xs">
           <p className="mb-1 font-bold">수익</p>
-          {line(`PPV (${fin.revenue.ppvBuys.toLocaleString()}건 × ${usd(event.ppvPrice)} × 50%)`, fin.revenue.ppv)}
+          {event.tier === 'FIGHT_NIGHT'
+            ? line('파이트 나이트 중계권료', fin.revenue.broadcast ?? 0)
+            : line(`PPV (${fin.revenue.ppvBuys.toLocaleString()}건 × ${usd(event.ppvPrice)} × 50%)`, fin.revenue.ppv)}
           {line(`티켓 (${fin.revenue.ticketsSold.toLocaleString()}석)`, fin.revenue.tickets)}
           {line('스폰서십', fin.revenue.sponsorship)}
           <p className="mb-1 mt-3 font-bold">지출</p>

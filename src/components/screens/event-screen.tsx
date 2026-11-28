@@ -1,8 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Brain, Loader2, Lock, Megaphone, Sparkles, Trash2, X } from 'lucide-react';
-import type { Bout, FightEvent, Fighter, GameState, MatchmakerBriefing, MediaDayResult, MediaStance } from '@/types/game';
+import { Brain, Loader2, Lock, Megaphone, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import type { Bout, EventTier, FightEvent, Fighter, GameState, MatchmakerBriefing, MediaDayResult, MediaStance } from '@/types/game';
 import { useGameStore } from '@/store/gameStore';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -11,8 +11,10 @@ import { Input, NativeSelect } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import { rankedList, rankLabel, usd } from '@/game/core';
-import { activeEvent, CARD_SIZE, hasHypePenalty, isAvailable, MAX_WEEKS_AHEAD, MIN_WEEKS_AHEAD, SLOT_LABEL, slotForOrder, validateEvent } from '@/game/eventPlanner';
-import { projectEventFinancials } from '@/engine/financeEngine';
+import { cardSize, defaultEventName, FIGHT_NIGHT_MAX_CAPACITY, hasHypePenalty, MAIN_CARD_SIZE, MAX_UPCOMING_EVENTS, unavailableReason, MAX_WEEKS_AHEAD, MIN_WEEKS_AHEAD, SLOT_LABEL, slotForOrder, validateEvent } from '@/game/eventPlanner';
+import { broadcastRevenue, projectEventFinancials, TIER_CARD } from '@/engine/financeEngine';
+import { rematchInfo } from '@/engine/matchHistory';
+import { weekLabel, weekLabelShort, weekToShortDate } from '@/game/calendar';
 import { analyzeMatchup } from '@/engine/matchSimulator';
 import { FighterLink, STYLE_KO } from '../fighter-bits';
 import { mainEventRoles, STANCE_INFO } from '@/game/narrativeTemplates';
@@ -28,25 +30,174 @@ const STATUS_KO: Record<FightEvent['status'], string> = {
 
 export function EventScreen() {
   const game = useGameStore((s) => s.game)!;
-  const event = activeEvent(game);
-  return event ? <EventPlanner game={game} event={event} /> : <CreateEvent game={game} />;
+  const selectedId = useGameStore((s) => s.selectedEventId);
+  const openEvent = useGameStore((s) => s.openEvent);
+  const [creating, setCreating] = useState(false);
+  const events = [...game.upcomingEvents].sort((a, b) => a.week - b.week);
+  const selected = creating ? null : (events.find((e) => e.id === selectedId) ?? events[0] ?? null);
+  return (
+    <div className="space-y-4">
+      <Roadmap
+        game={game}
+        events={events}
+        selectedId={selected?.id ?? null}
+        creating={creating || !events.length}
+        onSelect={(id) => {
+          setCreating(false);
+          openEvent(id);
+        }}
+        onAdd={() => setCreating(true)}
+      />
+      {selected ? <EventPlanner key={selected.id} game={game} event={selected} /> : <CreateEvent game={game} onDone={() => setCreating(false)} />}
+    </div>
+  );
 }
 
-function CreateEvent({ game }: { game: GameState }) {
+const TIER_INFO: Record<EventTier, { desc: string; badge: string }> = {
+  NUMBERED_PPV: { desc: '메인 카드 5 + 프릴림 5 = 10경기. PPV 판매 + 대형 아레나 입장권 + 스폰서십.', badge: 'bg-amber-400/20 text-amber-300' },
+  FIGHT_NIGHT: { desc: '메인 카드 5 + 프릴림 3 = 8경기. PPV 대신 평판 비례 고정 중계권료 + 중소 경기장. 유망주·언랭커 육성용.', badge: 'bg-sky-500/20 text-sky-300' },
+};
+
+export function TierBadge({ tier }: { tier: EventTier }) {
+  return <Badge className={TIER_INFO[tier ?? 'NUMBERED_PPV'].badge}>{TIER_CARD[tier ?? 'NUMBERED_PPV'].label}</Badge>;
+}
+
+/** 대회 계획표: 향후 30주 캘린더 스트립 + 등록된 대회 카드 */
+function Roadmap({
+  game,
+  events,
+  selectedId,
+  creating,
+  onSelect,
+  onAdd,
+}: {
+  game: GameState;
+  events: FightEvent[];
+  selectedId: string | null;
+  creating: boolean;
+  onSelect: (id: string) => void;
+  onAdd: () => void;
+}) {
+  const weeks = Array.from({ length: 31 }, (_, i) => game.currentWeek + i);
+  const byWeek = new Map(events.map((e) => [e.week, e]));
+  const full = events.length >= MAX_UPCOMING_EVENTS;
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="flex items-center gap-2">
+          대회 계획표
+          <span className="text-xs font-normal text-muted-foreground">
+            {events.length}/{MAX_UPCOMING_EVENTS}개 등록 · 오늘 {weekLabel(game, game.currentWeek)}
+          </span>
+          <Button size="sm" className="ml-auto" variant={creating ? 'secondary' : 'default'} disabled={full} onClick={onAdd} title={full ? `최대 ${MAX_UPCOMING_EVENTS}개까지 등록할 수 있습니다` : undefined}>
+            <Plus /> 새 대회 일정 추가
+          </Button>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div className="flex gap-0.5 overflow-x-auto pb-1">
+          {weeks.map((w) => {
+            const e = byWeek.get(w);
+            return (
+              <button
+                key={w}
+                type="button"
+                disabled={!e}
+                onClick={() => e && onSelect(e.id)}
+                title={e ? `${e.name} · ${weekLabel(game, w)}` : weekLabel(game, w)}
+                className={cn(
+                  'flex h-12 min-w-9 flex-1 flex-col items-center justify-center rounded border text-[10px] tabular',
+                  e ? (e.tier === 'FIGHT_NIGHT' ? 'border-sky-500/50 bg-sky-500/15 text-sky-200' : 'border-amber-400/50 bg-amber-400/15 text-amber-200') : 'border-transparent bg-background/40 text-muted-foreground',
+                  e && e.id === selectedId && 'ring-2 ring-primary',
+                  w === game.currentWeek && 'border-primary/60',
+                )}
+              >
+                <span>{weekToShortDate(game.startDate, w, game.currentWeek)}</span>
+                <span className="font-bold">{e ? (e.tier === 'FIGHT_NIGHT' ? 'FN' : 'PPV') : w === game.currentWeek ? '오늘' : ''}</span>
+              </button>
+            );
+          })}
+        </div>
+        {events.length > 0 && (
+          <div className="grid gap-2 md:grid-cols-3 xl:grid-cols-6">
+            {events.map((e) => {
+              const size = cardSize(e.tier);
+              const main = e.bouts.find((b) => b.order === 0);
+              return (
+                <button
+                  key={e.id}
+                  type="button"
+                  onClick={() => onSelect(e.id)}
+                  className={cn('rounded-md border p-2.5 text-left text-xs transition-colors', e.id === selectedId ? 'border-primary bg-primary/10' : 'hover:bg-muted/40')}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <TierBadge tier={e.tier} />
+                    <span className="ml-auto text-muted-foreground">D-{e.week - game.currentWeek}주</span>
+                  </div>
+                  <div className="mt-1 truncate text-sm font-semibold">{e.name}</div>
+                  <div className="text-muted-foreground">{weekLabelShort(game, e.week)}</div>
+                  <div className="mt-1 truncate">{main ? `${game.fighters[main.fighterAId]?.nameKo} vs ${game.fighters[main.fighterBId]?.nameKo}` : '메인 이벤트 미정'}</div>
+                  <div className="mt-1 flex justify-between text-muted-foreground">
+                    <span>
+                      대진 {e.bouts.length}/{size} · {STATUS_KO[e.status]}
+                    </span>
+                    <span className="tabular">Hype {e.hype.total}</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function CreateEvent({ game, onDone }: { game: GameState; onDone: () => void }) {
   const create = useGameStore((s) => s.createEvent);
+  const [tier, setTier] = useState<EventTier>('NUMBERED_PPV');
   const [venueId, setVenueId] = useState(game.venues[0].id);
-  const [week, setWeek] = useState(game.currentWeek + 3);
+  const taken = new Set(game.upcomingEvents.map((e) => e.week));
+  const weekOptions = Array.from({ length: MAX_WEEKS_AHEAD - MIN_WEEKS_AHEAD + 1 }, (_, i) => game.currentWeek + MIN_WEEKS_AHEAD + i).filter((w) => !taken.has(w));
+  const [week, setWeek] = useState(weekOptions.find((w) => w >= game.currentWeek + 3) ?? weekOptions[0]);
   const [name, setName] = useState('');
+  const venueOk = (v: GameState['venues'][number]) => v.prestigeRequired <= game.promotion.prestige && (tier !== 'FIGHT_NIGHT' || v.capacity <= FIGHT_NIGHT_MAX_CAPACITY);
+  const venue = game.venues.find((v) => v.id === venueId);
+  const canCreate = venue && venueOk(venue) && week !== undefined;
 
   return (
     <div className="max-w-4xl space-y-4">
       <div>
-        <h1 className="text-lg font-bold">새 대회 개최</h1>
-        <p className="mt-1 text-sm text-muted-foreground">대회장과 날짜를 고르면 4경기(메인 5R, 코메인·언더카드 3R) 카드를 짤 수 있습니다. 대회 1주 전까지 대진을 확정해야 합니다.</p>
+        <h1 className="text-lg font-bold">새 대회 일정 추가</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          등급·날짜·경기장을 정해 계획표에 등록합니다. 메인·코메인을 먼저 잡아 두고, 나머지 슬롯은 [경기 요청함]으로 들어오는 선수 요청을 받아 채울 수 있습니다. 대회 1주 전까지 대진을 확정해야 합니다.
+        </p>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        {(['NUMBERED_PPV', 'FIGHT_NIGHT'] as EventTier[]).map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => {
+              setTier(t);
+              if (t === 'FIGHT_NIGHT' && venue && venue.capacity > FIGHT_NIGHT_MAX_CAPACITY) setVenueId(game.venues[0].id);
+            }}
+            className={cn('rounded-lg border bg-card p-4 text-left transition-colors', tier === t ? 'border-primary bg-primary/5' : 'hover:border-muted-foreground')}
+          >
+            <div className="flex items-center gap-2">
+              <TierBadge tier={t} />
+              <span className="font-semibold">{TIER_CARD[t].size}경기</span>
+              {t === 'FIGHT_NIGHT' && <span className="ml-auto text-xs text-muted-foreground">중계권료 {usd(broadcastRevenue(game.promotion.prestige))}</span>}
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">{TIER_INFO[t].desc}</p>
+          </button>
+        ))}
       </div>
       <div className="grid gap-3 md:grid-cols-2">
         {game.venues.map((v) => {
-          const locked = v.prestigeRequired > game.promotion.prestige;
+          const lockedPrestige = v.prestigeRequired > game.promotion.prestige;
+          const tooBig = tier === 'FIGHT_NIGHT' && v.capacity > FIGHT_NIGHT_MAX_CAPACITY;
+          const locked = lockedPrestige || tooBig;
           return (
             <button
               key={v.id}
@@ -59,7 +210,7 @@ function CreateEvent({ game }: { game: GameState }) {
                 <span className="text-xs text-muted-foreground">{v.city}</span>
                 {locked && (
                   <Badge variant="outline" className="ml-auto">
-                    <Lock className="mr-1 size-3" /> 평판 {v.prestigeRequired}
+                    <Lock className="mr-1 size-3" /> {lockedPrestige ? `평판 ${v.prestigeRequired}` : '파이트 나이트 불가 (대형)'}
                   </Badge>
                 )}
               </div>
@@ -74,21 +225,34 @@ function CreateEvent({ game }: { game: GameState }) {
       </div>
       <Card>
         <CardContent className="flex flex-wrap items-end gap-3 pt-4">
-          <label className="w-40 text-xs">
-            <span className="text-muted-foreground">개최 주차</span>
+          <label className="w-56 text-xs">
+            <span className="text-muted-foreground">개최일</span>
             <NativeSelect value={week} onChange={(e) => setWeek(Number(e.target.value))} className="mt-1">
-              {Array.from({ length: MAX_WEEKS_AHEAD - MIN_WEEKS_AHEAD + 1 }, (_, i) => game.currentWeek + MIN_WEEKS_AHEAD + i).map((w) => (
+              {weekOptions.map((w) => (
                 <option key={w} value={w}>
-                  {w}주차 ({w - game.currentWeek}주 뒤)
+                  {weekLabel(game, w)} ({w - game.currentWeek}주 뒤)
                 </option>
               ))}
             </NativeSelect>
           </label>
           <label className="w-64 text-xs">
             <span className="text-muted-foreground">대회명 (비우면 자동)</span>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={`${game.promotion.shortName} ${game.promotion.eventsHeld + 1}`} className="mt-1" />
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={defaultEventName(game, tier)} className="mt-1" />
           </label>
-          <Button onClick={() => create(venueId, week, name)}>대회 만들기</Button>
+          <Button
+            disabled={!canCreate}
+            onClick={() => {
+              create(venueId, week, name, tier);
+              onDone();
+            }}
+          >
+            계획표에 등록
+          </Button>
+          {game.upcomingEvents.length > 0 && (
+            <Button variant="ghost" onClick={onDone}>
+              취소
+            </Button>
+          )}
         </CardContent>
       </Card>
     </div>
@@ -117,9 +281,10 @@ function EventPlanner({ game, event }: { game: GameState; event: FightEvent }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-lg font-bold">{event.name}</h1>
+        <TierBadge tier={event.tier} />
         <Badge variant={planning ? 'warning' : 'success'}>{STATUS_KO[event.status]}</Badge>
         <span className="text-sm text-muted-foreground">
-          {event.week}주차 (D-{event.week - game.currentWeek}) · {venue.name}, {venue.city}
+          {weekLabel(game, event.week)} (D-{event.week - game.currentWeek}주) · {venue.name}, {venue.city}
         </span>
         <div className="ml-auto flex gap-2">
           {planning && (
@@ -143,9 +308,18 @@ function EventPlanner({ game, event }: { game: GameState; event: FightEvent }) {
 
       <div className="grid gap-4 xl:grid-cols-[1fr_360px]">
         <div className="space-y-3">
-          {Array.from({ length: CARD_SIZE }, (_, order) => (
+          <h2 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">메인 카드 · {MAIN_CARD_SIZE}경기</h2>
+          {Array.from({ length: MAIN_CARD_SIZE }, (_, order) => (
             <BoutSlotCard key={order} game={game} event={event} order={order} bout={event.bouts.find((b) => b.order === order)} />
           ))}
+          <h2 className="pt-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+            프릴림 · {cardSize(event.tier) - MAIN_CARD_SIZE}경기 {planning && <span className="font-normal normal-case">(경기 요청함에서 선수 요청을 수락하면 빈 슬롯이 자동으로 채워집니다)</span>}
+          </h2>
+          <div className="grid gap-3 lg:grid-cols-2">
+            {Array.from({ length: cardSize(event.tier) - MAIN_CARD_SIZE }, (_, i) => MAIN_CARD_SIZE + i).map((order) => (
+              <BoutSlotCard key={order} game={game} event={event} order={order} bout={event.bouts.find((b) => b.order === order)} compact />
+            ))}
+          </div>
           {planning && errors.length > 0 && <p className="text-xs text-warning">{errors[0]}</p>}
           {canMedia && pickerOpen && !mediaDraft && (
             <StancePicker
@@ -200,7 +374,8 @@ function EventPlanner({ game, event }: { game: GameState; event: FightEvent }) {
                 <Row k="라이벌리" v={proj.hype.rivalry} />
                 <Row k="스타 파워" v={proj.hype.starPower} />
                 <Row k="미디어데이" v={proj.hype.mediaDay} />
-                <Row k="감점 (대체·취소)" v={-proj.hype.penalties} />
+                <Row k="선수 요청 수락" v={proj.hype.requests ?? 0} />
+                <Row k="감점 (대체·취소·재대결)" v={-proj.hype.penalties} />
               </dl>
             </CardContent>
           </Card>
@@ -212,22 +387,29 @@ function EventPlanner({ game, event }: { game: GameState; event: FightEvent }) {
             </CardHeader>
             <CardContent className="space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-2">
-                <label>
-                  <span className="text-muted-foreground">PPV 가격</span>
-                  <Input type="number" value={event.ppvPrice} onChange={(e) => setPrices(event.id, { ppvPrice: Number(e.target.value) })} className="mt-1 h-8" />
-                </label>
+                {event.tier === 'FIGHT_NIGHT' ? (
+                  <div>
+                    <span className="text-muted-foreground">중계권료 (고정)</span>
+                    <div className="mt-1 flex h-8 items-center rounded-md border px-2 tabular">{usd(proj.revenue.broadcast ?? 0)}</div>
+                  </div>
+                ) : (
+                  <label>
+                    <span className="text-muted-foreground">PPV 가격</span>
+                    <Input type="number" value={event.ppvPrice} onChange={(e) => setPrices(event.id, { ppvPrice: Number(e.target.value) })} className="mt-1 h-8" />
+                  </label>
+                )}
                 <label>
                   <span className="text-muted-foreground">티켓 평균가</span>
                   <Input type="number" value={event.ticketPrice} onChange={(e) => setPrices(event.id, { ticketPrice: Number(e.target.value) })} className="mt-1 h-8" />
                 </label>
               </div>
               <dl className="space-y-1">
-                <Money k={`PPV ${proj.revenue.ppvBuys.toLocaleString()}건`} v={proj.revenue.ppv} />
+                {event.tier === 'FIGHT_NIGHT' ? <Money k="중계권료 (평판 비례)" v={proj.revenue.broadcast ?? 0} /> : <Money k={`PPV ${proj.revenue.ppvBuys.toLocaleString()}건`} v={proj.revenue.ppv} />}
                 <Money k={`티켓 ${proj.revenue.ticketsSold.toLocaleString()}/${venue.capacity.toLocaleString()}석`} v={proj.revenue.tickets} />
                 <Money k="스폰서십" v={proj.revenue.sponsorship} />
                 <Money k="파이트머니" v={-proj.expenses.fightPurses} />
                 <Money k="승리 수당 (예상)" v={-proj.expenses.winBonuses} />
-                <Money k="PPV 러닝개런티" v={-proj.expenses.ppvRoyalties} />
+                {event.tier !== 'FIGHT_NIGHT' && <Money k="PPV 러닝개런티" v={-proj.expenses.ppvRoyalties} />}
                 <Money k="보너스 (예상)" v={-proj.expenses.performanceBonuses} />
                 <Money k="대관료" v={-proj.expenses.venueRental} />
                 <Money k="운영·중계비" v={-proj.expenses.production} />
@@ -266,11 +448,25 @@ function Money({ k, v }: { k: string; v: number }) {
   );
 }
 
+/** 출전할 수 없는 선수 (회복/캠프·부상·다른 대회) */
+function BlockedOptions({ list }: { list: { f: Fighter; why: string | null }[] }) {
+  if (!list.length) return null;
+  return (
+    <optgroup label="출전 불가">
+      {list.map(({ f, why }) => (
+        <option key={f.id} value={f.id} disabled>
+          {rankLabel(f.rank)} {f.nameKo} · {why}
+        </option>
+      ))}
+    </optgroup>
+  );
+}
+
 function fighterOption(f: Fighter) {
   return `${rankLabel(f.rank)}  ${f.nameKo} · ${STYLE_KO[f.style]} · 인기 ${f.popularity}`;
 }
 
-function BoutSlotCard({ game, event, order, bout }: { game: GameState; event: FightEvent; order: number; bout?: Bout }) {
+function BoutSlotCard({ game, event, order, bout, compact = false }: { game: GameState; event: FightEvent; order: number; bout?: Bout; compact?: boolean }) {
   const setBout = useGameStore((s) => s.setBout);
   const clearBout = useGameStore((s) => s.clearBout);
   const [a, setA] = useState(bout?.fighterAId ?? '');
@@ -278,8 +474,12 @@ function BoutSlotCard({ game, event, order, bout }: { game: GameState; event: Fi
   const [briefing, setBriefing] = useState<MatchmakerBriefing | null>(null);
   const slot = slotForOrder(order);
   const planning = event.status === 'PLANNING';
-  const roster = rankedList(game);
-  const options = roster.filter((f) => isAvailable(game, event, f.id, order) && (slot === 'MAIN_EVENT' || f.rank !== 0));
+  const roster = rankedList(game).filter((f) => slot === 'MAIN_EVENT' || f.rank !== 0);
+  // 출전 가능한 선수 먼저, 회복/캠프 중·다른 대회 배정 선수는 이유와 함께 비활성 표시
+  const withReason = planning ? roster.map((f) => ({ f, why: unavailableReason(game, event, f.id, order) })) : [];
+  const options = withReason.filter((x) => !x.why).map((x) => x.f);
+  const blocked = withReason.filter((x) => x.why && x.why !== '이 대회에 배정됨');
+  const rematch = bout && bout.status !== 'COMPLETED' ? rematchInfo(game.fightHistory, bout.fighterAId, bout.fighterBId, event.week) : null;
   const fa = bout ? game.fighters[bout.fighterAId] : null;
   const fb = bout ? game.fighters[bout.fighterBId] : null;
   const incident = bout && event.incidents.find((i) => i.boutId === bout.id);
@@ -301,6 +501,12 @@ function BoutSlotCard({ game, event, order, bout }: { game: GameState; event: Fi
           {bout?.isShortNotice && <Badge variant="warning">긴급 대체</Badge>}
           {bout?.status === 'CANCELLED' && <Badge variant="destructive">취소됨</Badge>}
           {incident && incident.resolution === 'PENDING' && <Badge variant="destructive">돌발 상황: 받은편지함 확인</Badge>}
+          {bout?.requestBonus ? <Badge variant="info">선수 요청 +{bout.requestBonus}</Badge> : null}
+          {rematch && (
+            <Badge variant={rematch.penalty ? 'destructive' : 'secondary'} title={rematch.warning}>
+              {rematch.penalty ? `재대결 피로도 Hype -${rematch.penalty}` : '재대결 (명분 있음)'}
+            </Badge>
+          )}
           {bout && <span className="ml-auto text-xs text-muted-foreground">경기 Hype {bout.baseHype}</span>}
         </div>
 
@@ -313,6 +519,8 @@ function BoutSlotCard({ game, event, order, bout }: { game: GameState; event: Fi
                   {fighterOption(f)}
                 </option>
               ))}
+              {a && !options.some((f) => f.id === a) && game.fighters[a] && <option value={a}>{fighterOption(game.fighters[a])}</option>}
+              <BlockedOptions list={blocked} />
             </NativeSelect>
             <span className="text-sm font-black text-muted-foreground">VS</span>
             <NativeSelect value={b} onChange={(e) => pick(a, e.target.value)}>
@@ -322,6 +530,8 @@ function BoutSlotCard({ game, event, order, bout }: { game: GameState; event: Fi
                   {fighterOption(f)}
                 </option>
               ))}
+              {b && !options.some((f) => f.id === b) && game.fighters[b] && <option value={b}>{fighterOption(game.fighters[b])}</option>}
+              <BlockedOptions list={blocked} />
             </NativeSelect>
             <Button variant="ghost" size="icon" disabled={!bout} onClick={() => (clearBout(event.id, order), setA(''), setB(''), setBriefing(null))}>
               <X />
@@ -344,7 +554,7 @@ function BoutSlotCard({ game, event, order, bout }: { game: GameState; event: Fi
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setBriefing(analyzeMatchup(fa, fb, bout!.rounds, { samples: 150, seed: game.rngSeed ^ game.currentWeek }))}
+                onClick={() => setBriefing(analyzeMatchup(fa, fb, bout!.rounds, { samples: compact ? 80 : 150, seed: game.rngSeed ^ game.currentWeek, history: game.fightHistory, week: event.week }))}
               >
                 <Brain /> 매치메이커 분석
               </Button>
@@ -402,7 +612,7 @@ function StancePicker({
   const roles = mainEventRoles(event.bouts, game.fighters);
   const penalty = hasHypePenalty(event);
   const villains = event.bouts
-    .filter((b) => b.status !== 'CANCELLED' && b.slot !== 'UNDERCARD')
+    .filter((b) => b.status !== 'CANCELLED' && (b.slot === 'MAIN_EVENT' || b.slot === 'CO_MAIN_EVENT'))
     .flatMap((b) => [game.fighters[b.fighterAId], game.fighters[b.fighterBId]])
     .filter((f) => f?.personality === 'VILLAIN');
   const note: Partial<Record<MediaStance, string>> = {

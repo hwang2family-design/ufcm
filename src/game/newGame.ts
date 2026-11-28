@@ -2,6 +2,12 @@ import type { GameSettings, GameState, RosterFile } from '../types/game';
 import { loadDefaultRoster } from '../data/roster';
 import { DEFAULT_VENUES } from '../data/venues';
 import { SAVE_VERSION, pushInbox, usd } from './core';
+import { DEFAULT_START_DATE } from './calendar';
+import { createRng, deriveSeed } from '../engine/rng';
+import { generateProspect } from './contenders';
+
+/** 풀 카드 운영에 필요한 최소 소속 선수 수 (모자라면 육성 선수 생성) */
+export const MIN_SIGNED_FIGHTERS = 40;
 
 /** 시작 조건 (밸런스 조정 지점) */
 export const START_CONFIG = {
@@ -21,8 +27,14 @@ export const DEFAULT_SETTINGS: GameSettings = {
 /** 새 게임 생성. roster를 넘기면 커스텀 모드 로스터로 시작 */
 export function createNewGame(seed: number = Date.now() % 2147483647, roster: RosterFile = loadDefaultRoster()): GameState {
   const fighters = Object.fromEntries(roster.fighters.map((f) => [f.id, structuredClone(f)]));
+  // 소속 선수의 직전 경기를 게임 시작 전 2~18주 사이로 분산: 일부는 바로, 일부는 몇 주 뒤 순차 복귀
+  const rng = createRng(deriveSeed(seed, 'last-fight'));
+  for (const f of Object.values(fighters)) {
+    if (f.status !== 'FREE_AGENT' && f.status !== 'RETIRED' && f.lastFightWeek === null) f.lastFightWeek = rng.int(-18, -2);
+  }
   const s: GameState = {
     saveVersion: SAVE_VERSION,
+    startDate: DEFAULT_START_DATE,
     currentWeek: 1,
     promotion: {
       name: roster.organization.name,
@@ -42,6 +54,7 @@ export function createNewGame(seed: number = Date.now() % 2147483647, roster: Ro
     upcomingEvents: [],
     pastEvents: [],
     fightHistory: [],
+    boutRequests: [],
     inbox: [],
     ledger: [],
     rankingChanges: [],
@@ -51,6 +64,17 @@ export function createNewGame(seed: number = Date.now() % 2147483647, roster: Ro
     gameOver: null,
   };
 
+  // 8~10경기 풀 카드를 돌릴 수 있도록, 소속 선수가 적은 로스터(가상 20명 등)는 육성 선수로 채움
+  const signed = Object.values(s.fighters).filter((f) => f.status !== 'FREE_AGENT' && f.status !== 'RETIRED').length;
+  for (let i = signed; i < MIN_SIGNED_FIGHTERS; i++) {
+    const p = generateProspect(s, rng);
+    p.status = 'ACTIVE';
+    p.scouting = { ...p.scouting, isScouted: true };
+    p.lastFightWeek = rng.int(-18, -2);
+    p.bio = `${s.promotion.shortName} 육성 선수. ${p.bio.split('. ').slice(1).join('. ')}`;
+    s.fighters[p.id] = p;
+  }
+
   pushInbox(s, {
     category: 'SYSTEM',
     sender: `${s.promotion.shortName} 이사회`,
@@ -59,7 +83,8 @@ export function createNewGame(seed: number = Date.now() % 2147483647, roster: Ro
     body:
       `${s.promotion.name}의 운영을 맡게 되셨습니다. 운영 자금은 ${usd(s.promotion.funds)}, 단체 평판은 ${s.promotion.prestige}입니다.\n\n` +
       '목표는 파산하지 않고 평판 100과 OTT 독점 중계권 계약을 따내는 것입니다.\n' +
-      '[대회 편성] 메뉴에서 첫 대회를 잡아 보세요. 대진을 확정하고 미디어데이로 분위기를 띄운 뒤, 대회 주차가 되면 [파이트 나이트]에서 경기를 진행합니다.',
+      '[대회 편성] 메뉴의 계획표에 넘버링 PPV(10경기)나 파이트 나이트(8경기)를 미리 등록해 보세요. 메인·코메인을 먼저 잡고, 나머지 슬롯은 [경기 요청함]으로 들어오는 선수 요청으로 채울 수 있습니다.\n' +
+      '선수는 경기 후 9~16주의 회복·캠프 기간이 필요하고, 24주 넘게 못 뛰면 불만이 쌓입니다.',
     relatedFighterIds: [],
   });
   pushInbox(s, {

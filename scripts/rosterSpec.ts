@@ -102,5 +102,5 @@ export const RIVALRY_CHECKS: Record<string, [string, string, number][]> = {
 };
 
 export const ROSTER_SPEC_CHECKS: Record<string, { total: number; freeAgents: number; fighters: Record<string, FighterSpec> }> = {
-  'ufc-lw': { total: 55, freeAgents: 5, fighters: UFC_LW },
+  'ufc-lw': { total: 70, freeAgents: 5, fighters: UFC_LW },
 };

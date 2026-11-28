@@ -1,5 +1,6 @@
 'use client';
 
+import { weekLabel, weekLabelShort } from '@/game/calendar';
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import type { InboxCategory } from '@/types/game';
@@ -71,10 +72,10 @@ export function InboxScreen() {
                   {!m.isRead && <span className="size-2 rounded-full bg-primary" />}
                   <Badge variant={c.variant}>{c.label}</Badge>
                   {m.priority === 'URGENT' && <AlertTriangle className="size-3.5 text-warning" />}
-                  <span className="ml-auto text-[11px] text-muted-foreground">{m.week}주차</span>
+                  <span className="ml-auto text-[11px] text-muted-foreground">{weekLabelShort(game, m.week)}</span>
                 </div>
                 <div className={cn('line-clamp-2 text-sm', !m.isRead ? 'font-semibold' : 'text-muted-foreground')}>{m.title}</div>
-                {needsAction ? <span className="text-[11px] font-semibold text-warning">결정 필요{m.expiresWeek ? ` · ${m.expiresWeek}주차까지` : ''}</span> : null}
+                {needsAction ? <span className="text-[11px] font-semibold text-warning">결정 필요{m.expiresWeek ? ` · ${weekLabelShort(game, m.expiresWeek)}까지` : ''}</span> : null}
               </button>
             );
           })}
@@ -88,7 +89,7 @@ export function InboxScreen() {
               <div className="flex items-center gap-2">
                 <Badge variant={CATEGORY[msg.category].variant}>{CATEGORY[msg.category].label}</Badge>
                 <span className="text-xs text-muted-foreground">
-                  {msg.sender} · {msg.week}주차
+                  {msg.sender} · {weekLabel(game, msg.week)}
                 </span>
               </div>
               <h2 className="mt-2 text-xl font-bold">{msg.title}</h2>

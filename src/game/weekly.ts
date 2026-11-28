@@ -9,6 +9,11 @@ import { recalcEvent } from './eventPlanner';
 import { expireInbox } from './inbox';
 import { startPendingNegotiations } from './contracts';
 import { seasonCycle } from './contenders';
+import { generateBoutRequests } from './boutRequests';
+import { bookedElsewhere } from './eventPlanner';
+import { canTakeShortNotice, REST_CONFIG, weeksIdle } from '../engine/readiness';
+import { pickCalloutTarget } from '../engine/matchHistory';
+import { weekLabelShort } from './calendar';
 
 /** 훈련 캠프 리포트 주기 (주) */
 export const TRAINING_REPORT_WEEKS = 4;
@@ -77,6 +82,12 @@ export function advanceWeek(state: GameState): GameState {
   // 5-2. 12주마다 시즌 순환: 컨텐더 시리즈 유망주 충원 + 노장 은퇴
   seasonCycle(s);
 
+  // 5-3. 장기 미출전(Ring Rust): 24주 이상 못 뛴 선수 사기 하락 + 출전 요구
+  ringRust(s);
+
+  // 5-4. 선수 경기 요청: 계획표의 편성 중 대회에 2~4건
+  generateBoutRequests(s);
+
   // 6. 기한 지난 결정
   expireInbox(s);
 
@@ -126,8 +137,9 @@ function rollIncidents(s: GameState, ev: FightEvent) {
         f.status = 'INJURED';
         f.injury = { description: incident.description, weeksOut: recoveryWeeks(rng.int(3, 8), f), sinceWeek: s.currentWeek };
         const myRank = f.rank ?? 20;
+        // 긴급 대체: 마지막 경기 후 3주 이상 지난 선수 (정규 회복 기간 전이라도 Short Notice로 가능), 다른 대회 미배정
         const candidates = signedFighters(s)
-          .filter((x) => x.status === 'ACTIVE' && !inCard.has(x.id))
+          .filter((x) => x.status === 'ACTIVE' && !inCard.has(x.id) && x.rank !== 0 && canTakeShortNotice(x, ev.week) && !bookedElsewhere(s, ev.id, x.id))
           .sort((a, b) => Math.abs((a.rank ?? 20) - myRank) - Math.abs((b.rank ?? 20) - myRank))
           .slice(0, 3);
         choices = candidates.map((c) => ({
@@ -218,19 +230,20 @@ function randomEvents(s: GameState) {
   const rng = weekRng(s, 'random');
   const roster = signedFighters(s).filter((f) => f.status === 'ACTIVE');
 
-  // 콜아웃
+  // 콜아웃: 이미 싸운 상대는 제외 (① 1~4계단 위 미대결 랭커 ② 미대결 영입 스타 ③ 미대결 라이벌)
   const talkers = roster.filter((f) => (f.personality === 'TRASH_TALKER' || f.personality === 'VILLAIN') && f.rank !== null);
   if (talkers.length && rng.chance(0.25)) {
     const caller = rng.pick(talkers);
-    const targets = roster.filter((f) => f.id !== caller.id && f.rank !== null && f.rank < (caller.rank ?? 16) && f.rank >= Math.max(0, (caller.rank ?? 16) - 5));
-    if (targets.length) {
-      const target = rng.pick(targets);
+    const pick = pickCalloutTarget(caller, s.fighters, s.fightHistory);
+    if (pick) {
+      const target = pick.target;
+      const why = pick.reason === 'RANK_UP' ? '나를 피하고 있다' : pick.reason === 'OUTSIDE_STAR' ? '밖에서 온 스타라고 대접받는데, 진짜 실력은 내가 확인해 주지' : '우리 사이엔 정리할 게 남았다';
       pushInbox(s, {
         category: 'CALLOUT',
         sender: 'SNS 모니터링',
         priority: 'NORMAL',
         title: `${caller.nameKo}, ${target.nameKo}에게 공개 도발`,
-        body: `${caller.nameKo}(${rankLabel(caller.rank)})가 SNS에 "${target.nameKo}는 나를 피하고 있다. 대표님, 이 경기 잡아주세요"라고 올렸습니다. 조회수가 폭발하고 있습니다.`,
+        body: `${caller.nameKo}(${rankLabel(caller.rank)})가 SNS에 "${target.nameKo}, ${why}. 대표님, 이 경기 잡아주세요"라고 올렸습니다. 두 선수는 아직 맞붙은 적이 없어 팬들의 기대가 큽니다.`,
         relatedFighterIds: [caller.id, target.id],
         expiresWeek: s.currentWeek + 2,
         choices: [
@@ -286,5 +299,34 @@ function randomEvents(s: GameState) {
         ],
       });
     }
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// 장기 미출전 (Ring Rust)
+// ─────────────────────────────────────────────────────────────
+
+/** 다음 대회에 잡혀 있지 않은 채 24주 이상 쉰 선수: 매주 사기 -1, 24주째와 이후 8주마다 출전 요구 메일 */
+function ringRust(s: GameState) {
+  const limit = REST_CONFIG.ringRustWeeks;
+  for (const f of signedFighters(s)) {
+    if (f.status !== 'ACTIVE') continue;
+    const idle = weeksIdle(f, s.currentWeek);
+    if (idle < limit || bookedElsewhere(s, '', f.id)) continue;
+    f.morale = Math.max(0, f.morale - 1);
+    if ((idle - limit) % 8 !== 0) continue;
+    const next = s.upcomingEvents.filter((e) => e.status === 'PLANNING').sort((a, b) => a.week - b.week)[0];
+    pushInbox(s, {
+      category: 'AGENT_DEMAND',
+      sender: `${f.nameKo} 측 에이전트`,
+      priority: idle >= limit + 16 ? 'URGENT' : 'NORMAL',
+      title: `${f.nameKo}: "${idle}주째 경기가 없습니다" 출전 요구`,
+      body:
+        `${f.nameKo}(${rankLabel(f.rank)}, 사기 ${Math.round(f.morale)})가 ${idle}주째 경기를 뛰지 못해 불만이 큽니다. 경기 감각(링 러스트)도 걱정됩니다.\n` +
+        (next ? `가장 가까운 편성 중 대회는 ${next.name} (${weekLabelShort(s, next.week)})입니다. 대진에 넣으면 불만이 풀립니다.` : '계획표에 새 대회를 등록하고 출전시켜 주세요.') +
+        '\n대진이 잡힐 때까지 매주 사기가 조금씩 떨어집니다.',
+      relatedFighterIds: [f.id],
+      ...(next ? { relatedEventId: next.id } : {}),
+    });
   }
 }

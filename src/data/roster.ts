@@ -109,13 +109,13 @@ export const BUILTIN_ROSTERS: BuiltinRoster[] = [
   {
     id: 'ufc-lw',
     name: 'UFC 라이트급 (2026년 11월)',
-    description: '실제 선수 55명 · 챔피언 저스틴 게이치 · FA 5명',
+    description: '실제 선수 70명 (현역 65 · FA 5) · 챔피언 저스틴 게이치',
     load: () => parseRoster(ufcRosterJson as unknown),
   },
   {
     id: 'ufa-fictional',
     name: 'UFA 가상 라이트급',
-    description: '가상의 선수 20명',
+    description: '가상의 선수 20명 + 육성 선수 (소속 40명까지 자동 보충)',
     load: () => parseRoster(fictionalRosterJson as unknown),
   },
 ];

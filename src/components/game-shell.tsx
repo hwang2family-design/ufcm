@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { CalendarDays, ChevronRight, Download, Inbox, RotateCcw, Search, Sparkles, Swords, Upload, Users } from 'lucide-react';
+import { CalendarDays, ChevronRight, Download, HandMetal, Inbox, RotateCcw, Search, Sparkles, Swords, Upload, Users } from 'lucide-react';
 import { useGameStore, type Screen } from '@/store/gameStore';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -16,12 +16,15 @@ import { BUILTIN_ROSTERS } from '@/data/roster';
 import { ScoutingScreen } from './screens/scouting-screen';
 import { EventScreen } from './screens/event-screen';
 import { FightNightScreen } from './screens/fight-night-screen';
+import { RequestsScreen } from './screens/requests-screen';
+import { weekToDateString } from '@/game/calendar';
 
 const MENU: Array<{ id: Screen; label: string; icon: typeof Inbox }> = [
   { id: 'inbox', label: '받은편지함', icon: Inbox },
   { id: 'roster', label: '로스터 & 랭킹', icon: Users },
   { id: 'scouting', label: 'FA 스카우팅', icon: Search },
   { id: 'event', label: '대회 편성 & 미디어', icon: CalendarDays },
+  { id: 'requests', label: '경기 요청함', icon: HandMetal },
   { id: 'fightNight', label: '파이트 나이트', icon: Swords },
 ];
 
@@ -66,6 +69,8 @@ function CurrentScreen() {
       return <ScoutingScreen />;
     case 'event':
       return <EventScreen />;
+    case 'requests':
+      return <RequestsScreen />;
     case 'fightNight':
       return <FightNightScreen />;
   }
@@ -88,7 +93,7 @@ function TopBar() {
           <div className="text-[11px] text-muted-foreground">라이트급 프로토타입</div>
         </div>
       </div>
-      <Stat label="현재 주차" value={`${game.currentWeek}주차`} />
+      <Stat label="오늘" value={`${weekToDateString(game.startDate, game.currentWeek)} · ${game.currentWeek}주차`} />
       <Stat label="보유 자금" value={usd(p.funds)} className={p.funds < 1_000_000 ? 'text-destructive' : ''} />
       <div className="w-36">
         <div className="flex justify-between text-[11px] text-muted-foreground">
@@ -107,7 +112,7 @@ function TopBar() {
       {ev && (
         <Stat
           label="다음 대회"
-          value={ev.week === game.currentWeek ? '오늘!' : `${ev.name} · D-${ev.week - game.currentWeek}주`}
+          value={ev.week === game.currentWeek ? `${ev.name} · 오늘!` : `${ev.name} · ${weekToDateString(game.startDate, ev.week).slice(6)} (D-${ev.week - game.currentWeek}주)`}
           className={ev.week === game.currentWeek ? 'text-primary' : ''}
         />
       )}
@@ -185,6 +190,7 @@ function Sidebar() {
   const setScreen = useGameStore((s) => s.setScreen);
   const unread = game.inbox.filter((m) => !m.isRead).length;
   const pending = game.inbox.filter((m) => m.choices?.length && !m.resolvedChoiceId).length;
+  const requests = (game.boutRequests ?? []).filter((r) => r.status === 'PENDING').length;
 
   return (
     <nav className="flex w-56 shrink-0 flex-col border-r bg-card/50 p-2">
@@ -201,6 +207,7 @@ function Sidebar() {
           <span className="flex-1 text-left">{m.label}</span>
           {m.id === 'inbox' && unread > 0 && <span className="rounded-full bg-primary px-1.5 text-[11px] font-bold text-white">{unread}</span>}
           {m.id === 'inbox' && pending > 0 && unread === 0 && <span className="rounded-full bg-warning px-1.5 text-[11px] font-bold text-black">{pending}</span>}
+          {m.id === 'requests' && requests > 0 && <span className="rounded-full bg-warning px-1.5 text-[11px] font-bold text-black">{requests}</span>}
         </button>
       ))}
       <SaveMenu />

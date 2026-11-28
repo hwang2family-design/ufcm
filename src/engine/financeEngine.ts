@@ -10,6 +10,7 @@
 import type {
   Bout,
   BoutSlot,
+  EventTier,
   EventExpenses,
   EventFinancials,
   EventRevenue,
@@ -50,13 +51,35 @@ export const FINANCE_CONFIG = {
   performanceBonus: 50_000,
   shortNoticeHypePenalty: 6,
   cancelledHypePenalty: 8,
+  /** 파이트 나이트 고정 중계권료: 평판 0 → $600,000, 평판 100 → $1,500,000 */
+  broadcastMin: 600_000,
+  broadcastMax: 1_500_000,
 } as const;
 
-export const SLOT_WEIGHT: Record<BoutSlot, number> = {
-  MAIN_EVENT: 0.5,
-  CO_MAIN_EVENT: 0.25,
-  UNDERCARD: 0.125,
+/** 대회 등급별 경기 수: 메인 카드 5 + 프릴림 (PPV 5 / 파이트 나이트 3) */
+export const TIER_CARD: Record<EventTier, { size: number; prelims: number; label: string }> = {
+  NUMBERED_PPV: { size: 10, prelims: 5, label: '넘버링 PPV' },
+  FIGHT_NIGHT: { size: 8, prelims: 3, label: '파이트 나이트' },
 };
+
+/** Hype 슬롯 비중 (카드 전체 합 = 1.0): 메인 35%, 코메인 20%, 메인카드 3경기 30%, 프릴림 전체 15% */
+export const SLOT_WEIGHT: Record<BoutSlot, number> = {
+  MAIN_EVENT: 0.35,
+  CO_MAIN_EVENT: 0.2,
+  MAIN_CARD: 0.1,
+  PRELIM: 0.15, // 프릴림 전체 합 → 경기당 = 0.15 / 프릴림 수
+};
+
+export function slotWeight(slot: BoutSlot, tier: EventTier = 'NUMBERED_PPV'): number {
+  return slot === 'PRELIM' ? SLOT_WEIGHT.PRELIM / TIER_CARD[tier].prelims : SLOT_WEIGHT[slot];
+}
+
+/** 슬롯별 대진 변경 페널티 배율 */
+const SLOT_PENALTY: Record<BoutSlot, number> = { MAIN_EVENT: 2, CO_MAIN_EVENT: 1, MAIN_CARD: 0.75, PRELIM: 0.4 };
+
+/** 파이트 나이트 고정 중계권료 (평판 비례) */
+export const broadcastRevenue = (prestige: number) =>
+  Math.round(FINANCE_CONFIG.broadcastMin + (FINANCE_CONFIG.broadcastMax - FINANCE_CONFIG.broadcastMin) * (clamp(prestige, 0, 100) / 100));
 
 const isFinish = (method: string) => method === 'KO_TKO' || method === 'SUBMISSION';
 const isDebut = (f: Fighter) => f.record.wins + f.record.losses + f.record.draws === 0;
@@ -100,20 +123,26 @@ export function calculateBoutHype(a: Fighter, b: Fighter, bout: Pick<Bout, 'isTi
   return { matchup, rivalry, starPower, total };
 }
 
-/** 대회 전체 사전 흥행도. 메인 50%, 코메인 25%, 언더카드 12.5%씩 반영 */
-export function calculateEventHype(event: Pick<FightEvent, 'bouts' | 'mediaDay'>, fighters: Record<ID, Fighter>): HypeBreakdown {
+/**
+ * 대회 전체 사전 흥행도. 슬롯 비중(메인 35%, 코메인 20%, 메인카드 각 10%, 프릴림 합 15%)으로 경기 Hype를 합산.
+ * 선수 요청 수락 보너스(+4/경기), 최근 50주 재대결 피로도(-18/경기, bout.rematchPenalty)도 반영
+ */
+export function calculateEventHype(event: Pick<FightEvent, 'bouts' | 'mediaDay'> & { tier?: EventTier }, fighters: Record<ID, Fighter>): HypeBreakdown {
   let matchups = 0;
   let rivalry = 0;
   let starPower = 0;
   let penalties = 0;
+  let requests = 0;
+  const tier = event.tier ?? 'NUMBERED_PPV';
 
   for (const bout of event.bouts) {
-    const w = SLOT_WEIGHT[bout.slot];
-    const headliner = bout.slot === 'MAIN_EVENT' ? 2.5 : 1;
+    const w = slotWeight(bout.slot, tier);
     if (bout.status === 'CANCELLED') {
-      penalties += FINANCE_CONFIG.cancelledHypePenalty * headliner;
+      penalties += FINANCE_CONFIG.cancelledHypePenalty * (bout.slot === 'MAIN_EVENT' ? 2.5 : SLOT_PENALTY[bout.slot]);
       continue;
     }
+    requests += bout.requestBonus ?? 0;
+    penalties += bout.rematchPenalty ?? 0;
     const a = fighters[bout.fighterAId];
     const b = fighters[bout.fighterBId];
     if (!a || !b) continue;
@@ -121,15 +150,15 @@ export function calculateEventHype(event: Pick<FightEvent, 'bouts' | 'mediaDay'>
     matchups += h.matchup * w;
     rivalry += h.rivalry * w;
     starPower += h.starPower * w;
-    if (bout.isShortNotice) penalties += FINANCE_CONFIG.shortNoticeHypePenalty * (bout.slot === 'MAIN_EVENT' ? 2 : 1);
+    if (bout.isShortNotice) penalties += FINANCE_CONFIG.shortNoticeHypePenalty * SLOT_PENALTY[bout.slot];
   }
 
   const mediaDay = event.mediaDay?.hypeBonus ?? 0;
   // 미디어데이 '여론 진화' 스탠스: 부상·대체 선수로 인한 페널티를 절반 복구
   if (event.mediaDay?.stance === 'DAMAGE_CONTROL') penalties /= 2;
-  const total = clamp(Math.round(matchups + rivalry + starPower + mediaDay - penalties), 0, 100);
+  const total = clamp(Math.round(matchups + rivalry + starPower + mediaDay + requests - penalties), 0, 100);
   const r = (v: number) => Math.round(v * 10) / 10;
-  return { matchups: r(matchups), rivalry: r(rivalry), starPower: r(starPower), mediaDay, penalties: r(penalties), total };
+  return { matchups: r(matchups), rivalry: r(rivalry), starPower: r(starPower), mediaDay, requests, penalties: r(penalties), total };
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -168,10 +197,13 @@ export function calculateRevenue(
   venue: Venue,
   ppvPrice: Money,
   ticketPrice: Money,
+  tier: EventTier = 'NUMBERED_PPV',
 ): EventRevenue {
-  const ppvBuys = estimatePpvBuys(hype, promotion.prestige, ppvPrice);
+  // 파이트 나이트: PPV 대신 평판 비례 고정 중계권료
+  const ppvBuys = tier === 'FIGHT_NIGHT' ? 0 : estimatePpvBuys(hype, promotion.prestige, ppvPrice);
   const ticketsSold = estimateTicketSales(venue, hype, promotion.prestige, ticketPrice);
   return {
+    broadcast: tier === 'FIGHT_NIGHT' ? broadcastRevenue(promotion.prestige) : 0,
     ppvBuys,
     ppv: Math.round(ppvBuys * ppvPrice * FINANCE_CONFIG.ppvNetShare),
     ticketsSold,
@@ -199,8 +231,11 @@ export interface EventProjection {
   breakEvenHype: number | null;
 }
 
+/** 수익 합계 (중계권 + PPV + 티켓 + 스폰서) */
+export const revenueTotal = (r: EventRevenue) => (r.broadcast ?? 0) + r.ppv + r.tickets + r.sponsorship;
+
 export function projectEventFinancials(
-  event: Pick<FightEvent, 'bouts' | 'mediaDay' | 'ppvPrice' | 'ticketPrice'>,
+  event: Pick<FightEvent, 'bouts' | 'mediaDay' | 'ppvPrice' | 'ticketPrice'> & { tier?: EventTier },
   fighters: Record<ID, Fighter>,
   venue: Venue,
   promotion: Pick<Promotion, 'sponsors' | 'prestige'>,
@@ -209,7 +244,7 @@ export function projectEventFinancials(
   const active = event.bouts.filter((b) => b.status !== 'CANCELLED');
 
   const fixed = (h: number) => {
-    const revenue = calculateRevenue(h, promotion, venue, event.ppvPrice, event.ticketPrice);
+    const revenue = calculateRevenue(h, promotion, venue, event.ppvPrice, event.ticketPrice, event.tier);
     let fightPurses = 0;
     let winBonuses = 0;
     let ppvRoyalties = 0;
@@ -230,7 +265,7 @@ export function projectEventFinancials(
       venueRental: venue.rentalCost,
       production: productionCost(promotion.prestige),
     };
-    const totalRevenue = revenue.ppv + revenue.tickets + revenue.sponsorship;
+    const totalRevenue = revenueTotal(revenue);
     const totalExpenses = Object.values(expenses).reduce((s, v) => s + v, 0);
     return { revenue, expenses, totalRevenue, totalExpenses, net: totalRevenue - totalExpenses };
   };
@@ -272,7 +307,8 @@ export function settleEvent(
   promotion: Pick<Promotion, 'sponsors' | 'prestige'>,
 ): EventFinancials {
   const hype = event.hype.total;
-  const revenue = calculateRevenue(hype, promotion, venue, event.ppvPrice, event.ticketPrice);
+  const tier = event.tier ?? 'NUMBERED_PPV';
+  const revenue = calculateRevenue(hype, promotion, venue, event.ppvPrice, event.ticketPrice, tier);
   const payouts: FighterPayout[] = [];
   const notes: string[] = [];
 
@@ -311,13 +347,13 @@ export function settleEvent(
     production: productionCost(promotion.prestige),
   };
 
-  const totalRevenue = revenue.ppv + revenue.tickets + revenue.sponsorship;
+  const totalRevenue = revenueTotal(revenue);
   const totalExpenses = Object.values(expenses).reduce((s, v) => s + v, 0);
   const netProfit = totalRevenue - totalExpenses;
   const prestige = calculatePrestigeChange(event, hype, netProfit);
 
   notes.unshift(
-    `PPV ${revenue.ppvBuys.toLocaleString('en-US')}건 판매 (${won(revenue.ppv)})`,
+    tier === 'FIGHT_NIGHT' ? `파이트 나이트 중계권료 ${won(revenue.broadcast ?? 0)}` : `PPV ${revenue.ppvBuys.toLocaleString('en-US')}건 판매 (${won(revenue.ppv)})`,
     `관중 ${revenue.ticketsSold.toLocaleString('en-US')} / ${venue.capacity.toLocaleString('en-US')}명 (${won(revenue.tickets)})`,
   );
   notes.push(...prestige.reasons);
@@ -350,13 +386,14 @@ export function calculatePrestigeChange(
 ): { change: number; reasons: string[] } {
   const reasons: string[] = [];
   let change = 0;
-  const slotPenalty: Record<BoutSlot, number> = { MAIN_EVENT: 1, CO_MAIN_EVENT: 0.75, UNDERCARD: 0.5 };
+  const slotPenalty: Record<BoutSlot, number> = { MAIN_EVENT: 1, CO_MAIN_EVENT: 0.75, MAIN_CARD: 0.5, PRELIM: 0.25 };
+  const slotBonus: Record<BoutSlot, number> = { MAIN_EVENT: 3, CO_MAIN_EVENT: 2, MAIN_CARD: 1, PRELIM: 0.5 };
 
   for (const bout of event.bouts) {
     const r = bout.result;
     if (!r) continue;
     if (r.qualityScore >= 80) {
-      const v = bout.slot === 'MAIN_EVENT' ? 3 : 2;
+      const v = slotBonus[bout.slot];
       change += v;
       reasons.push(`명경기 (${slotKo(bout.slot)}, 퀄리티 ${r.qualityScore}): 평판 +${v}`);
     } else if (r.qualityScore <= 40) {
@@ -365,10 +402,12 @@ export function calculatePrestigeChange(
       reasons.push(`졸전 (${slotKo(bout.slot)}, 퀄리티 ${r.qualityScore}): 평판 -${v}`);
     }
   }
-  const finishes = event.bouts.filter((b) => b.result && isFinish(b.result.method) && b.result.qualityScore > 40).length;
-  if (finishes > 0) {
-    change += finishes * 0.5;
-    reasons.push(`피니시 ${finishes}회: 평판 +${finishes * 0.5}`);
+  // 피니시: 메인 카드 0.5, 프릴림 0.25
+  const finished = event.bouts.filter((b) => b.result && isFinish(b.result.method) && b.result.qualityScore > 40);
+  const finishBonus = finished.reduce((a, b) => a + (b.slot === 'PRELIM' ? 0.25 : 0.5), 0);
+  if (finished.length > 0) {
+    change += finishBonus;
+    reasons.push(`피니시 ${finished.length}회: 평판 +${finishBonus}`);
   }
   if (hype >= 80) {
     change += 1;
@@ -383,7 +422,7 @@ export function calculatePrestigeChange(
   return { change: Math.round(clamp(change, -10, 10) * 10) / 10, reasons };
 }
 
-const slotKo = (s: BoutSlot) => (s === 'MAIN_EVENT' ? '메인' : s === 'CO_MAIN_EVENT' ? '코메인' : '언더카드');
+const slotKo = (s: BoutSlot) => (s === 'MAIN_EVENT' ? '메인' : s === 'CO_MAIN_EVENT' ? '코메인' : s === 'MAIN_CARD' ? '메인카드' : '프릴림');
 
 // ─────────────────────────────────────────────────────────────
 // 경기 후 선수 상태 갱신
@@ -438,6 +477,7 @@ export function applyFightResults(
       endRound: r.endRound,
       isTitleFight: bout.isTitleFight,
       qualityScore: r.qualityScore,
+      decisionType: r.decisionType,
     });
 
     for (const id of [bout.fighterAId, bout.fighterBId]) {

@@ -5,7 +5,8 @@
 import { loadBuiltinRoster } from '../src/data/roster';
 import { DEFAULT_VENUES } from '../src/data/venues';
 import { simulateEvent, simulateFight } from '../src/engine/matchSimulator';
-import { calculateEventHype, concludeEvent } from '../src/engine/financeEngine';
+import { calculateEventHype, concludeEvent, slotWeight, TIER_CARD } from '../src/engine/financeEngine';
+import { slotForOrder } from '../src/game/eventPlanner';
 import { createRng, deriveSeed } from '../src/engine/rng';
 import type { Bout, Fighter, FightEvent, Promotion } from '../src/types/game';
 
@@ -48,6 +49,12 @@ for (let i = 0; i < 3000; i++) {
   assert(r.keyMoments.some((m) => m.type === 'FINISH'), 'FINISH 키 모먼트 포함');
 }
 
+// 2-1. Hype 슬롯 비중 합 = 1.0 (PPV 10경기, 파이트 나이트 8경기)
+for (const tier of ['NUMBERED_PPV', 'FIGHT_NIGHT'] as const) {
+  const sum = Array.from({ length: TIER_CARD[tier].size }, (_, o) => slotWeight(slotForOrder(o), tier)).reduce((a, b) => a + b, 0);
+  assert(Math.abs(sum - 1) < 1e-9, `${tier} 슬롯 비중 합 1.0 (${sum})`);
+}
+
 // 3. 대회 반복 → 랭킹·전적·자금 불변 조건
 let fighters = { ...base };
 let promotion: Promotion = {
@@ -66,7 +73,7 @@ for (let e = 0; e < 40; e++) {
   const bouts: Bout[] = [0, 1, 2, 3].map((o) => ({
     id: `e${e}b${o}`,
     order: o,
-    slot: o === 0 ? 'MAIN_EVENT' : o === 1 ? 'CO_MAIN_EVENT' : 'UNDERCARD',
+    slot: o === 0 ? 'MAIN_EVENT' : o === 1 ? 'CO_MAIN_EVENT' : 'MAIN_CARD',
     fighterAId: shuffled[o * 2].id,
     fighterBId: shuffled[o * 2 + 1].id,
     isTitleFight: o === 0 && !!champ && (shuffled[0].id === champ.id || shuffled[1].id === champ.id),
@@ -76,7 +83,7 @@ for (let e = 0; e < 40; e++) {
     status: 'SCHEDULED',
   }));
   let event: FightEvent = {
-    id: `evt-${e}`, name: `UFA ${e}`, week: e * 4, venueId: venue.id, status: 'ANNOUNCED', bouts, ppvPrice: 60, ticketPrice: 140, incidents: [],
+    id: `evt-${e}`, name: `UFA ${e}`, week: e * 4, venueId: venue.id, status: 'ANNOUNCED', tier: e % 2 ? 'FIGHT_NIGHT' : 'NUMBERED_PPV', bouts, ppvPrice: 60, ticketPrice: 140, incidents: [],
     hype: { matchups: 0, rivalry: 0, starPower: 0, mediaDay: 0, penalties: 0, total: 0 },
   };
   event = { ...event, hype: calculateEventHype(event, fighters) };
@@ -86,6 +93,8 @@ for (let e = 0; e < 40; e++) {
   const fin = done.event.financials!;
   assert(done.promotion.funds === promotion.funds + fin.netProfit, '자금 = 이전 자금 + 순이익');
   assert(fin.payouts.length === 8, '선수 8명 모두 정산');
+  if (event.tier === 'FIGHT_NIGHT') assert(fin.revenue.ppv === 0 && (fin.revenue.broadcast ?? 0) >= 600_000 && (fin.revenue.broadcast ?? 0) <= 1_500_000, '파이트 나이트: PPV 없음, 중계권료 $600k~$1.5M');
+  else assert(!fin.revenue.broadcast, 'PPV 대회: 중계권료 없음');
   assert(done.promotion.prestige >= 0 && done.promotion.prestige <= 100, '평판 범위');
 
   fighters = done.fighters;

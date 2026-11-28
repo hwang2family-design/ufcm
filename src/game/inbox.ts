@@ -126,7 +126,11 @@ function resolveIncident(s: GameState, incidentId: ID, resolution: 'SHORT_NOTICE
     if (!bout) return;
     if (resolution === 'SHORT_NOTICE_REPLACEMENT' && replacementId) {
       const rep = s.fighters[replacementId];
-      if (!rep || rep.status !== 'ACTIVE') {
+      // 이미 다른 경기 대체로 투입됐거나(같은 대회 2경기 방지) 다른 대회에 잡힌 선수면 경기 취소
+      const busy = s.upcomingEvents.some((e) =>
+        e.bouts.some((b) => b.id !== bout.id && b.status !== 'CANCELLED' && (b.fighterAId === replacementId || b.fighterBId === replacementId)),
+      );
+      if (!rep || rep.status !== 'ACTIVE' || busy) {
         bout.status = 'CANCELLED';
         inc.resolution = 'BOUT_CANCELLED';
       } else {

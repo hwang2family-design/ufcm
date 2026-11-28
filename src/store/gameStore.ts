@@ -7,8 +7,9 @@
  */
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import type { GameState, ID, MediaStance, RosterFile, SaveFile, TrainingFocus } from '../types/game';
+import type { EventTier, GameState, ID, MediaStance, RosterFile, SaveFile, TrainingFocus } from '../types/game';
 import { setTrainingFocus } from '../game/training';
+import { acceptBoutRequest, declineBoutRequest } from '../game/boutRequests';
 import { SAVE_VERSION } from '../game/core';
 import { createNewGame } from '../game/newGame';
 import { announceEvent, cancelEvent, clearBout, createEvent, mediaBrawlers, runMediaDay, setBout, setPrices } from '../game/eventPlanner';
@@ -21,7 +22,7 @@ import { migrateGameState } from '../game/migrate';
 import type { AiStatus } from '../ai/protocol';
 import { buildCommentaryRequest, buildMediaDayRequest, fetchAiStatus, generateCommentary, generateMediaDay, type MediaDayDraft } from '../ai/client';
 
-export type Screen = 'inbox' | 'roster' | 'scouting' | 'event' | 'fightNight';
+export type Screen = 'inbox' | 'roster' | 'scouting' | 'event' | 'requests' | 'fightNight';
 
 interface Toast {
   id: number;
@@ -35,6 +36,8 @@ interface GameStore {
   game: GameState | null;
   screen: Screen;
   selectedFighterId: ID | null;
+  /** 대회 계획표에서 편집 중인 대회 (null = 가장 가까운 대회) */
+  selectedEventId: ID | null;
   toasts: Toast[];
 
   // AI (저장하지 않는 런타임 상태)
@@ -58,6 +61,8 @@ interface GameStore {
 
   setScreen(screen: Screen): void;
   selectFighter(id: ID | null): void;
+  /** 계획표에서 대회 선택 후 대회 편성 화면으로 이동 */
+  openEvent(id: ID | null): void;
   dismissToast(id: number): void;
 
   newGame(roster?: unknown): void;
@@ -75,13 +80,16 @@ interface GameStore {
   setTrainingFocus(id: ID, focus: TrainingFocus): void;
   sign(fighterId: ID): void;
   // 대회 편성
-  createEvent(venueId: ID, week: number, name?: string): void;
+  createEvent(venueId: ID, week: number, name?: string, tier?: EventTier): void;
   setBout(eventId: ID, order: number, a: ID, b: ID): void;
   clearBout(eventId: ID, order: number): void;
   setPrices(eventId: ID, prices: { ppvPrice?: number; ticketPrice?: number }): void;
   announce(eventId: ID): void;
   cancelEvent(eventId: ID): void;
   mediaDay(eventId: ID, stance?: MediaStance): Promise<void>;
+  // 경기 요청함
+  acceptRequest(requestId: ID): void;
+  declineRequest(requestId: ID): void;
   // 파이트 나이트
   startFightNight(eventId: ID): void;
   finalizeFightNight(eventId: ID): void;
@@ -115,6 +123,7 @@ export const useGameStore = create<GameStore>()(
         game: null,
         screen: 'inbox',
         selectedFighterId: null,
+        selectedEventId: null,
         toasts: [],
         aiStatus: null,
         mediaDraft: null,
@@ -140,10 +149,11 @@ export const useGameStore = create<GameStore>()(
           const g = get().game;
           const event = g?.upcomingEvents.find((x) => x.id === eventId);
           if (!g || !event || event.status !== 'LIVE' || !get().aiActive()) return;
-          // 재생 순서(언더카드 → 메인)대로 생성. AI 모드에서는 AI 중계가 준비된 경기부터 재생
+          // 재생 순서(메인카드 → 메인)대로 생성. AI 모드에서는 AI 중계가 준비된 경기부터 재생
           const jobs = get().commentaryJobs;
           const queue = event.bouts
-            .filter((b) => b.result && b.commentary?.source !== 'AI' && jobs[b.id] !== 'pending')
+            // 프릴림은 결과 요약만 보여 주므로 AI 중계는 메인 카드에만 (호출 수 절약)
+            .filter((b) => b.result && b.slot !== 'PRELIM' && b.commentary?.source !== 'AI' && jobs[b.id] !== 'pending')
             .sort((a, b) => b.order - a.order);
           if (!queue.length) return;
           set((st) => ({
@@ -182,6 +192,7 @@ export const useGameStore = create<GameStore>()(
 
         setScreen: (screen) => set({ screen }),
         selectFighter: (id) => set({ selectedFighterId: id }),
+        openEvent: (id) => set({ selectedEventId: id, screen: 'event' }),
         dismissToast: (id) => set((st) => ({ toasts: st.toasts.filter((t) => t.id !== id) })),
 
         newGame: (roster) => {
@@ -217,12 +228,22 @@ export const useGameStore = create<GameStore>()(
         scout: (id) => run((g) => scoutFighter(g, id), '스카우팅 리포트가 도착했습니다'),
         setTrainingFocus: (id, focus) => run((g) => setTrainingFocus(g, id, focus)),
         sign: (id) => run((g) => signFighter(g, id), '영입 완료!'),
-        createEvent: (venueId, week, name) => run((g) => createEvent(g, { venueId, week, name })),
+        createEvent: (venueId, week, name, tier) => {
+          const before = new Set(get().game?.upcomingEvents.map((e) => e.id));
+          run((g) => createEvent(g, { venueId, week, name, tier }), '계획표에 대회를 등록했습니다');
+          const added = get().game?.upcomingEvents.find((e) => !before.has(e.id));
+          if (added) set({ selectedEventId: added.id });
+        },
         setBout: (e, o, a, b) => run((g) => setBout(g, e, o, a, b)),
         clearBout: (e, o) => run((g) => clearBout(g, e, o)),
         setPrices: (e, p) => run((g) => setPrices(g, e, p)),
         announce: (e) => run((g) => announceEvent(g, e), '대진이 확정되었습니다'),
-        cancelEvent: (e) => run((g) => cancelEvent(g, e)),
+        cancelEvent: (e) => {
+          run((g) => cancelEvent(g, e));
+          if (get().selectedEventId === e) set({ selectedEventId: null });
+        },
+        acceptRequest: (id) => run((g) => acceptBoutRequest(g, id), '요청을 수락해 대진을 잡았습니다'),
+        declineRequest: (id) => run((g) => declineBoutRequest(g, id)),
         mediaDay: async (eventId, stance = 'RESPECT_TITLE') => {
           const g = get().game;
           const event = g?.upcomingEvents.find((x) => x.id === eventId);

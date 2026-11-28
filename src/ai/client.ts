@@ -19,6 +19,7 @@ import type {
   CommentaryLine,
 } from '../types/game';
 import { toPersona } from '../game/core';
+import { calloutCandidates } from '../engine/matchHistory';
 import type { AiStatus, AiStreamEvent } from './protocol';
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
@@ -92,8 +93,9 @@ export function buildMediaDayRequest(game: GameState, event: FightEvent, stance?
     brawlerIds,
     promotionName: game.promotion.name,
     language: game.settings.language,
+    // 기자회견에는 메인 카드(최대 5경기) 선수만 참석
     bouts: [...event.bouts]
-      .filter((b) => b.status !== 'CANCELLED')
+      .filter((b) => b.status !== 'CANCELLED' && b.slot !== 'PRELIM')
       .sort((a, b) => a.order - b.order)
       .map((b) => {
         const a = game.fighters[b.fighterAId];
@@ -148,16 +150,8 @@ export function buildCommentaryRequest(game: GameState, bout: Bout): CommentaryR
   const a = game.fighters[bout.fighterAId];
   const b = game.fighters[bout.fighterBId];
   const winner = r.winnerId ? game.fighters[r.winnerId] : null;
-  // 콜아웃 후보: 승자의 라이벌 + 승자보다 높은 랭커 (상대 제외, 활동 중인 선수)
-  const candidates = winner
-    ? Object.values(game.fighters)
-        .filter((f) => f.id !== a.id && f.id !== b.id && f.status === 'ACTIVE' && f.weightClass === winner.weightClass)
-        .map((f) => ({ f, score: (winner.rivalries[f.id] ?? 0) + (f.rank !== null && (winner.rank === null || f.rank < winner.rank) ? 60 - f.rank * 3 : 0) }))
-        .filter((x) => x.score > 0)
-        .sort((x, y) => y.score - x.score)
-        .slice(0, 4)
-        .map((x) => toPersona(x.f))
-    : [];
+  // 콜아웃 후보: 이미 싸운 상대 제외, ① 1~4계단 위 미대결 랭커 ② 미대결 영입 스타 ③ 미대결 라이벌
+  const candidates = winner ? calloutCandidates(winner, game.fighters, game.fightHistory, [a.id, b.id]).map(toPersona) : [];
   return {
     boutId: bout.id,
     fighterA: toPersona(a),

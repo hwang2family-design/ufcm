@@ -2,22 +2,27 @@
  * 템플릿 모드 장기 플레이 시스템 검사 (API 호출 없음)
  * 1. 서사 템플릿: 미치환 변수·undefined 없음, 한 대회 안 중복 문장 없음, 상황별 문장 등장
  * 2. 미디어데이 스탠스 4종: 효과(인기도·사기·라이벌·평판·페널티 복구·난동 벌금)와 Hype 범위
- * 3~4. 3년 자동 운영: 훈련 캠프 성장/노쇠, 재계약 협상(수락·절충·포기), 컨텐더 시리즈, 은퇴
+ * 3~4. 3년 자동 운영: 훈련 캠프 성장/노쇠, 재계약 협상(수락·절충·포기), 컨텐더 시리즈, 은퇴, 출전 간격·경기 요청 운영
+ * 5. 캘린더·대회 등급(PPV/파이트 나이트)·출전 간격·장기 미출전·경기 요청함·재대결·콜아웃 규칙
  * 실행: npm run check:systems
  */
 import { loadBuiltinRoster } from '../src/data/roster';
 import { createNewGame } from '../src/game/newGame';
-import { activeEvent, announceEvent, createEvent, hasHypePenalty, mediaBrawlers, runMediaDay, setBout } from '../src/game/eventPlanner';
-import { finalizeFightNight, startFightNight } from '../src/game/fightNight';
-import { advanceWeek, eventToday } from '../src/game/weekly';
-import { chooseInboxOption } from '../src/game/inbox';
+import { activeEvent, announceEvent, cardSize, createEvent, defaultEventName, hasHypePenalty, mediaBrawlers, runMediaDay, setBout, unavailableReason } from '../src/game/eventPlanner';
+import { startFightNight } from '../src/game/fightNight';
+import { advanceWeek } from '../src/game/weekly';
 import { setTrainingFocus } from '../src/game/training';
 import { signFighter } from '../src/game/signing';
 import { rankedList, signedFighters } from '../src/game/core';
-import { calculateEventHype } from '../src/engine/financeEngine';
+import { calculateEventHype, calculateRevenue, FINANCE_CONFIG, SLOT_WEIGHT, slotWeight, TIER_CARD } from '../src/engine/financeEngine';
+import { canTakeShortNotice, getNextAvailableWeek, REST_CONFIG, restWeeksAfter } from '../src/engine/readiness';
+import { haveFought, pickCalloutTarget, REMATCH_CONFIG, rematchInfo } from '../src/engine/matchHistory';
+import { acceptBoutRequest, declineBoutRequest, generateBoutRequests, REQUEST_CONFIG } from '../src/game/boutRequests';
+import { DEFAULT_START_DATE, weekLabel, weekToDateString } from '../src/game/calendar';
+import { autoBook, autoPlayWeek, newStats } from './autoPlayer';
 import { STANCE_INFO } from '../src/game/narrativeTemplates';
 import { overallRating } from '../src/engine/stats';
-import type { GameState, MediaStance, TrainingFocus } from '../src/types/game';
+import type { FightHistoryEntry, GameState, MediaStance, TrainingFocus } from '../src/types/game';
 
 let checks = 0;
 const ok = (cond: unknown, msg: string) => {
@@ -29,17 +34,11 @@ const ok = (cond: unknown, msg: string) => {
 };
 const BAD = /\{\w+(:[^}]*)?\}|undefined|NaN|null/;
 
-function bookCard(s: GameState, week = s.currentWeek + 3): GameState {
-  let t = createEvent(s, { venueId: s.venues.filter((v) => v.prestigeRequired <= s.promotion.prestige).at(-1)!.id, week });
-  const ev = activeEvent(t)!;
-  const pool = rankedList(t).filter((f) => f.status === 'ACTIVE');
-  for (let order = 0; order < 4 && pool.length >= 2; order++) {
-    const a = pool.shift()!;
-    const b = pool.shift()!;
-    if (order > 0 && (a.rank === 0 || b.rank === 0)) break;
-    t = setBout(t, ev.id, order, a.id, b.id);
-  }
-  return t;
+/** 회복/캠프 기간을 피하려고 12주 뒤에 대회를 잡고 랭킹 순으로 전 경기 편성 */
+function bookCard(s: GameState, week = s.currentWeek + 12, tier: 'NUMBERED_PPV' | 'FIGHT_NIGHT' = 'NUMBERED_PPV'): GameState {
+  const venues = s.venues.filter((v) => v.prestigeRequired <= s.promotion.prestige && (tier === 'NUMBERED_PPV' || v.capacity <= 15_000));
+  const t = createEvent(s, { venueId: venues.at(-1)!.id, week, tier });
+  return autoBook(t, t.upcomingEvents.find((e) => e.week === week)!.id);
 }
 
 // ─── 1·2. 미디어데이 스탠스 ───────────────────────────────────
@@ -82,11 +81,10 @@ for (const roster of ['ufc-lw', 'ufa-fictional'] as const) {
     const villain = Object.values(g.fighters).find((f) => f.personality === 'VILLAIN' && f.status === 'ACTIVE' && f.rank !== null);
     const opp = rankedList(g).find((f) => f.id !== villain?.id && f.status === 'ACTIVE');
     if (!villain || !opp) continue;
-    g = createEvent(g, { venueId: g.venues[0].id, week: g.currentWeek + 3 });
+    g = createEvent(g, { venueId: g.venues[0].id, week: g.currentWeek + 12 });
     const ev = activeEvent(g)!;
     g = setBout(g, ev.id, 0, villain.id, opp.id);
-    const rest = rankedList(g).filter((f) => f.status === 'ACTIVE' && f.id !== villain.id && f.id !== opp.id);
-    for (let o = 1; o < 4; o++) g = setBout(g, ev.id, o, rest[o * 2].id, rest[o * 2 + 1].id);
+    g = autoBook(g, ev.id);
     g = announceEvent(g, ev.id);
     const r = runMediaDay(g, ev.id, undefined, 'STIR_RIVALRY');
     const m = r.upcomingEvents[0].mediaDay!;
@@ -120,7 +118,7 @@ for (const roster of ['ufc-lw', 'ufa-fictional'] as const) {
   for (let seed = 1; seed <= 40; seed++) {
     let g = createNewGame(seed, loadBuiltinRoster(seed % 2 ? 'ufc-lw' : 'ufa-fictional'));
     // 카드를 매번 다르게: 랭킹 상위권을 섞어서 편성
-    g = createEvent(g, { venueId: g.venues[0].id, week: g.currentWeek + 3 });
+    g = createEvent(g, { venueId: g.venues[0].id, week: g.currentWeek + 12, tier: seed % 3 ? 'NUMBERED_PPV' : 'FIGHT_NIGHT' });
     const ev = activeEvent(g)!;
     const pool = Object.values(g.fighters)
       .filter((f) => f.status === 'ACTIVE')
@@ -134,9 +132,17 @@ for (const roster of ['ufc-lw', 'ufa-fictional'] as const) {
     const x = cross[seed % Math.max(1, cross.length)];
     if (x) {
       g = { ...g, fighters: { ...g.fighters, [x.id]: { ...x, status: 'ACTIVE' } }, freeAgentIds: g.freeAgentIds.filter((id) => id !== x.id) };
-      rest.splice(2, 0, g.fighters[x.id]);
+      g = setBout(g, ev.id, 1, x.id, rest[seed % 5].id);
     }
-    for (let o = 1; o < 4; o++) g = setBout(g, ev.id, o, rest[o * 2].id, rest[o * 2 + 1].id);
+    // 나머지 경기는 섞인 순서로 채움
+    for (let o = 1; o < cardSize(ev.tier); o++) {
+      const cur = activeEvent(g)!;
+      if (cur.bouts.some((b) => b.order === o)) continue;
+      const free = rest.filter((f) => !unavailableReason(g, cur, f.id, o));
+      if (free.length >= 2) g = setBout(g, ev.id, o, free[0].id, free[1].id);
+    }
+    g = autoBook(g, ev.id);
+    ok(activeEvent(g)!.bouts.length === cardSize(ev.tier), `${ev.tier} ${cardSize(ev.tier)}경기 편성`);
     g = announceEvent(g, ev.id);
     g = runMediaDay(g, ev.id, undefined, 'RESPECT_TITLE');
     g = { ...g, currentWeek: activeEvent(g)!.week };
@@ -169,26 +175,22 @@ for (const roster of ['ufc-lw', 'ufa-fictional'] as const) {
   const signedProspects = new Set<string>();
   const prospectStart = new Map<string, number>();
   const startFa = s.freeAgentIds.length;
+  const auto = newStats();
+  const choose = (m: { category: string; choices?: { id: string }[] }) => {
+    if (m.category === 'AGENT_DEMAND' && m.choices!.some((c) => c.id === 'counter')) {
+      stat.negotiations++;
+      const pick = ['renew', 'counter', 'release'][choiceIdx++ % 3];
+      stat[pick as 'renew' | 'counter' | 'release']++;
+      return pick;
+    }
+    return m.choices![0].id;
+  };
+  let requestsSeen = 0;
+  const requestIds = new Set<string>();
   while (s.currentWeek < 156 && s.gameOver !== 'BANKRUPT') {
     if (s.gameOver === 'OTT_DEAL_SIGNED') s = { ...s, gameOver: null }; // 승리 조건 달성 후에도 계속 운영해서 장기 시스템 확인
-    if (!activeEvent(s)) {
-      const t = bookCard(s);
-      const ev = activeEvent(t)!;
-      s = ev.bouts.length === 4 ? announceEvent(t, ev.id) : t;
-      const e2 = activeEvent(s)!;
-      if (e2.status === 'ANNOUNCED') s = runMediaDay(s, e2.id, undefined, hasHypePenalty(e2) ? 'DAMAGE_CONTROL' : (['PUSH_CHALLENGER', 'STIR_RIVALRY', 'RESPECT_TITLE'] as const)[s.pastEvents.length % 3]);
-    }
-    for (const m of s.inbox.filter((x) => x.choices?.length && !x.resolvedChoiceId)) {
-      let pick = m.choices![0].id;
-      if (m.category === 'AGENT_DEMAND' && m.choices!.some((c) => c.id === 'counter')) {
-        stat.negotiations++;
-        pick = ['renew', 'counter', 'release'][choiceIdx++ % 3];
-        stat[pick as 'renew' | 'counter' | 'release']++;
-      }
-      s = chooseInboxOption(s, m.id, pick);
-    }
     // 로스터가 줄면 FA 영입 (컨텐더 시리즈 유망주 우선)
-    while (signedFighters(s).length < 30) {
+    while (signedFighters(s).length < 45) {
       const fa = s.freeAgentIds
         .map((id) => s.fighters[id])
         .filter((f) => f.contract.signingBonus <= s.promotion.funds * 0.1)
@@ -197,17 +199,37 @@ for (const roster of ['ufc-lw', 'ufa-fictional'] as const) {
       s = signFighter(s, fa.id);
       if (fa.id.startsWith('cs')) signedProspects.add(fa.id);
     }
-    const today = eventToday(s);
-    if (today) {
-      s = startFightNight(s, today.id);
-      s = finalizeFightNight(s, today.id);
-      stat.events++;
-      continue;
+    const week = s.currentWeek;
+    s = autoPlayWeek(s, auto, { choose });
+    if (s.currentWeek === week) continue; // 대회날 (같은 주에 한 번 더)
+    for (const r of s.boutRequests) {
+      if (requestIds.has(r.id)) continue;
+      requestIds.add(r.id);
+      requestsSeen++;
     }
-    s = advanceWeek(s);
     for (const id of Object.keys(s.fighters)) if (id.startsWith('cs') && !prospectStart.has(id)) prospectStart.set(id, overallRating(s.fighters[id].stats));
     for (const m of s.inbox) if (m.category === 'CONTENDER_SERIES' || m.category === 'TRAINING') seenMsgs.set(m.id, m.category);
   }
+  stat.events = auto.events;
+  // 출전 간격: 연속 경기 사이 휴식 = 9~12주(일반) / 14~16주(KO 패·혈전), 대체 투입은 3주 이상
+  const shortNotice = new Set(s.pastEvents.flatMap((e) => e.bouts.filter((b) => b.isShortNotice).map((b) => b.id)));
+  const byFighter = new Map<string, FightHistoryEntry[]>();
+  for (const h of s.fightHistory) for (const id of [h.fighterAId, h.fighterBId]) byFighter.set(id, [...(byFighter.get(id) ?? []), h]);
+  let gaps = 0;
+  for (const [id, hs] of byFighter) {
+    const sorted = [...hs].sort((a, b) => a.week - b.week);
+    for (let i = 1; i < sorted.length; i++) {
+      const gap = sorted[i].week - sorted[i - 1].week;
+      const need = restWeeksAfter(id, sorted[i - 1], sorted[i - 1].week);
+      gaps++;
+      ok(gap >= need || (shortNotice.has(sorted[i].boutId) && gap >= REST_CONFIG.shortNoticeMin), `${s.fighters[id]?.nameKo}: ${sorted[i - 1].week}→${sorted[i].week}주 (필요 ${need}주)`);
+    }
+  }
+  const rematches = s.pastEvents.flatMap((e) => e.bouts).filter((b) => b.rematchPenalty).length;
+  console.log(`  출전 간격 검사 ${gaps}건 통과 · 대회 ${auto.events}회 (PPV ${auto.ppv}, FN ${auto.fightNight}, 무산 ${auto.cancelledPlans}) · 경기 요청 ${requestsSeen}건 (수락 ${auto.requestsAccepted}) · 재대결 페널티 ${rematches}경기`);
+  ok(auto.events >= 24, `3년간 대회 24회 이상 (${auto.events}회)`);
+  ok(auto.fightNight > 0 && auto.ppv > 0, 'PPV·파이트 나이트 모두 개최');
+  ok(requestsSeen >= 156, `경기 요청이 매주 생성 (${requestsSeen}건)`);
   stat.contender = [...seenMsgs.values()].filter((c) => c === 'CONTENDER_SERIES').length;
   stat.training = [...seenMsgs.values()].filter((c) => c === 'TRAINING').length;
   stat.prospects = Object.keys(s.fighters).filter((id) => id.startsWith('cs')).length;
@@ -240,6 +262,143 @@ for (const roster of ['ufc-lw', 'ufa-fictional'] as const) {
   ok(grown.length > 0 && grown.reduce((a, b) => a + b, 0) / grown.length > 0, '영입한 유망주 평균 성장');
   console.log(`  영입 유망주 ${grown.length}명 평균 OVR ${grown.length ? (grown.reduce((a, b) => a + b, 0) / grown.length >= 0 ? '+' : '') : ''}${grown.length ? (grown.reduce((a, b) => a + b, 0) / grown.length).toFixed(2) : '-'}`);
   console.log(`  OVR 변화: 26세 이하 ${young >= 0 ? '+' : ''}${young.toFixed(2)}, 34세 이상 ${old >= 0 ? '+' : ''}${old.toFixed(2)}`);
+}
+
+// ─── 5. 캘린더·대회 등급·출전 간격·경기 요청·재대결·콜아웃 ──────────
+{
+  // 캘린더
+  ok(weekToDateString(DEFAULT_START_DATE, 1) === '2026. 11. 28', `1주차 = 2026. 11. 28 (${weekToDateString(DEFAULT_START_DATE, 1)})`);
+  ok(weekToDateString(DEFAULT_START_DATE, 2) === '2026. 12. 05', '2주차 = 2026. 12. 05');
+  ok(weekToDateString(DEFAULT_START_DATE, 6) === '2027. 01. 02', '6주차 = 2027. 01. 02 (해 넘김)');
+  ok(weekLabel({ startDate: DEFAULT_START_DATE }, 1) === '2026. 11. 28 · 1주차', '날짜 · 주차 표기');
+
+  // 대회 등급: 카드 크기와 슬롯 가중치 합 1.0
+  ok(TIER_CARD.NUMBERED_PPV.size === 10 && TIER_CARD.NUMBERED_PPV.prelims === 5, 'PPV = 메인 5 + 프릴림 5');
+  ok(TIER_CARD.FIGHT_NIGHT.size === 8 && TIER_CARD.FIGHT_NIGHT.prelims === 3, '파이트 나이트 = 메인 5 + 프릴림 3');
+  for (const tier of ['NUMBERED_PPV', 'FIGHT_NIGHT'] as const) {
+    const orders = Array.from({ length: TIER_CARD[tier].size }, (_, i) => i);
+    const sum = orders.reduce((acc, o) => acc + slotWeight(o === 0 ? 'MAIN_EVENT' : o === 1 ? 'CO_MAIN_EVENT' : o < 5 ? 'MAIN_CARD' : 'PRELIM', tier), 0);
+    ok(Math.abs(sum - 1) < 1e-9, `${tier} 슬롯 가중치 합 1.0 (${sum})`);
+  }
+  ok(SLOT_WEIGHT.MAIN_EVENT === 0.35 && SLOT_WEIGHT.CO_MAIN_EVENT === 0.2, '메인 35% · 코메인 20%');
+  let g = createNewGame(77, loadBuiltinRoster('ufc-lw'));
+  const venue = g.venues[1];
+  const fnRev = calculateRevenue(60, g.promotion, venue, 60, venue.baseTicketPrice, 'FIGHT_NIGHT');
+  const ppvRev = calculateRevenue(60, g.promotion, venue, 60, venue.baseTicketPrice, 'NUMBERED_PPV');
+  ok(fnRev.ppv === 0 && fnRev.broadcast! >= FINANCE_CONFIG.broadcastMin && fnRev.broadcast! <= FINANCE_CONFIG.broadcastMax, `파이트 나이트: PPV 없음, 중계권료 $${fnRev.broadcast}`);
+  ok(ppvRev.ppv > 0 && !ppvRev.broadcast, 'PPV: PPV 수익, 중계권료 없음');
+  const big = [...g.venues].sort((x, y) => y.capacity - x.capacity)[0];
+  let threw = false;
+  try {
+    createEvent({ ...g, promotion: { ...g.promotion, prestige: 100 } }, { venueId: big.id, week: 10, tier: 'FIGHT_NIGHT' });
+  } catch {
+    threw = true;
+  }
+  ok(threw || big.capacity <= 15_000, '파이트 나이트는 대형 경기장 불가');
+
+  // 다중 대회 계획표 + 대회명 번호
+  g = createEvent(g, { venueId: venue.id, week: 8, tier: 'NUMBERED_PPV' });
+  g = createEvent(g, { venueId: venue.id, week: 12, tier: 'FIGHT_NIGHT' });
+  g = createEvent(g, { venueId: venue.id, week: 16, tier: 'NUMBERED_PPV' });
+  ok(g.upcomingEvents.length === 3 && g.upcomingEvents.map((e) => e.week).join() === '8,12,16', '여러 대회 동시 계획 (주차순)');
+  const names = g.upcomingEvents.map((e) => e.name);
+  ok(new Set(names).size === names.length && names[2] === `${g.promotion.shortName} 2`, `대회명 중복 없음 (${names.join(', ')})`);
+  ok(defaultEventName(g, 'FIGHT_NIGHT') === `${g.promotion.shortName} Fight Night 2`, '파이트 나이트 번호');
+
+  // 출전 간격: 시작 시 -18~-2주 전 마지막 경기, 회복 중이면 정상 편성 불가
+  const active = signedFighters(g).filter((f) => f.status === 'ACTIVE');
+  ok(active.every((f) => f.lastFightWeek !== null && f.lastFightWeek >= -18 && f.lastFightWeek <= -2), '시작 시 마지막 경기 -18~-2주');
+  const resting = active.find((f) => getNextAvailableWeek(f, g.fightHistory) > 8);
+  const ev8 = g.upcomingEvents[0];
+  const why = resting ? unavailableReason(g, ev8, resting.id) : null;
+  ok(why?.startsWith('회복/캠프 중'), `회복 중 선수는 출전 불가 (${why})`);
+  for (let i = 0; i < 200; i++) {
+    const nrm = restWeeksAfter(`f${i}`, { week: 10, winnerId: 'x', method: 'DECISION', qualityScore: 50 }, 10);
+    const ko = restWeeksAfter(`f${i}`, { week: 10, winnerId: 'x', method: 'KO_TKO', qualityScore: 50 }, 10);
+    const war = restWeeksAfter('x', { week: 10 + i, winnerId: 'x', method: 'DECISION', qualityScore: 85 }, 10 + i);
+    ok(nrm >= 9 && nrm <= 12 && ko >= 14 && ko <= 16 && war >= 14 && war <= 16, '휴식 9~12주 / KO 패·혈전 14~16주');
+  }
+  const f0 = { ...active[0], lastFightWeek: 5 };
+  ok(!canTakeShortNotice(f0, 7) && canTakeShortNotice(f0, 8), '긴급 대체는 마지막 경기 3주 후부터');
+
+  // 장기 미출전: 24주 이상 → 사기 하락 + 불만 메일
+  let idle = createNewGame(78, loadBuiltinRoster('ufc-lw'));
+  const lazy = signedFighters(idle).find((f) => f.status === 'ACTIVE' && f.rank !== 0)!;
+  idle = { ...idle, fighters: { ...idle.fighters, [lazy.id]: { ...lazy, lastFightWeek: -22, morale: 70 } } };
+  for (let i = 0; i < 4; i++) idle = advanceWeek(idle);
+  ok(idle.fighters[lazy.id].morale < 70, `24주+ 미출전 사기 하락 (70 → ${idle.fighters[lazy.id].morale})`);
+  ok(idle.inbox.some((m) => m.category === 'AGENT_DEMAND' && m.relatedFighterIds.includes(lazy.id)), '장기 미출전 불만 메일');
+
+  // 경기 요청함
+  let rq = createNewGame(79, loadBuiltinRoster('ufc-lw'));
+  rq = createEvent(rq, { venueId: venue.id, week: 10, tier: 'NUMBERED_PPV' });
+  rq = createEvent(rq, { venueId: venue.id, week: 14, tier: 'FIGHT_NIGHT' });
+  rq = advanceWeek(rq);
+  const reqs = rq.boutRequests.filter((x) => x.status === 'PENDING');
+  ok(reqs.length >= REQUEST_CONFIG.perWeek[0] && reqs.length <= REQUEST_CONFIG.perWeek[1], `주간 경기 요청 2~4건 (${reqs.length}건)`);
+  ok(reqs.every((x) => rq.fighters[x.fighterId].rank !== 0 && rq.upcomingEvents.some((e) => e.id === x.targetEventId)), '요청은 계획된 대회 대상 (챔피언 제외)');
+  ok(reqs.every((x) => !x.targetOpponentId || !haveFought(rq.fightHistory, x.fighterId, x.targetOpponentId)), '지목 상대는 미대결 선수');
+  ok(reqs.every((x) => x.message && !BAD.test(x.message)), '요청 메시지 치환 완료');
+  const acc = reqs[0];
+  const moraleBefore = rq.fighters[acc.fighterId].morale;
+  const hypeBefore = rq.upcomingEvents.find((e) => e.id === acc.targetEventId)!.hype.total;
+  const ra = acceptBoutRequest(rq, acc.id);
+  const placed = ra.upcomingEvents.find((e) => e.id === acc.targetEventId)!;
+  const bout = placed.bouts.find((b) => b.fighterAId === acc.fighterId || b.fighterBId === acc.fighterId);
+  ok(bout && bout.requestBonus === REQUEST_CONFIG.acceptHype && bout.order >= 2, '수락 → 빈 슬롯 배치 + Hype 보너스');
+  ok(Math.abs(ra.fighters[acc.fighterId].morale - Math.min(100, moraleBefore + REQUEST_CONFIG.acceptMorale)) < 0.01, '수락 사기 +6');
+  ok((placed.hype.requests ?? 0) > 0 && placed.hype.total > hypeBefore, `Hype 상승 (${hypeBefore} → ${placed.hype.total})`);
+  ok(ra.boutRequests.find((x) => x.id === acc.id)!.status === 'ACCEPTED', '수락 상태');
+  if (reqs[1]) {
+    const m0 = rq.fighters[reqs[1].fighterId].morale;
+    const rd = declineBoutRequest(rq, reqs[1].id);
+    ok(Math.abs(rd.fighters[reqs[1].fighterId].morale - Math.max(0, m0 + REQUEST_CONFIG.declineMorale)) < 0.01 && rd.boutRequests.find((x) => x.id === reqs[1].id)!.status === 'DECLINED', '거절 사기 -4');
+  }
+  const reqTypes = new Set<string>();
+  for (let i = 0; i < 6; i++) {
+    rq = advanceWeek(rq);
+    for (const x of rq.boutRequests) reqTypes.add(x.requestType);
+  }
+  ok(generateBoutRequests !== undefined, '요청 생성기');
+  console.log(`  경기 요청 유형: ${[...reqTypes].join(', ')} · 누적 ${rq.boutRequests.length}건`);
+
+  // 재대결 페널티 (50주) + 예외 (타이틀전 무승부·스플릿)
+  const [a, b] = rankedList(g).filter((f) => f.rank !== 0);
+  const hist = (over: Partial<FightHistoryEntry>): FightHistoryEntry[] => [
+    { eventId: 'e', boutId: 'x', week: 1, fighterAId: a.id, fighterBId: b.id, winnerId: a.id, method: 'DECISION', endRound: 3, isTitleFight: false, qualityScore: 60, decisionType: 'UNANIMOUS', ...over },
+  ];
+  ok(rematchInfo(hist({}), a.id, b.id, 30)?.penalty === REMATCH_CONFIG.hypePenalty, '50주 안 재대결 Hype -18');
+  ok(rematchInfo(hist({}), a.id, b.id, 52) === null, '50주 지나면 페널티 없음');
+  ok(rematchInfo(hist({ isTitleFight: true, decisionType: 'SPLIT' }), a.id, b.id, 30)?.penalty === 0, '타이틀전 스플릿 판정 재대결 예외');
+  ok(rematchInfo(hist({ isTitleFight: true, method: 'DRAW', winnerId: null }), a.id, b.id, 30)?.penalty === 0, '타이틀전 무승부 재대결 예외');
+  let rg: GameState = { ...g, fightHistory: hist({ week: g.currentWeek }) };
+  rg = { ...rg, fighters: { ...rg.fighters, [a.id]: { ...a, lastFightWeek: -30 }, [b.id]: { ...b, lastFightWeek: -30 } } };
+  const evId = rg.upcomingEvents[2].id;
+  rg = setBout(rg, evId, 2, a.id, b.id);
+  const rev = rg.upcomingEvents.find((e) => e.id === evId)!;
+  ok(rev.bouts[0].rematchPenalty === REMATCH_CONFIG.hypePenalty, '편성 시 재대결 페널티 기록');
+  ok(calculateEventHype(rev, rg.fighters).penalties > 0, '대회 Hype 감점 반영');
+
+  // 콜아웃: 이미 싸운 상대 제외, ① 1~4계단 위 랭커
+  const caller = rankedList(g).find((f) => f.rank === 8)!;
+  const up = rankedList(g).filter((f) => f.rank !== null && f.rank >= 4 && f.rank <= 7);
+  const fought: FightHistoryEntry[] = up.slice(0, 2).map((o, i) => ({ ...hist({})[0], boutId: `c${i}`, fighterAId: caller.id, fighterBId: o.id, winnerId: caller.id }));
+  const pick = pickCalloutTarget(caller, g.fighters, fought)!;
+  ok(pick.reason === 'RANK_UP' && pick.target.rank! >= 4 && pick.target.rank! <= 7, `콜아웃 ① 1~4계단 위 (${pick.target.nameKo} ${pick.target.rank}위)`);
+  ok(!fought.some((h) => h.fighterBId === pick.target.id), '콜아웃은 이미 싸운 상대 제외');
+  const allUp = up.map((o, i) => ({ ...hist({})[0], boutId: `d${i}`, fighterAId: caller.id, fighterBId: o.id }));
+  const pick2 = pickCalloutTarget(caller, g.fighters, allUp);
+  ok(!pick2 || (pick2.reason !== 'RANK_UP' && !haveFought(allUp, caller.id, pick2.target.id)), `위 랭커와 모두 싸웠으면 ②외부 스타/③라이벌 (${pick2?.reason})`);
+
+  // 파이트 나이트 전체 흐름: 8경기 편성 → 경기
+  let n = createNewGame(80, loadBuiltinRoster('ufc-lw'));
+  n = bookCard(n, n.currentWeek + 12, 'FIGHT_NIGHT');
+  const fe = activeEvent(n)!;
+  ok(fe.bouts.length === 8, `파이트 나이트 8경기 (${fe.bouts.length})`);
+  n = announceEvent(n, fe.id);
+  n = { ...n, currentWeek: fe.week };
+  n = startFightNight(n, fe.id);
+  ok(n.upcomingEvents[0].bouts.filter((x) => x.result).length === 8, '8경기 모두 결과');
 }
 
 console.log(`✓ 템플릿 모드 시스템 검사 ${checks}개 통과`);
