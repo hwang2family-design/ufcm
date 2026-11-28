@@ -476,12 +476,13 @@ export const LW_DEFS: Def[] = [
   },
   {
     id: 'ufc-fa-davis', name: 'Gervonta Davis', nameKo: '저본타 데이비스', nick: 'Tank', nat: 'USA', age: 32, h: 166, r: 171, stance: 'SOUTHPAW',
-    style: 'STRIKER', pers: 'VILLAIN', origin: 'CROSSOVER_BOXING', rank: null, fa: true, rec: [0, 0, 0, 0, 0, 0, 0], tier: 12, prof: [],
+    style: 'STRIKER', pers: 'VILLAIN', origin: 'CROSSOVER_BOXING', specialist: 'WORLD_BOXING', rank: null, fa: true, rec: [0, 0, 0, 0, 0, 0, 0], tier: 12, prof: [],
     o: {
+      // 초월(21~25) 핵심 스탯은 rosterSpec.ts (임시값, 다음 단계 재책정에서 덮어씀)
       combinations: 17, kicking: 3, bodyWork: 18, clinchStriking: 10, groundAndPound: 3, kickPower: 4, headMovement: 17, blocking: 16,
       takedownOffense: 2, chainWrestling: 2, clinchControl: 4, cageEscape: 4, topControl: 3, guardPassing: 2, guardPlay: 2, scrambling: 5, submissionOffense: 2,
       aggression: 14, composure: 17, fightIQ: 16, distanceControl: 15, heart: 15, adaptability: 11, killerInstinct: 19, paceControl: 15, discipline: 9, feinting: 17, showmanship: 17,
-      footwork: 17, handSpeed: 19, explosiveness: 19, strength: 13, cardio: 15, chin: 16, bodyDurability: 16, legDurability: 9, flexibility: 9, weightCut: 9, naturalFitness: 10,
+      footwork: 17, handSpeed: 22, explosiveness: 19, strength: 13, cardio: 15, chin: 16, bodyDurability: 16, legDurability: 9, flexibility: 9, weightCut: 9, naturalFitness: 10,
     },
     hid: { consistency: 13, importantMatches: 17, injuryProneness: 9, dirtiness: 8, ambition: 13 },
     pop: 92, money: [1_800 * K, 500 * K, 12, 3, 3_500 * K], scoutCost: 80 * K,
@@ -490,9 +491,10 @@ export const LW_DEFS: Def[] = [
   },
   {
     id: 'ufc-fa-stevenson', name: 'Shakur Stevenson', nameKo: '샤커 스티븐슨', nick: 'Shakur', nat: 'USA', age: 29, h: 173, r: 173, stance: 'SOUTHPAW',
-    style: 'STRIKER', pers: 'TRASH_TALKER', origin: 'CROSSOVER_BOXING', rank: null, fa: true, rec: [0, 0, 0, 0, 0, 0, 0], tier: 12, prof: [],
+    style: 'STRIKER', pers: 'TRASH_TALKER', origin: 'CROSSOVER_BOXING', specialist: 'WORLD_BOXING', rank: null, fa: true, rec: [0, 0, 0, 0, 0, 0, 0], tier: 12, prof: [],
     o: {
-      combinations: 16, kicking: 3, bodyWork: 16, clinchStriking: 9, groundAndPound: 3, punchPower: 13, kickPower: 3, blocking: 18, counterStriking: 19,
+      // 초월(21~25) 핵심 스탯은 rosterSpec.ts (임시값, 다음 단계 재책정에서 덮어씀)
+      combinations: 16, kicking: 3, bodyWork: 16, clinchStriking: 9, groundAndPound: 3, punchPower: 13, kickPower: 3, blocking: 21, counterStriking: 23,
       takedownOffense: 2, chainWrestling: 2, clinchControl: 5, cageEscape: 5, topControl: 3, guardPassing: 2, guardPlay: 2, scrambling: 5, submissionOffense: 2,
       aggression: 8, composure: 19, fightIQ: 19, heart: 14, adaptability: 13, killerInstinct: 11, paceControl: 17, discipline: 17, feinting: 18, showmanship: 15,
       handSpeed: 18, explosiveness: 15, strength: 11, cardio: 17, chin: 15, bodyDurability: 15, legDurability: 9, flexibility: 10, weightCut: 13, naturalFitness: 15,
@@ -504,10 +506,11 @@ export const LW_DEFS: Def[] = [
   },
   {
     id: 'ufc-fa-retherford', name: 'Zain Retherford', nameKo: '제인 레더포드', nick: 'Zain', nat: 'USA', age: 31, h: 170, r: 173,
-    style: 'WRESTLER', pers: 'GENTLEMAN', origin: 'CROSSOVER_WRESTLING', rank: null, fa: true, rec: [0, 0, 0, 0, 0, 0, 0], tier: 12, prof: [],
+    style: 'WRESTLER', pers: 'GENTLEMAN', origin: 'CROSSOVER_WRESTLING', specialist: 'OLYMPIC_WRESTLING', rank: null, fa: true, rec: [0, 0, 0, 0, 0, 0, 0], tier: 12, prof: [],
     o: {
+      // 초월(21~25) 핵심 스탯은 rosterSpec.ts (임시값, 다음 단계 재책정에서 덮어씀)
       combinations: 4, kicking: 3, bodyWork: 4, clinchStriking: 8, groundAndPound: 11, punchPower: 9, kickPower: 4, blocking: 5, counterStriking: 3,
-      takedownDefense: 19, clinchControl: 17, cageEscape: 15, guardPassing: 12, guardPlay: 6, scrambling: 18, submissionOffense: 6, submissionDefense: 10,
+      takedownDefense: 22, clinchControl: 17, cageEscape: 15, guardPassing: 12, guardPlay: 6, scrambling: 21, submissionOffense: 6, submissionDefense: 10,
       aggression: 15, composure: 16, fightIQ: 13, distanceControl: 8, heart: 18, adaptability: 13, killerInstinct: 11, paceControl: 17, discipline: 18, feinting: 9, showmanship: 6,
       footwork: 14, handSpeed: 12, explosiveness: 17, strength: 16, chin: 12, bodyDurability: 15, legDurability: 14, flexibility: 13, weightCut: 16, naturalFitness: 17,
     },

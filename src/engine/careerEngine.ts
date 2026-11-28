@@ -4,7 +4,7 @@
  */
 import type { Fighter, FightingStyle, StatArea, StatKey, TrainingFocus } from '../types/game';
 import { clamp, type Rng } from './rng';
-import { getStat, overallAverage, STAT_GROUPS, STAT_KO, withStat } from './stats';
+import { getStat, overallAverage, STAT_GROUPS, STAT_KO, statCap, withStat } from './stats';
 
 // ─────────────────────────────────────────────────────────────
 // 계체
@@ -80,7 +80,8 @@ function tracker(f: Fighter) {
   const changes: StatChange[] = [];
   const bump = (k: StatKey, d: number) => {
     const before = getStat(stats, k);
-    stats = withStat(stats, k, before + d);
+    // 스페셜리스트 핵심 스탯은 25까지, 이미 20을 넘긴 스탯은 그 값이 상한 (일반 훈련으로 상한이 깎이지 않음)
+    stats = withStat(stats, k, before + d, Math.max(statCap(f.specialistTag, k), before));
     const real = getStat(stats, k) - before;
     if (!real) return 0;
     const prev = changes.find((c) => c.key === k);

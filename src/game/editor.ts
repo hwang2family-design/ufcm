@@ -4,8 +4,8 @@
  * - 신규 선수: 원클릭 프리셋(타격 스페셜리스트·다게스탄 레슬러·주짓수 마스터·올라운더 유망주)으로 시작해
  *   로스터(소속) 또는 FA 풀에 투입
  */
-import type { Fighter, FighterStats, FighterTrait, FightingStyle, GameState, HiddenStats, ID, Personality, FighterOrigin, StatKey, WeightClass } from '../types/game';
-import { ALL_STAT_KEYS, areaOf, clamp20, HIDDEN_KEYS, overallRating, TRAITS } from '../engine/stats';
+import type { Fighter, FighterStats, FighterTrait, FightingStyle, GameState, HiddenStats, ID, Personality, FighterOrigin, SpecialistTag, StatKey, WeightClass } from '../types/game';
+import { ALL_STAT_KEYS, areaOf, clamp20, clampStat, HIDDEN_KEYS, overallRating, SPECIALIST_TAGS, statCap, TRAITS } from '../engine/stats';
 import { clone, newId } from './core';
 import { refillRankings } from './contracts';
 import { isWeightClass, syncDivisions } from './weightClass';
@@ -36,6 +36,8 @@ export interface FighterDraft {
   bio: string;
   /** 체급 (없으면 라이트급) */
   weightClass?: WeightClass;
+  /** 스페셜리스트 종목: 지정하면 주특기 핵심 스탯을 21~25까지 올릴 수 있음 */
+  specialistTag?: SpecialistTag;
 }
 
 export type CreatorPreset = 'STRIKER' | 'DAGESTAN' | 'JIUJITSU' | 'PROSPECT';
@@ -47,9 +49,9 @@ export const PRESET_INFO: Record<CreatorPreset, { name: string; desc: string }> 
   PROSPECT: { name: '올라운더 유망주', desc: '22세 · 전 영역 균형 · 잠재력 높음' },
 };
 
-const flatToStats = (flat: Partial<Record<StatKey, number>>, base: number): FighterStats => {
+const flatToStats = (flat: Partial<Record<StatKey, number>>, base: number, tag?: SpecialistTag): FighterStats => {
   const stats = { striking: {}, grappling: {}, mental: {}, physical: {} } as Record<string, Record<string, number>>;
-  for (const k of ALL_STAT_KEYS) stats[areaOf(k)][k] = clamp20(flat[k] ?? base);
+  for (const k of ALL_STAT_KEYS) stats[areaOf(k)][k] = clampStat(flat[k] ?? base, statCap(tag, k));
   return stats as unknown as FighterStats;
 };
 
@@ -166,6 +168,7 @@ export function draftOf(f: Fighter): FighterDraft {
     losses: f.record.losses,
     bio: f.bio,
     weightClass: f.weightClass,
+    ...(f.specialistTag ? { specialistTag: f.specialistTag } : {}),
   };
 }
 
@@ -175,7 +178,8 @@ const int = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Mat
 export function sanitizeDraft(d: FighterDraft): FighterDraft {
   const nameKo = d.nameKo.trim();
   if (!nameKo) throw new Error('한글 이름을 입력해 주세요');
-  const stats = flatToStats(Object.fromEntries(ALL_STAT_KEYS.map((k) => [k, (d.stats[areaOf(k)] as unknown as Record<string, number>)[k]])), 10);
+  const tag = d.specialistTag && SPECIALIST_TAGS.includes(d.specialistTag) ? d.specialistTag : undefined;
+  const stats = flatToStats(Object.fromEntries(ALL_STAT_KEYS.map((k) => [k, (d.stats[areaOf(k)] as unknown as Record<string, number>)[k]])), 10, tag);
   const hs = Object.fromEntries(HIDDEN_KEYS.map((k) => [k, clamp20(d.hiddenStats[k] ?? 10)])) as unknown as HiddenStats;
   return {
     ...d,
@@ -198,6 +202,7 @@ export function sanitizeDraft(d: FighterDraft): FighterDraft {
     wins: int(d.wins, 0, 99),
     losses: int(d.losses, 0, 99),
     weightClass: isWeightClass(d.weightClass) ? d.weightClass : 'LIGHTWEIGHT',
+    specialistTag: tag,
   };
 }
 
@@ -226,6 +231,8 @@ export function applyFighterEdit(state: GameState, id: ID, draft: FighterDraft):
     bio: d.bio,
     edited: true,
   });
+  if (d.specialistTag) f.specialistTag = d.specialistTag;
+  else delete f.specialistTag;
   f.physical = { ...f.physical, heightCm: d.heightCm, reachCm: d.reachCm };
   f.contract = { ...f.contract, fightMoney: d.fightMoney, winBonus: d.winBonus, fightsRemaining: d.fightsRemaining };
   // 에디터 체급 변경: 인접 여부와 관계없이 바로 옮기고 벨트·랭킹은 정리 (경기 일정이 잡힌 선수는 불가)
@@ -266,6 +273,7 @@ export function createCustomFighter(state: GameState, draft: FighterDraft, dest:
     style: d.style,
     personality: d.personality,
     origin: d.origin,
+    ...(d.specialistTag ? { specialistTag: d.specialistTag } : {}),
     stats: d.stats,
     hiddenStats: d.hiddenStats,
     traits: d.traits,

@@ -34,6 +34,11 @@ export type FightingStyle = 'STRIKER' | 'WRESTLER' | 'BJJ_SPECIALIST' | 'ALL_ROU
 export type Personality = 'TRASH_TALKER' | 'GENTLEMAN' | 'VILLAIN' | 'VETERAN';
 
 /** 선수 출신 구분 */
+/**
+ * 타 종목 월드클래스 스페셜리스트. 주특기 핵심 스탯(SPECIALIST_INFO[tag].core)에 한해 21~25(초월 등급)까지 가질 수 있습니다.
+ */
+export type SpecialistTag = 'WORLD_BOXING' | 'OLYMPIC_WRESTLING' | 'ADCC_GRAPPLING' | 'KICKBOXING_CHAMP';
+
 export type FighterOrigin =
   | 'HOMEGROWN'
   | 'RIVAL_MMA'
@@ -52,7 +57,10 @@ export type FighterStatus =
 /** 훈련 캠프 집중 과제 */
 export type TrainingFocus = 'BALANCED' | 'STRIKING_DEFENSE' | 'TAKEDOWN_DEFENSE' | 'GROUND_GAME' | 'CONDITIONING';
 
-/** 1~20 정수 능력치 (FM 스타일). 엔진 내부에서는 ×5 해서 5~100으로 환산해 계산 */
+/**
+ * 1~20 정수 능력치 (FM 스타일). 엔진 내부에서는 ×5 해서 5~100으로 환산해 계산.
+ * 스페셜리스트(specialistTag)의 주특기 핵심 스탯만 21~25(초월 등급)까지 허용되며, 엔진은 20 초과분을 지수 가중해 환산합니다.
+ */
 export type Stat20 = number;
 
 /** 타격 (11) */
@@ -227,8 +235,10 @@ export interface Fighter {
   style: FightingStyle;
   personality: Personality;
   origin: FighterOrigin;
+  /** 타 종목 월드클래스 스페셜리스트 종목. 있으면 주특기 핵심 스탯이 21~25(초월)까지 가능 */
+  specialistTag?: SpecialistTag;
 
-  /** 44개 가시 스탯 (1~20) */
+  /** 44개 가시 스탯 (1~20, 스페셜리스트 핵심 스탯은 1~25) */
   stats: FighterStats;
   /** 히든 스탯 6개 (1~20). 엔진은 항상 사용, UI는 스카우팅 후 공개 */
   hiddenStats: HiddenStats;

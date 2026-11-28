@@ -15,12 +15,13 @@ import { upgradeFacility, FACILITY_INFO } from '../game/facilities';
 import { forceDreamMatch, sandboxResetAll, setGameMode } from '../game/sandbox';
 import { setTrainingFocus } from '../game/training';
 import { acceptBoutRequest, declineBoutRequest } from '../game/boutRequests';
+import { placeCallout } from '../game/calloutBoard';
 import { pendingDecisions, SAVE_VERSION } from '../game/core';
 import { fireStaff, hireStaff, setAutoDelegate } from '../game/staff';
 import { applyScheduleRecommendation, autoFillCard, AUTO_FILL_KO, delegateWholeEvent, type AutoFillPreset } from '../game/matchmaker';
 import { markNewsRead } from '../game/news';
 import { createNewGame } from '../game/newGame';
-import { announceEvent, cancelEvent, clearBout, createEvent, mediaBrawlers, runMediaDay, setBout, setPrices } from '../game/eventPlanner';
+import { announceEvent, cancelEvent, clearBout, createEvent, mediaBrawlers, runMediaDay, setBout, setPrices, slotForOrder, SLOT_LABEL } from '../game/eventPlanner';
 import { advanceWeek } from '../game/weekly';
 import { chooseInboxOption, markAllRead, markRead } from '../game/inbox';
 import { scoutFighter, signFighter } from '../game/signing';
@@ -116,6 +117,8 @@ interface GameStore {
   readNews(id: ID | 'ALL'): void;
   // 경기 요청함
   acceptRequest(requestId: ID): void;
+  /** 콜아웃 & 라이벌리 보드: 매치업을 빈 슬롯에 즉시 배치 */
+  placeCallout(eventId: ID, callerId: ID, targetId: ID): void;
   declineRequest(requestId: ID): void;
   // 파이트 나이트
   startFightNight(eventId: ID): void;
@@ -345,6 +348,15 @@ export const useGameStore = create<GameStore>()(
         setAutoDelegate: (on) => run((g) => setAutoDelegate(g, on), on ? '언랭커 재계약을 CBO에게 맡깁니다' : '언랭커 재계약도 직접 협상합니다'),
         readNews: (id) => run((g) => markNewsRead(g, id)),
         acceptRequest: (id) => run((g) => acceptBoutRequest(g, id), '요청을 수락해 대진을 잡았습니다'),
+        placeCallout: (eventId, callerId, targetId) => {
+          let msg = '';
+          run((g) => {
+            const r = placeCallout(g, eventId, callerId, targetId);
+            msg = `${g.fighters[callerId]?.nameKo} vs ${g.fighters[targetId]?.nameKo}: ${SLOT_LABEL[slotForOrder(r.order)]} (${r.order + 1}번 슬롯)에 배치했습니다`;
+            return r.state;
+          });
+          if (msg) pushToast('info', msg);
+        },
         declineRequest: (id) => run((g) => declineBoutRequest(g, id)),
         mediaDay: async (eventId, stance = 'RESPECT_TITLE') => {
           const g = get().game;

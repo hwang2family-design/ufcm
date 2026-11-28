@@ -1,8 +1,8 @@
 /**
- * FM 스타일 1~20 능력치 헬퍼 (순수 TS, 유니티 이식 대상)
+ * FM 스타일 1~20 능력치 헬퍼 (순수 TS, 유니티 이식 대상). 스페셜리스트 핵심 스탯은 21~25 초월 등급
  * 44개 가시 스탯은 4개 영역에 11개씩, 히든 스탯 6개, 선호 플레이(Traits) 8종.
  */
-import type { FighterStats, FighterTrait, HiddenStatKey, HiddenStats, StatArea, StatKey } from '../types/game';
+import type { FighterStats, FighterTrait, HiddenStatKey, HiddenStats, SpecialistTag, StatArea, StatKey } from '../types/game';
 
 export const STAT_GROUPS: Record<StatArea, StatKey[]> = {
   striking: ['boxing', 'combinations', 'kicking', 'bodyWork', 'clinchStriking', 'groundAndPound', 'punchPower', 'kickPower', 'headMovement', 'blocking', 'counterStriking'],
@@ -30,14 +30,66 @@ export const areaOf = (k: StatKey): StatArea => AREA_OF[k];
 
 export const clamp20 = (v: number) => Math.max(1, Math.min(20, Math.round(v)));
 
+// ─── 초월 스탯 (21~25) ────────────────────────────────────────
+/** 일반 상한 20, 스페셜리스트 핵심 스탯 상한 25 */
+export const STAT_NORMAL_MAX = 20;
+export const STAT_MAX = 25;
+
+/** 튜닝 수치: OVR 보너스와 엔진 지수 가중 */
+export const TRANSCEND_CONFIG = {
+  /** OVR: 20 초과 1포인트당 가산 (OVR은 20에서 상한) */
+  ovrBonusPerPoint: 0.06,
+  /** 엔진 환산: 20 초과분 d → 100 + 5 × (base^d − 1) / (base − 1). 21 → 105, 23 → 120, 25 → 약 145 */
+  engineBase: 1.3,
+  /** 초월 공격 스탯이 상대 방어 스탯보다 높을 때 1포인트당 데미지·넉다운·테이크다운·서브미션 성공 배율 */
+  edgePerPoint: 1.07,
+} as const;
+
+export const SPECIALIST_TAGS: SpecialistTag[] = ['WORLD_BOXING', 'OLYMPIC_WRESTLING', 'ADCC_GRAPPLING', 'KICKBOXING_CHAMP'];
+
+/** 스페셜리스트 종목별 표시명과 초월(21~25)이 허용되는 핵심 스탯 */
+export const SPECIALIST_INFO: Record<SpecialistTag, { ko: string; short: string; core: StatKey[] }> = {
+  WORLD_BOXING: { ko: '복싱 세계챔프', short: '복싱', core: ['boxing', 'punchPower', 'handSpeed', 'combinations', 'headMovement', 'blocking', 'counterStriking', 'footwork', 'bodyWork'] },
+  OLYMPIC_WRESTLING: { ko: '올림픽 레슬러', short: '레슬링', core: ['takedownOffense', 'takedownDefense', 'chainWrestling', 'clinchControl', 'topControl', 'scrambling', 'cageEscape', 'strength'] },
+  ADCC_GRAPPLING: { ko: 'ADCC 챔피언', short: '주짓수', core: ['submissionOffense', 'submissionDefense', 'guardPlay', 'guardPassing', 'scrambling', 'topControl', 'flexibility'] },
+  KICKBOXING_CHAMP: { ko: '킥복싱 챔피언', short: '킥복싱', core: ['kicking', 'kickPower', 'clinchStriking', 'combinations', 'distanceControl', 'blocking', 'footwork', 'legDurability'] },
+};
+
+/** 이 선수(종목)가 이 스탯에서 가질 수 있는 최대치 */
+export const statCap = (tag: SpecialistTag | undefined, k: StatKey): number => (tag && SPECIALIST_INFO[tag]?.core.includes(k) ? STAT_MAX : STAT_NORMAL_MAX);
+export const clampStat = (v: number, cap: number = STAT_NORMAL_MAX) => Math.max(1, Math.min(cap, Math.round(v)));
+export const isTranscendent = (v: number) => v > STAT_NORMAL_MAX;
+
+/** 초월 스탯 목록 (높은 순) */
+export function transcendentStats(stats: FighterStats): Array<{ k: StatKey; v: number }> {
+  return ALL_STAT_KEYS.map((k) => ({ k, v: getStat(stats, k) }))
+    .filter((x) => x.v > STAT_NORMAL_MAX)
+    .sort((a, b) => b.v - a.v);
+}
+
+/** 엔진 내부 환산 (1~20 → ×5 그대로, 21~25 → 지수 가중) */
+export function engineStat(v: number): number {
+  if (v <= STAT_NORMAL_MAX) return v * 5;
+  const d = v - STAT_NORMAL_MAX;
+  const b = TRANSCEND_CONFIG.engineBase;
+  return 100 + (5 * (Math.pow(b, d) - 1)) / (b - 1);
+}
+
+/** 초월 우위 배율: 공격 스탯이 20을 넘고 상대 방어 스탯보다 높을 때만 1 초과 (원본 1~25 스케일) */
+export function transcendEdge(att: number, def: number): number {
+  if (att <= STAT_NORMAL_MAX) return 1;
+  const gap = att - Math.max(STAT_NORMAL_MAX, def);
+  return gap > 0 ? Math.pow(TRANSCEND_CONFIG.edgePerPoint, gap) : 1;
+}
+
 export function getStat(stats: FighterStats, k: StatKey): number {
   return (stats[AREA_OF[k]] as unknown as Record<StatKey, number>)[k];
 }
 
-/** 불변 갱신: 한 스탯을 바꾼 새 FighterStats */
-export function withStat(stats: FighterStats, k: StatKey, value: number): FighterStats {
+/** 불변 갱신: 한 스탯을 바꾼 새 FighterStats (cap 기본 20, 스페셜리스트 핵심 스탯은 statCap()으로 25) */
+export function withStat(stats: FighterStats, k: StatKey, value: number, cap: number = STAT_NORMAL_MAX): FighterStats {
   const area = AREA_OF[k];
-  return { ...stats, [area]: { ...stats[area], [k]: clamp20(value) } };
+  return { ...stats, [area]: { ...stats[area], [k]: clampStat(value, cap) } };
 }
 
 export const areaAverage = (stats: FighterStats, area: StatArea) => STAT_GROUPS[area].reduce((s, k) => s + getStat(stats, k), 0) / STAT_GROUPS[area].length;
@@ -46,17 +98,21 @@ export const overallAverage = (stats: FighterStats) => ALL_STAT_KEYS.reduce((s, 
 
 /**
  * 종합 능력치 (1~20, 소수 1자리). 경기력에 직결되는 스탯에 가중치.
- * 감량·쇼맨십처럼 경기력과 무관한 스탯은 제외
+ * 감량·쇼맨십처럼 경기력과 무관한 스탯은 제외.
+ * 초월 스탯(21~25)은 20으로 계산한 뒤 초과분을 가산점으로 더하고, 결과는 20에서 상한 (20점 스케일 유지)
  */
 export function overallRating(stats: FighterStats): number {
   const exclude = new Set<StatKey>(['weightCut', 'showmanship', 'naturalFitness']);
   const keys = ALL_STAT_KEYS.filter((k) => !exclude.has(k));
-  const vals = keys.map((k) => getStat(stats, k)).sort((a, b) => b - a);
+  const raw = keys.map((k) => getStat(stats, k));
+  const over = raw.reduce((s, v) => s + Math.max(0, v - STAT_NORMAL_MAX), 0);
+  const vals = raw.map((v) => Math.min(STAT_NORMAL_MAX, v)).sort((a, b) => b - a);
   // 상위 스탯(무기)이 더 중요: 상위 절반 60%, 하위 절반 40%
   const half = Math.ceil(vals.length / 2);
   const top = vals.slice(0, half).reduce((s, v) => s + v, 0) / half;
   const rest = vals.slice(half).reduce((s, v) => s + v, 0) / (vals.length - half);
-  return Math.round((top * 0.6 + rest * 0.4) * 10) / 10;
+  const base = top * 0.6 + rest * 0.4 + over * TRANSCEND_CONFIG.ovrBonusPerPoint;
+  return Math.round(Math.min(STAT_NORMAL_MAX, base) * 10) / 10;
 }
 
 export function isStatsShape(stats: unknown): stats is FighterStats {

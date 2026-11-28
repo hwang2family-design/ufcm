@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Brain, Briefcase, FlaskConical, Loader2, Lock, Megaphone, Plus, Scale, Siren, Sparkles, Trash2, Tv, Wand2, X } from 'lucide-react';
+import { Brain, Briefcase, ChevronDown, ChevronRight, Flame, FlaskConical, Loader2, Lock, Megaphone, Plus, Scale, Siren, Sparkles, Trash2, Tv, Wand2, X, Zap } from 'lucide-react';
+import { CALLOUT_BOARD_CONFIG, CALLOUT_SOURCE_KO, calloutBoard, type CalloutSource } from '@/game/calloutBoard';
 import { pairSlotIssue, prelimComplainers, slotRuleText } from '@/game/cardHierarchy';
 import { isSandbox } from '@/game/sandbox';
 import { activeClasses, pairingClass, WEIGHT_CLASS_INFO, weightClassLabel } from '@/game/weightClass';
@@ -430,6 +431,8 @@ function EventPlanner({ game, event }: { game: GameState; event: FightEvent }) {
           <span className="basis-full text-xs text-muted-foreground">{AUTO_FILL_KO[preset].desc}</span>
         </div>
       )}
+
+      {planning && <CalloutBoardPanel game={game} event={event} />}
 
       <div className="grid gap-4 xl:grid-cols-[1fr_360px]">
         <div className="space-y-3">
@@ -1140,5 +1143,81 @@ function DreamMatchPanel({ game, event }: { game: GameState; event: FightEvent }
         </Button>
       </CardContent>
     </Card>
+  );
+}
+
+const SOURCE_TONE: Record<CalloutSource, string> = {
+  REQUEST: 'bg-amber-500/15 text-amber-300',
+  OCTAGON: 'bg-red-500/15 text-red-300',
+  NEWS: 'bg-sky-500/15 text-sky-300',
+  RIVALRY: 'bg-violet-500/15 text-violet-300',
+};
+
+/** [실시간 콜아웃 & 라이벌리 보드]: 경기 요청 지목·옥타곤/뉴스 콜아웃·라이벌리 60+ 매치업을 이 대회 날짜 기준으로 모아 원클릭 배치 */
+function CalloutBoardPanel({ game, event }: { game: GameState; event: FightEvent }) {
+  const place = useGameStore((s) => s.placeCallout);
+  const [open, setOpen] = useState(true);
+  const [wc, setWc] = useState<WeightClass | 'ALL'>('ALL');
+  const entries = useMemo(() => calloutBoard(game, event.id), [game, event.id]);
+  const classes = activeClasses(game);
+  const multi = classes.length > 1;
+  const shown = entries.filter((e) => wc === 'ALL' || e.weightClass === wc);
+  const counts: Partial<Record<WeightClass | 'ALL', number>> = { ALL: entries.length };
+  for (const c of classes) counts[c] = entries.filter((e) => e.weightClass === c).length;
+  return (
+    <div className="rounded-md border border-red-400/30 bg-red-500/[0.04]">
+      <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
+        <button type="button" onClick={() => setOpen((v) => !v)} className="flex items-center gap-1.5 font-semibold" aria-expanded={open}>
+          {open ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
+          <Flame className="size-4 text-red-300" /> 실시간 콜아웃 & 라이벌리 보드
+          <Badge variant="outline">{entries.length}</Badge>
+        </button>
+        <span className="text-xs text-muted-foreground">
+          {weekLabelShort(game, event.week)} 기준, 둘 다 출전 가능한 매치업 · 경기 요청 지목 · 최근 {CALLOUT_BOARD_CONFIG.recentWeeks}주 옥타곤/뉴스 콜아웃 · 라이벌리 {CALLOUT_BOARD_CONFIG.rivalryMin}+
+        </span>
+        {open && multi && (
+          <span className="ml-auto">
+            <ClassFilter value={wc} onChange={setWc} classes={classes} counts={counts} />
+          </span>
+        )}
+      </div>
+      {open && (
+        <div className="max-h-[360px] space-y-1.5 overflow-y-auto border-t border-red-400/20 px-3 py-2">
+          {shown.length === 0 && <p className="py-2 text-xs text-muted-foreground">지금 이 대회에 바로 잡을 수 있는 콜아웃·라이벌 매치업이 없습니다.</p>}
+          {shown.map((e) => {
+            const a = game.fighters[e.callerId];
+            const b = game.fighters[e.targetId];
+            return (
+              <div key={e.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-background/40 px-3 py-2 text-xs">
+                <div className="flex flex-wrap items-center gap-1">
+                  <ClassTag wc={e.weightClass} superfight={e.superfight} />
+                  {e.sources.map((src) => (
+                    <span key={src} className={cn('rounded px-1.5 py-0.5 text-[10px] font-semibold', SOURCE_TONE[src])}>
+                      {CALLOUT_SOURCE_KO[src]}
+                    </span>
+                  ))}
+                </div>
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-sm">
+                  <FighterLink f={a} showRank />
+                  <span className="text-[11px] text-muted-foreground">{e.sources.includes('REQUEST') || e.sources.includes('OCTAGON') || e.sources.includes('NEWS') ? '→ 지목' : 'vs'}</span>
+                  <FighterLink f={b} showRank />
+                  {e.rivalry > 0 && <span className={cn('text-[11px]', e.rivalry >= CALLOUT_BOARD_CONFIG.rivalryMin ? 'text-warning' : 'text-muted-foreground')}>라이벌 {Math.round(e.rivalry)}</span>}
+                </div>
+                <div className="text-right tabular">
+                  <div>
+                    Hype <b className="text-primary">+{e.hypeBonus}</b>
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">경기 Hype {e.hype}</div>
+                </div>
+                <Button size="sm" disabled={e.order === null} onClick={() => place(event.id, e.callerId, e.targetId)} title={e.order === null ? '이 매치업이 들어갈 빈 슬롯이 없습니다' : `${SLOT_LABEL[slotForOrder(e.order)]} (${e.order + 1}번 슬롯)`}>
+                  <Zap /> 빈 슬롯에 즉시 배치{e.order !== null && <span className="text-[10px] opacity-80">· {SLOT_LABEL[slotForOrder(e.order)]}</span>}
+                </Button>
+                {e.quote && <p className="basis-full truncate italic text-muted-foreground">“{e.quote}”</p>}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }

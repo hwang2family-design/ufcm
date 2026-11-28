@@ -17,7 +17,9 @@
     "check:ai": "tsx scripts/checkAi.ts",
     "check:systems": "tsx scripts/checkSystems.ts",
     "check:stage11": "tsx scripts/checkStage11.ts",
-    "check:divisions": "tsx scripts/checkDivisions.ts"
+    "check:divisions": "tsx scripts/checkDivisions.ts",
+    "check:stage13": "tsx scripts/checkStage13.ts",
+    "export:roster": "tsx scripts/exportRosterList.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

@@ -74,19 +74,19 @@ const UFC_LW: Record<string, FighterSpec> = {
   'Gervonta Davis': {
     rank: null,
     record: '0-0',
-    stats: { boxing: 19, punchPower: 20, counterStriking: 18, takedownDefense: 3, submissionDefense: 2 },
+    stats: { boxing: 23, punchPower: 25, counterStriking: 18, takedownDefense: 3, submissionDefense: 2 }, // 복싱 세계챔프: 초월 임시값
     hidden: { mmaTranslation: 11 },
   },
   'Shakur Stevenson': {
     rank: null,
     record: '0-0',
-    stats: { boxing: 19, headMovement: 20, distanceControl: 19, footwork: 19, takedownDefense: 3, submissionDefense: 3 },
+    stats: { boxing: 23, headMovement: 24, distanceControl: 19, footwork: 19, takedownDefense: 3, submissionDefense: 3 }, // 복싱 세계챔프: 초월 임시값
     hidden: { mmaTranslation: 13 },
   },
   'Zain Retherford': {
     rank: null,
     record: '0-0',
-    stats: { takedownOffense: 20, chainWrestling: 19, topControl: 18, cardio: 19, boxing: 4, headMovement: 4 },
+    stats: { takedownOffense: 24, chainWrestling: 23, topControl: 18, cardio: 19, boxing: 4, headMovement: 4 }, // 올림픽 레슬러: 초월 임시값
     hidden: { mmaTranslation: 15 },
   },
 };

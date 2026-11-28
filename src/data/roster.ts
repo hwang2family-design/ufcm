@@ -1,5 +1,5 @@
 import type { Fighter, RosterFile, WeightClass } from '../types/game';
-import { ALL_STAT_KEYS, getStat, HIDDEN_KEYS, isHiddenShape, isStatsShape, TRAITS } from '../engine/stats';
+import { ALL_STAT_KEYS, getStat, HIDDEN_KEYS, isHiddenShape, isStatsShape, SPECIALIST_TAGS, statCap, TRAITS } from '../engine/stats';
 import { isLegacyStats, upgradeLegacyFighter } from './legacyRoster';
 import ufcRosterJson from './lightweightRoster.json';
 import featherweightRosterJson from './featherweightRoster.json';
@@ -71,7 +71,14 @@ export function validateRoster(data: unknown): string[] {
     if (!f.physical || !inRange(f.physical.heightCm, 140, 220) || !inRange(f.physical.reachCm, 140, 230)) errors.push(`${tag}: 신장/리치 오류`);
 
     if (!isStatsShape(f.stats)) errors.push(`${tag}: stats는 striking/grappling/mental/physical 4개 영역 44개 필드가 필요합니다`);
-    else for (const k of ALL_STAT_KEYS) if (!isStat20(getStat(f.stats, k))) errors.push(`${tag}: ${k}가 1~20 정수가 아닙니다`);
+    else
+      for (const k of ALL_STAT_KEYS) {
+        const cap = statCap(f.specialistTag, k);
+        const v = getStat(f.stats, k);
+        if (!(inRange(v, 1, cap) && Number.isInteger(v)))
+          errors.push(`${tag}: ${k}가 1~${cap} 정수가 아닙니다${v > 20 && cap === 20 ? ' (21~25는 specialistTag 선수의 주특기 핵심 스탯만 가능)' : ''}`);
+      }
+    if (f.specialistTag !== undefined && !SPECIALIST_TAGS.includes(f.specialistTag)) errors.push(`${tag}: 잘못된 specialistTag ${f.specialistTag} (${SPECIALIST_TAGS.join(' / ')})`);
 
     if (!isHiddenShape(f.hiddenStats)) errors.push(`${tag}: hiddenStats 6개 필드가 필요합니다`);
     else for (const k of HIDDEN_KEYS) if (!isStat20(f.hiddenStats[k])) errors.push(`${tag}: hiddenStats.${k}가 1~20 정수가 아닙니다`);

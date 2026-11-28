@@ -2,14 +2,14 @@
 
 import { useState } from 'react';
 import { Pencil, Save, UserPlus, X } from 'lucide-react';
-import type { FighterOrigin, FighterTrait, FightingStyle, HiddenStatKey, Personality, StatKey, WeightClass } from '@/types/game';
+import type { FighterOrigin, FighterTrait, FightingStyle, HiddenStatKey, Personality, SpecialistTag, StatKey, WeightClass } from '@/types/game';
 import { adjacentClass, WEIGHT_CLASSES, weightClassLabel } from '@/game/weightClass';
 import { useGameStore } from '@/store/gameStore';
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
-import { AREA_KO, HIDDEN_KEYS, HIDDEN_KO, overallRating, STAT_AREAS, STAT_GROUPS, STAT_KO, TRAIT_KO, TRAITS } from '@/engine/stats';
+import { AREA_KO, HIDDEN_KEYS, HIDDEN_KO, overallRating, SPECIALIST_INFO, SPECIALIST_TAGS, STAT_AREAS, STAT_GROUPS, STAT_KO, STAT_MAX, STAT_NORMAL_MAX, statCap, TRAIT_KO, TRAITS } from '@/engine/stats';
 import { draftOf, presetDraft, PRESET_INFO, type CreatorPreset, type FighterDraft } from '@/game/editor';
 import { ORIGIN_KO, PERSONALITY_KO, Stat20, stat20Class, STYLE_KO } from './fighter-bits';
 
@@ -17,18 +17,22 @@ const STYLES = Object.keys(STYLE_KO) as FightingStyle[];
 const PERSONALITIES = Object.keys(PERSONALITY_KO) as Personality[];
 const ORIGINS = Object.keys(ORIGIN_KO) as FighterOrigin[];
 
-/** 숫자 입력 (1~20 능력치용 작은 칸) */
-function NumCell({ label, value, onChange, min = 1, max = 20, wide = false }: { label: string; value: number; onChange: (v: number) => void; min?: number; max?: number; wide?: boolean }) {
+/** 숫자 입력 (1~20 능력치용 작은 칸, 스페셜리스트 핵심 스탯은 1~25) */
+function NumCell({ label, value, onChange, min = 1, max = 20, wide = false, stat = false }: { label: string; value: number; onChange: (v: number) => void; min?: number; max?: number; wide?: boolean; stat?: boolean }) {
+  const isStat = stat || max === STAT_NORMAL_MAX;
   return (
-    <label className={cn('flex items-center justify-between gap-2 text-xs', wide && 'col-span-2')}>
-      <span className="truncate text-muted-foreground">{label}</span>
+    <label className={cn('flex items-center justify-between gap-2 text-xs', wide && 'col-span-2')} title={max === STAT_MAX ? '스페셜리스트 핵심 스탯: 21~25 초월 등급까지 가능' : undefined}>
+      <span className={cn('truncate', max === STAT_MAX ? 'text-amber-200' : 'text-muted-foreground')}>
+        {label}
+        {max === STAT_MAX && <span className="ml-0.5 text-[10px]">★</span>}
+      </span>
       <input
         type="number"
         min={min}
         max={max}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className={cn('h-7 rounded border border-input bg-transparent px-1.5 text-right text-xs tabular outline-none focus-visible:ring-2 focus-visible:ring-ring', max > 1000 ? 'w-28' : 'w-14', max === 20 && stat20Class(value))}
+        className={cn('h-7 rounded border border-input bg-transparent px-1.5 text-right text-xs tabular outline-none focus-visible:ring-2 focus-visible:ring-ring', max > 1000 ? 'w-28' : 'w-14', isStat && stat20Class(value), value > STAT_NORMAL_MAX && 'border-amber-300/60 bg-violet-500/10')}
       />
     </label>
   );
@@ -94,6 +98,16 @@ export function FighterEditorForm({ draft, onChange, classSelect = true }: { dra
             ))}
           </NativeSelect>
         </Field>
+        <Field label="스페셜리스트 (초월 21~25)">
+          <NativeSelect value={draft.specialistTag ?? ''} onChange={(e) => set('specialistTag', (e.target.value || undefined) as SpecialistTag | undefined)}>
+            <option value="">없음 (일반 1~20)</option>
+            {SPECIALIST_TAGS.map((x) => (
+              <option key={x} value={x}>
+                {SPECIALIST_INFO[x].ko}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
         <Field label="출신">
           <NativeSelect value={draft.origin} onChange={(e) => set('origin', e.target.value as FighterOrigin)}>
             {ORIGINS.map((x) => (
@@ -134,7 +148,7 @@ export function FighterEditorForm({ draft, onChange, classSelect = true }: { dra
           <div key={area} className="space-y-1">
             <h4 className="text-xs font-semibold uppercase text-muted-foreground">{AREA_KO[area]}</h4>
             {STAT_GROUPS[area].map((k) => (
-              <NumCell key={k} label={STAT_KO[k]} value={(draft.stats[area] as unknown as Record<string, number>)[k]} onChange={(v) => setStat(area, k, v)} />
+              <NumCell key={k} stat label={STAT_KO[k]} max={statCap(draft.specialistTag, k)} value={(draft.stats[area] as unknown as Record<string, number>)[k]} onChange={(v) => setStat(area, k, v)} />
             ))}
           </div>
         ))}
@@ -181,7 +195,7 @@ export function InGameEditor({ fighterId, onClose }: { fighterId: string; onClos
       <div className="flex items-center gap-2">
         <Pencil className="size-4 text-violet-300" />
         <b className="text-sm">인게임 에디터</b>
-        <span className="text-xs text-muted-foreground">저장하면 바로 게임에 반영됩니다 (능력치 1~20, 히든 1~20)</span>
+        <span className="text-xs text-muted-foreground">저장하면 바로 게임에 반영됩니다 (능력치 1~20, 스페셜리스트 핵심 스탯 ★ 1~25, 히든 1~20)</span>
         <div className="ml-auto flex gap-1">
           <Button size="sm" variant="ghost" onClick={onClose}>
             <X /> 취소

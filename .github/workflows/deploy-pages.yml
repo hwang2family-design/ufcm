@@ -32,6 +32,7 @@ jobs:
       - run: npm run check:systems
       - run: npm run check:stage11
       - run: npm run check:divisions
+      - run: npm run check:stage13
       - name: Build (static export, AI 라우트 제외 · 템플릿 모드)
         run: npm run build:pages
         env:

@@ -32,6 +32,7 @@ import { cn } from "@/lib/utils";
 import {
   AreaSummary,
   OriginBadge,
+  SpecialistBadge,
   RankChip,
   Stat20,
   StyleBadge,
@@ -519,6 +520,7 @@ export function RosterScreen() {
                             <WeightClassBadge f={f} short />
                           )}
                           <OriginBadge origin={f.origin} />
+                          <SpecialistBadge tag={f.specialistTag} />
                         </div>
                       </TD>
                       <TD>

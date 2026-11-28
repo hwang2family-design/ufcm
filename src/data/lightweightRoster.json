@@ -7801,15 +7801,16 @@
       "style": "STRIKER",
       "personality": "VILLAIN",
       "origin": "CROSSOVER_BOXING",
+      "specialistTag": "WORLD_BOXING",
       "stats": {
         "striking": {
-          "boxing": 19,
+          "boxing": 23,
           "combinations": 17,
           "kicking": 3,
           "bodyWork": 18,
           "clinchStriking": 10,
           "groundAndPound": 3,
-          "punchPower": 20,
+          "punchPower": 25,
           "kickPower": 4,
           "headMovement": 17,
           "blocking": 16,
@@ -7843,7 +7844,7 @@
         },
         "physical": {
           "footwork": 17,
-          "handSpeed": 19,
+          "handSpeed": 22,
           "explosiveness": 19,
           "strength": 13,
           "cardio": 15,
@@ -7864,7 +7865,7 @@
         "ambition": 13
       },
       "traits": [],
-      "potential": 13,
+      "potential": 14,
       "physical": {
         "heightCm": 166,
         "reachCm": 171,
@@ -7929,9 +7930,10 @@
       "style": "STRIKER",
       "personality": "TRASH_TALKER",
       "origin": "CROSSOVER_BOXING",
+      "specialistTag": "WORLD_BOXING",
       "stats": {
         "striking": {
-          "boxing": 19,
+          "boxing": 23,
           "combinations": 16,
           "kicking": 3,
           "bodyWork": 16,
@@ -7939,9 +7941,9 @@
           "groundAndPound": 3,
           "punchPower": 13,
           "kickPower": 3,
-          "headMovement": 20,
-          "blocking": 18,
-          "counterStriking": 19
+          "headMovement": 24,
+          "blocking": 21,
+          "counterStriking": 23
         },
         "grappling": {
           "takedownOffense": 2,
@@ -8056,6 +8058,7 @@
       "style": "WRESTLER",
       "personality": "GENTLEMAN",
       "origin": "CROSSOVER_WRESTLING",
+      "specialistTag": "OLYMPIC_WRESTLING",
       "stats": {
         "striking": {
           "boxing": 4,
@@ -8071,15 +8074,15 @@
           "counterStriking": 3
         },
         "grappling": {
-          "takedownOffense": 20,
-          "takedownDefense": 19,
-          "chainWrestling": 19,
+          "takedownOffense": 24,
+          "takedownDefense": 22,
+          "chainWrestling": 23,
           "clinchControl": 17,
           "cageEscape": 15,
           "topControl": 18,
           "guardPassing": 12,
           "guardPlay": 6,
-          "scrambling": 18,
+          "scrambling": 21,
           "submissionOffense": 6,
           "submissionDefense": 10
         },
@@ -8119,7 +8122,7 @@
         "ambition": 15
       },
       "traits": [],
-      "potential": 13,
+      "potential": 14,
       "physical": {
         "heightCm": 170,
         "reachCm": 173,

@@ -2,8 +2,8 @@
  * 실제 UFC 로스터 생성 도구 (체급 공용): 스타일 프로필 + 레벨(tier) + 나이 보정 + 개별 보정으로 44개 능력치를 만듭니다.
  * buildFullRoster.ts가 라이트급·페더급·웰터급 정의를 넘겨 JSON을 씁니다.
  */
-import type { Fighter, FighterOrigin, FighterStats, FighterTrait, FightingStyle, HiddenStats, Personality, StatKey, WeightClass } from '../src/types/game';
-import { ALL_STAT_KEYS, areaOf, overallRating } from '../src/engine/stats';
+import type { Fighter, FighterOrigin, FighterStats, FighterTrait, FightingStyle, HiddenStats, Personality, SpecialistTag, StatKey, WeightClass } from '../src/types/game';
+import { ALL_STAT_KEYS, areaOf, clampStat, overallRating, statCap } from '../src/engine/stats';
 import type { FighterSpec } from './rosterSpec';
 
 export type Offsets = Partial<Record<StatKey, number>>;
@@ -49,6 +49,8 @@ export interface Def {
   style: FightingStyle;
   pers: Personality;
   origin?: FighterOrigin;
+  /** 타 종목 월드클래스 스페셜리스트: 지정하면 o(개별 보정)에서 주특기 핵심 스탯을 21~25로 줄 수 있음 */
+  specialist?: SpecialistTag;
   rank: number | null;
   fa?: boolean;
   /** W, L, D, KO, SUB, DEC, streak */
@@ -108,7 +110,7 @@ export function buildStats(d: Def, spec?: FighterSpec): FighterStats {
     flat.composure += Math.min(2, (d.age - 29) * 0.3);
   }
   for (const k of ALL_STAT_KEYS) flat[k] = clamp(flat[k] + noise(d.id, k));
-  for (const [k, v] of Object.entries(d.o ?? {})) if ((ALL_STAT_KEYS as string[]).includes(k)) flat[k] = clamp(v as number);
+  for (const [k, v] of Object.entries(d.o ?? {})) if ((ALL_STAT_KEYS as string[]).includes(k)) flat[k] = clampStat(v as number, statCap(d.specialist, k as StatKey));
   // 사용자 지정 값은 마지막에 그대로
   for (const [k, v] of Object.entries(spec?.stats ?? {})) flat[k] = v as number;
 
@@ -158,6 +160,7 @@ export function buildFighters(defs: Def[], weightClass: WeightClass, specs?: Rec
       style: d.style,
       personality: d.pers,
       origin: d.origin ?? 'HOMEGROWN',
+      ...(d.specialist ? { specialistTag: d.specialist } : {}),
       stats,
       hiddenStats: buildHidden(d, spec),
       traits,

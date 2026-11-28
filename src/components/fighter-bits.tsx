@@ -1,11 +1,11 @@
 'use client';
 
-import type { Fighter, FighterOrigin, FighterTrait, FightingStyle, HiddenStatKey, Personality, StatArea, StatKey, WeightClass } from '@/types/game';
+import type { Fighter, FighterOrigin, FighterTrait, FightingStyle, HiddenStatKey, Personality, SpecialistTag, StatArea, StatKey, WeightClass } from '@/types/game';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { rankLabel } from '@/game/core';
 import { WEIGHT_CLASS_INFO, weightClassLabel } from '@/game/weightClass';
-import { AREA_KO, areaAverage, getStat, HIDDEN_KEYS, HIDDEN_KO, overallRating, STAT_AREAS, STAT_GROUPS, STAT_KO, TRAIT_KO } from '@/engine/stats';
+import { ALL_STAT_KEYS, AREA_KO, areaAverage, getStat, HIDDEN_KEYS, HIDDEN_KO, overallRating, SPECIALIST_INFO, STAT_AREAS, STAT_GROUPS, STAT_KO, STAT_NORMAL_MAX, TRAIT_KO, transcendentStats } from '@/engine/stats';
 import { useGameStore } from '@/store/gameStore';
 
 export const STYLE_KO: Record<FightingStyle, string> = { STRIKER: '타격가', WRESTLER: '레슬러', BJJ_SPECIALIST: '주짓떼로', ALL_ROUNDER: '올라운더' };
@@ -101,6 +101,7 @@ export function RankChip({ rank, className }: { rank: number | null; className?:
 
 /** FM 색상: 1~5 어두운 회색, 6~10 밝은 회색, 11~15 하늘색, 16~17 에메랄드, 18~20 골드 */
 export function stat20Class(v: number): string {
+  if (v > STAT_NORMAL_MAX) return v >= 23 ? 'text-amber-200 font-black' : 'text-violet-300 font-black';
   if (v >= 18) return 'text-amber-400 font-extrabold';
   if (v >= 16) return 'text-emerald-400 font-bold';
   if (v >= 11) return 'text-sky-400 font-semibold';
@@ -109,7 +110,68 @@ export function stat20Class(v: number): string {
 }
 
 export function Stat20({ v, className }: { v: number; className?: string }) {
-  return <span className={cn('tabular', stat20Class(Math.round(v)), className)}>{Number.isInteger(v) ? v : v.toFixed(1)}</span>;
+  const text = Number.isInteger(v) ? v : v.toFixed(1);
+  if (v > STAT_NORMAL_MAX)
+    return (
+      <span
+        title="초월 등급 (21~25): 타 종목 월드클래스 스페셜리스트의 주특기"
+        className={cn('inline-flex items-center gap-0.5 rounded bg-gradient-to-r from-amber-400/25 to-violet-500/30 px-1 tabular ring-1 ring-amber-300/40', stat20Class(Math.round(v)), className)}
+      >
+        <span className="text-[0.8em]">★</span>
+        {text}
+      </span>
+    );
+  return <span className={cn('tabular', stat20Class(Math.round(v)), className)}>{text}</span>;
+}
+
+/** 스페셜리스트 종목 배지 (예: ★ 복싱 세계챔프) */
+export function SpecialistBadge({ tag, className }: { tag?: SpecialistTag; className?: string }) {
+  if (!tag || !SPECIALIST_INFO[tag]) return null;
+  return (
+    <span
+      title={`타 종목 월드클래스 스페셜리스트: ${SPECIALIST_INFO[tag].core.map((k) => STAT_KO[k]).join('·')}이(가) 21~25 초월 등급까지 가능`}
+      className={cn('inline-flex items-center gap-1 rounded-md bg-gradient-to-r from-amber-400/25 to-violet-500/30 px-1.5 py-0.5 text-[11px] font-bold text-amber-100 ring-1 ring-amber-300/40', className)}
+    >
+      ★ {SPECIALIST_INFO[tag].ko}
+    </span>
+  );
+}
+
+/** 초월(21~25) 스탯 칩: "펀치 파워 25" */
+export function TranscendChips({ f, limit = 4 }: { f: Pick<Fighter, 'stats'>; limit?: number }) {
+  const list = transcendentStats(f.stats).slice(0, limit);
+  if (!list.length) return null;
+  return (
+    <div className="flex flex-wrap gap-1">
+      {list.map(({ k, v }) => (
+        <span key={k} className="inline-flex items-center gap-1 rounded bg-gradient-to-r from-amber-400/20 to-violet-500/25 px-1.5 py-0.5 text-[11px] ring-1 ring-amber-300/40">
+          <span className="text-amber-100/80">{STAT_KO[k]}</span>
+          <b className={cn('tabular', stat20Class(v))}>★{v}</b>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** 치명적 약점 스탯 칩 (경기력 관련 스탯 중 6 이하, 낮은 순) */
+export function WeaknessChips({ f, limit = 3, max = 6 }: { f: Pick<Fighter, 'stats'>; limit?: number; max?: number }) {
+  const skip = new Set<StatKey>(['showmanship', 'weightCut', 'naturalFitness']);
+  const list = ALL_STAT_KEYS.filter((k) => !skip.has(k))
+    .map((k) => ({ k, v: getStat(f.stats, k) }))
+    .filter((x) => x.v <= max)
+    .sort((a, b) => a.v - b.v)
+    .slice(0, limit);
+  if (!list.length) return null;
+  return (
+    <div className="flex flex-wrap gap-1">
+      {list.map(({ k, v }) => (
+        <span key={k} className="inline-flex items-center gap-1 rounded bg-red-500/10 px-1.5 py-0.5 text-[11px] ring-1 ring-red-400/30" title="치명적 약점">
+          <span className="text-red-200/80">{STAT_KO[k]}</span>
+          <b className="tabular text-red-300">{v}</b>
+        </span>
+      ))}
+    </div>
+  );
 }
 
 /** 44개 능력치를 타격/그래플링/멘탈/피지컬 4단 그리드로 */
@@ -126,7 +188,7 @@ export function StatGrid({ f }: { f: Fighter }) {
             <tbody>
               {STAT_GROUPS[area].map((k) => (
                 <tr key={k}>
-                  <td className="py-[3px] text-muted-foreground">{STAT_KO[k]}</td>
+                  <td className={cn('py-[3px]', getStat(f.stats, k) > STAT_NORMAL_MAX ? 'font-semibold text-amber-200' : 'text-muted-foreground')}>{STAT_KO[k]}</td>
                   <td className="py-[3px] text-right text-sm">
                     <Stat20 v={getStat(f.stats, k)} />
                   </td>

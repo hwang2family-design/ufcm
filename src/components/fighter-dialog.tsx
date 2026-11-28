@@ -17,7 +17,7 @@ import type { Fighter, StatKey, TrainingFocus } from '@/types/game';
 import { overallRating } from '@/engine/stats';
 import { getNextAvailableWeek, REST_CONFIG, weeksIdle } from '@/engine/readiness';
 import { weekLabel, weekToDateString } from '@/game/calendar';
-import { HiddenStatList, OriginBadge, PersonalityBadge, RankChip, Stat20, StatGrid, StyleBadge, TraitBadges, WeightClassBadge } from './fighter-bits';
+import { HiddenStatList, OriginBadge, PersonalityBadge, RankChip, SpecialistBadge, Stat20, StatGrid, StyleBadge, TraitBadges, TranscendChips, WeightClassBadge } from './fighter-bits';
 import { adjacentClass, superfightEligible, WEIGHT_CLASS_CONFIG, weightClassKo, weightClassLabel } from '@/game/weightClass';
 import type { GameState, WeightClass } from '@/types/game';
 
@@ -49,6 +49,7 @@ export function FighterDialog() {
                 <StyleBadge style={f.style} />
                 <PersonalityBadge p={f.personality} />
                 <OriginBadge origin={f.origin} />
+                <SpecialistBadge tag={f.specialistTag} />
                 {f.status === 'INJURED' && <Badge variant="destructive">부상 ({f.injury?.description})</Badge>}
                 {f.status === 'FREE_AGENT' && <Badge variant="outline">FA</Badge>}
                 {f.status === 'NEGOTIATING' && <Badge variant="warning">재계약 협상 중{f.injury ? ` · 부상 (${f.injury.description})` : ''}</Badge>}
@@ -58,7 +59,8 @@ export function FighterDialog() {
                 {f.programOrigin && <Badge variant="violet">{PROGRAM_INFO[f.programOrigin].short} 출신</Badge>}
                 {f.edited && <Badge variant="outline">에디터 수정</Badge>}
               </div>
-              <div className="mt-2">
+              <div className="mt-2 space-y-1.5">
+                <TranscendChips f={f} limit={6} />
                 <TraitBadges traits={f.traits} />
               </div>
             </div>

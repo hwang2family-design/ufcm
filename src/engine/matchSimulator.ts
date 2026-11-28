@@ -35,7 +35,7 @@ import type {
   TurnLog,
 } from '../types/game';
 import { clamp, createRng, deriveSeed, type Rng } from './rng';
-import { ALL_STAT_KEYS, getStat, overallRating } from './stats';
+import { ALL_STAT_KEYS, engineStat, getStat, overallRating, transcendEdge } from './stats';
 import { rematchInfo } from './matchHistory';
 
 // ─────────────────────────────────────────────────────────────
@@ -188,8 +188,28 @@ const opp = (ctx: Ctx, c: Combatant) => (c === ctx.a ? ctx.b : ctx.a);
 
 function toStat100(f: Fighter): Stat100 {
   const out = {} as Stat100;
-  for (const k of ALL_STAT_KEYS) out[k] = getStat(f.stats, k) * 5;
+  // 1~20은 ×5 그대로, 21~25(초월)는 지수 가중 → 25는 약 145
+  for (const k of ALL_STAT_KEYS) out[k] = engineStat(getStat(f.stats, k));
   return out;
+}
+
+/** 원본 1~25 스탯 (초월 우위 판정용) */
+const raw = (c: Combatant, k: StatKey) => getStat(c.f.stats, k);
+
+/** 공격 종류별 초월 우위: 공격 쪽 핵심 초월 스탯 vs 상대 대응 스탯 */
+function strikeEdge(x: Combatant, y: Combatant, kind: StrikeKind): number {
+  switch (kind) {
+    case 'STRIKE':
+    case 'POWER_STRIKE':
+    case 'COUNTER':
+      return Math.max(transcendEdge(raw(x, 'punchPower'), raw(y, 'chin')), transcendEdge(raw(x, 'boxing'), Math.max(raw(y, 'headMovement'), raw(y, 'blocking'))));
+    case 'KICK':
+      return Math.max(transcendEdge(raw(x, 'kickPower'), raw(y, 'legDurability')), transcendEdge(raw(x, 'kicking'), raw(y, 'blocking')));
+    case 'CLINCH':
+      return transcendEdge(raw(x, 'clinchStriking'), raw(y, 'clinchControl'));
+    case 'GNP':
+      return transcendEdge(raw(x, 'groundAndPound'), raw(y, 'guardPlay'));
+  }
 }
 
 function newCombatant(
@@ -445,7 +465,9 @@ function resolveStrike(ctx: Ctx, x: Combatant, kind: StrikeKind) {
         : kind === 'CLINCH'
           ? rng.int(1, x.traits.has('CLINCH_MAULER') ? 4 : 3)
           : 1;
-  const powerMult = 0.4 + power / 115;
+  // 초월 스탯(21~25) 우위: 데미지·넉다운 배율 (일반 스탯끼리는 1)
+  const edge = strikeEdge(x, y, kind);
+  const powerMult = (0.4 + power / 115) * edge;
   const [dMin, dMax] =
     kind === 'POWER_STRIKE' || kind === 'COUNTER' ? [6, 12] : kind === 'KICK' ? [4, 9] : kind === 'GNP' ? [2, 4.5] : kind === 'CLINCH' ? [2, 5] : [1.5, 3.5];
 
@@ -544,11 +566,11 @@ function resolveStrike(ctx: Ctx, x: Combatant, kind: StrikeKind) {
     }
   }
 
-  if (headDmg > 0) checkKnockdown(ctx, x, y, maxHit, name, kind);
+  if (headDmg > 0) checkKnockdown(ctx, x, y, maxHit, name, kind, edge);
 }
 
 /** maxHit: 이번 공격에서 가장 강하게 들어간 안면 타격 한 방 (연타 총합이 아니라 한 방의 위력으로 다운 판정) */
-function checkKnockdown(ctx: Ctx, x: Combatant, y: Combatant, maxHit: number, name: string, kind: StrikeKind) {
+function checkKnockdown(ctx: Ctx, x: Combatant, y: Combatant, maxHit: number, name: string, kind: StrikeKind, edge = 1) {
   if (ctx.finish) return;
   const { rng } = ctx;
   const chin = y.st.chin;
@@ -562,7 +584,7 @@ function checkKnockdown(ctx: Ctx, x: Combatant, y: Combatant, maxHit: number, na
   }
 
   const chinFactor = Math.pow(100 / (chin + 20), 1.3);
-  const pKD = clamp(Math.pow(maxHit / 10, 2) * (0.03 + hd / 320) * chinFactor, 0, 0.5);
+  const pKD = clamp(Math.pow(maxHit / 10, 2) * (0.03 + hd / 320) * chinFactor * edge, 0, 0.5);
   if (!rng.chance(pKD)) return;
 
   if (ctx.position === 'GROUND') {
@@ -621,6 +643,7 @@ function resolveTakedown(ctx: Ctx, x: Combatant, fromClinch: boolean, chain = fa
   const off = (fromClinch ? x.st.clinchControl * 0.3 + wrestleOff(x) * 0.7 : wrestleOff(x)) * mod(ctx, x);
   const def = (fromClinch ? y.st.cageEscape * 0.3 + wrestleDef(y) * 0.7 : wrestleDef(y)) * mod(ctx, y, 'def');
   let p = 0.18 + (off - def) / 130 + (x.state.stamina - y.state.stamina) / 300 + (fromClinch ? 0.05 : 0);
+  p *= transcendEdge(raw(x, 'takedownOffense'), raw(y, 'takedownDefense'));
   // 오버핸드로 시선을 올린 직후 레벨 체인지
   if (x.traits.has('LEVEL_CHANGE_OVERHAND') && x.lastAction === 'POWER_STRIKE') p += 0.14;
   if (chain) p *= 0.85;
@@ -685,6 +708,7 @@ function resolveSubmission(ctx: Ctx, x: Combatant, fromBottom: boolean, forced?:
   let p = 0.02 + (offense - defense * 1.1) / 190 + (100 - y.state.stamina) / 1000 + y.state.damage.HEAD / 900;
   if (fromBottom) p *= 0.85;
   if (ctx.passed && !fromBottom) p *= 1.25;
+  p *= transcendEdge(raw(x, 'submissionOffense'), raw(y, 'submissionDefense'));
   p = clamp(p, 0.004, 0.45);
   drain(ctx, x, 2.4);
   drain(ctx, y, 2.0);
