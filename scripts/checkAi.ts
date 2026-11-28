@@ -4,7 +4,6 @@
  * - 모델 출력 파서가 올바른 줄은 받고, 잘못된 줄(가짜 ID, 경기 종료 뒤 시각 등)은 버리는지
  * 실행: npm run check:ai
  */
-import { loadBuiltinRoster } from '../src/data/roster';
 import { loadFictionalFixture } from './fixtures';
 import { createNewGame } from '../src/game/newGame';
 import { announceEvent, createEvent, runMediaDay, setBout } from '../src/game/eventPlanner';

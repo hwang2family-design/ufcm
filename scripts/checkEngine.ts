@@ -2,7 +2,6 @@
  * 엔진 불변 조건 검사 (테스트 프레임워크 없이 실행)
  * 실행: npm run check:engine
  */
-import { loadBuiltinRoster } from '../src/data/roster';
 import { loadFictionalFixture } from './fixtures';
 import { DEFAULT_VENUES } from '../src/data/venues';
 import { grapplePts, impactPts, SIM_CONFIG, simulateEvent, simulateFight } from '../src/engine/matchSimulator';
