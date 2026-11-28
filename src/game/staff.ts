@@ -131,7 +131,9 @@ export const scoutingCost = (s: Pick<GameState, 'staff'>, base: Money) => Math.r
 /** PI 감독 메디컬: 새로 생긴 부상의 결장 주수 단축 */
 export function applyMedicalCare(s: GameState, fighterId: ID) {
   const f = s.fighters[fighterId];
-  const cut = staffEffects(s).recoveryCut;
+  // PI 감독 메디컬 × 부상 예방·회복 시설
+  const fac = (s.promotion.facilities?.medical ?? 1) - 1;
+  const cut = 1 - (1 - staffEffects(s).recoveryCut) * (1 - fac * 0.06);
   if (!f?.injury || cut <= 0) return;
   f.injury = { ...f.injury, weeksOut: Math.max(1, Math.round(f.injury.weeksOut * (1 - cut))) };
 }

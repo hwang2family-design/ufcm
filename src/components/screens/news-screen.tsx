@@ -21,6 +21,9 @@ const VARIANT: Record<NewsCategory, 'default' | 'secondary' | 'outline' | 'succe
   WEIGHT_MISS: 'destructive',
   AWARDS: 'warning',
   BUSINESS: 'secondary',
+  RETIREMENT: 'default',
+  PROGRAM: 'violet',
+  BONUS: 'success',
 };
 
 export function NewsScreen() {

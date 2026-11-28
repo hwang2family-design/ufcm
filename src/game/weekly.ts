@@ -13,6 +13,10 @@ import { recalcEvent } from './eventPlanner';
 import { expireInbox } from './inbox';
 import { startPendingNegotiations } from './contracts';
 import { seasonCycle } from './contenders';
+import { retirementWatch } from './retirement';
+import { facilityEffects, facilityUpkeep } from './facilities';
+import { isSandbox, sandboxTopUp } from './sandbox';
+import { programsWeekly } from './programs';
 import { generateBoutRequests } from './boutRequests';
 import { bookedElsewhere } from './eventPlanner';
 import { REST_CONFIG, weeksIdle } from '../engine/readiness';
@@ -41,6 +45,9 @@ export function advanceWeek(state: GameState): GameState {
   addLedger(s, 'WEEKLY_OVERHEAD', -s.promotion.weeklyOverhead, '주간 운영비 (사무실·현장 인력)');
   // 1-1. 경영진·스태프 주급, 계약 만료 관리
   staffWeekly(s);
+  // 1-2. PI 시설 유지비
+  const upkeep = facilityUpkeep(s);
+  if (upkeep > 0) addLedger(s, 'WEEKLY_OVERHEAD', -upkeep, '퍼포먼스 인스티튜트 시설 유지비');
 
   // 2. 부상 회복
   const inj = tickInjuries(s.fighters, s.currentWeek);
@@ -92,6 +99,12 @@ export function advanceWeek(state: GameState): GameState {
   // 5-2. 12주마다 시즌 순환: 컨텐더 시리즈 유망주 충원 + 노장 은퇴
   seasonCycle(s);
 
+  // 5-2-1. 성향 기반 은퇴 고민 (강제 은퇴 없음: 은퇴 의사 → 프로모터 결정)
+  retirementWatch(s);
+
+  // 5-2-2. 등용문 프로그램 (DWCS · Road to UFC · TUF)
+  programsWeekly(s);
+
   // 5-3. 장기 미출전(Ring Rust): 24주 이상 못 뛴 선수 사기 하락 + 출전 요구
   ringRust(s);
 
@@ -101,8 +114,9 @@ export function advanceWeek(state: GameState): GameState {
   // 6. 기한 지난 결정
   expireInbox(s);
 
-  // 7. 게임 오버
-  if (s.promotion.funds < 0) {
+  // 7. 게임 오버 (샌드박스: 자금 자동 보충, 파산 없음)
+  sandboxTopUp(s);
+  if (s.promotion.funds < 0 && !isSandbox(s)) {
     s.gameOver = 'BANKRUPT';
     pushInbox(s, { category: 'FINANCE', sender: '이사회', priority: 'URGENT', title: '파산', body: `운영 자금이 바닥났습니다 (${usd(s.promotion.funds)}). 게임 오버.`, relatedFighterIds: [] });
   } else if (s.promotion.ottDealProgress >= OTT_GOAL && s.promotion.prestige >= 90) {
@@ -126,7 +140,7 @@ function rollIncidents(s: GameState, ev: FightEvent) {
     for (const fid of [bout.fighterAId, bout.fighterBId]) {
       const f = s.fighters[fid];
       // 훈련 부상: injuryProneness, 계체 실패: weightCut (careerEngine)
-      const type = rng.chance(trainingInjuryChance(f)) ? 'INJURY' : rng.chance(missedWeightChance(f)) ? 'MISSED_WEIGHT' : null;
+      const type = rng.chance(trainingInjuryChance(f) * facilityEffects(s.promotion.facilities).injuryMult) ? 'INJURY' : rng.chance(missedWeightChance(f)) ? 'MISSED_WEIGHT' : null;
       if (!type) continue;
       const opponent = s.fighters[fid === bout.fighterAId ? bout.fighterBId : bout.fighterAId];
       const incident: FightWeekIncident = {
@@ -200,7 +214,7 @@ function rollIncidents(s: GameState, ev: FightEvent) {
 function trainingCamp(s: GameState) {
   const rng = weekRng(s, 'training');
   const log = (s.trainingLog ??= {});
-  const growth = staffEffects(s).growthMult; // PI 감독 육성 능력
+  const growth = staffEffects(s).growthMult * facilityEffects(s.promotion.facilities).growthMult; // PI 감독 육성 능력 × 훈련 시설
   for (const f of signedFighters(s)) {
     const r = weeklyTraining(f, rng, growth);
     s.fighters[f.id] = r.fighter;

@@ -1,7 +1,11 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { DollarSign, FastForward, Flame, Loader2, Megaphone, Pause, Play, Receipt as ReceiptIcon, SkipForward, Sparkles, Swords, Trophy } from 'lucide-react';
+import { Award, DollarSign, Eye, FastForward, Flame, Loader2, Megaphone, Pause, Play, Receipt as ReceiptIcon, SkipForward, Sparkles, Swords, Trophy, Tv } from 'lucide-react';
+import { BONUS_CEREMONY, viewModeOf } from '@/game/fightNight';
+import { programBoutLine, programStageNote, PROGRAM_INFO } from '@/game/programs';
+import { getStat } from '@/engine/stats';
+import type { Fighter, PhaseSnapshot, ViewMode } from '@/types/game';
 import type { Bout, FightEvent, GameState, LiveCornerStats, TurnLog } from '@/types/game';
 import { useGameStore } from '@/store/gameStore';
 import { Badge } from '@/components/ui/badge';
@@ -129,8 +133,30 @@ function NextEventNotice({ game }: { game: GameState }) {
   );
 }
 
+function ViewToggle({ event, bout }: { event: FightEvent; bout: Bout }) {
+  const setViewMode = useGameStore((s) => s.setViewMode);
+  const mode = viewModeOf(event, bout);
+  if (bout.status === 'CANCELLED') return null;
+  const next: ViewMode = mode === 'DETAILED' ? 'AUTO' : 'DETAILED';
+  return (
+    <Button
+      size="sm"
+      variant={mode === 'DETAILED' ? 'secondary' : 'ghost'}
+      className="h-6 px-2 text-[10px]"
+      title={mode === 'DETAILED' ? '상세 관전: 라운드마다 인터미션 브리핑에서 멈춤' : '자동 진행: 결과만 요약 (메인 카드는 멈춤 없이 재생)'}
+      onClick={() => setViewMode(event.id, [bout.id], next)}
+    >
+      <Eye className="size-3" /> {mode === 'DETAILED' ? '상세 관전' : '자동 진행'}
+    </Button>
+  );
+}
+
 function PreFight({ game, event }: { game: GameState; event: FightEvent }) {
   const start = useGameStore((s) => s.startFightNight);
+  const setViewMode = useGameStore((s) => s.setViewMode);
+  const prelimIds = event.bouts.filter((b) => b.slot === 'PRELIM' && b.status !== 'CANCELLED').map((b) => b.id);
+  const detailedPrelims = prelimIds.filter((id) => event.viewModes?.[id] === 'DETAILED').length;
+  const programNote = event.tier === 'FIGHT_NIGHT' ? programStageNote(game, event.id) : null;
   const aiOn = useGameStore((s) => Boolean(s.aiStatus?.available && s.game?.settings.aiEnabled));
   const pending = event.incidents.filter((i) => i.resolution === 'PENDING').length;
   const venue = game.venues.find((v) => v.id === event.venueId)!;
@@ -143,7 +169,24 @@ function PreFight({ game, event }: { game: GameState; event: FightEvent }) {
           <TierBadge tier={event.tier} /> {weekLabel(game, event.week)} · 사전 흥행도 {event.hype.total}
         </p>
       </div>
-      <h2 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">프릴림 (먼저 진행, 결과 요약)</h2>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">프릴림 (먼저 진행 · 자동 진행은 결과 요약, 상세 관전은 생중계)</h2>
+        {prelimIds.length > 0 && (
+          <span className="ml-auto flex gap-1">
+            <Button size="sm" variant="outline" className="h-7" disabled={!detailedPrelims} onClick={() => setViewMode(event.id, prelimIds, 'AUTO')}>
+              <FastForward /> 프릴림 일괄 자동 진행
+            </Button>
+            <Button size="sm" variant="ghost" className="h-7" disabled={detailedPrelims === prelimIds.length} onClick={() => setViewMode(event.id, prelimIds, 'DETAILED')}>
+              <Eye /> 전부 상세 관전
+            </Button>
+          </span>
+        )}
+      </div>
+      {programNote && (
+        <p className="flex items-center gap-1.5 rounded-md border border-sky-400/30 bg-sky-400/5 px-3 py-2 text-xs text-sky-200">
+          <Tv className="size-3.5" /> 등용문 특별 경기: {programNote} (프릴림 시작 전에 함께 치르고 결과를 요약해 드립니다)
+        </p>
+      )}
       <div className="grid gap-1.5 sm:grid-cols-2">
         {[...event.bouts]
           .filter((b) => b.slot === 'PRELIM')
@@ -155,6 +198,9 @@ function PreFight({ game, event }: { game: GameState; event: FightEvent }) {
               <FighterLink f={game.fighters[b.fighterBId]} showRank />
               {b.isShortNotice && <Badge variant="warning">대체</Badge>}
               {b.status === 'CANCELLED' && <Badge variant="destructive">취소</Badge>}
+              <span className="ml-auto">
+                <ViewToggle event={event} bout={b} />
+              </span>
             </div>
           ))}
       </div>
@@ -167,10 +213,11 @@ function PreFight({ game, event }: { game: GameState; event: FightEvent }) {
             <span className="text-xs font-black text-muted-foreground">VS</span>
             <FighterLink f={game.fighters[b.fighterBId]} showRank />
             <MatchupBadges a={game.fighters[b.fighterAId]} b={game.fighters[b.fighterBId]} isTitleFight={b.isTitleFight} />
-            <span className="ml-auto flex gap-1">
+            <span className="ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap">
               {b.isTitleFight && <Badge className="bg-amber-400/20 text-amber-300">타이틀전</Badge>}
               {b.isShortNotice && <Badge variant="warning">긴급 대체</Badge>}
               {b.status === 'CANCELLED' && <Badge variant="destructive">취소</Badge>}
+              <ViewToggle event={event} bout={b} />
             </span>
           </CardContent>
         </Card>
@@ -180,7 +227,8 @@ function PreFight({ game, event }: { game: GameState; event: FightEvent }) {
         <Button size="lg" onClick={() => start(event.id)}>
           <Play /> 대회 시작
         </Button>
-        {aiOn && <p className="mt-2 text-xs text-violet-300">AI 모드: 메인 카드 경기마다 AI가 중계를 쓰고, 준비된 경기부터 시작합니다. 프릴림은 결과 요약으로 보여 줍니다.</p>}
+        <p className="mt-2 text-xs text-muted-foreground">상세 관전 경기는 1~4라운드가 끝날 때마다 인터미션 브리핑에서 멈춥니다. 메인 이벤트가 끝나면 오늘 밤의 보너스를 직접 수여합니다.</p>
+        {aiOn && <p className="mt-2 text-xs text-violet-300">AI 모드: 메인 카드와 상세 관전 경기마다 AI가 중계를 쓰고, 준비된 경기부터 시작합니다. 자동 진행 프릴림은 결과 요약으로 보여 줍니다.</p>}
       </div>
     </div>
   );
@@ -191,16 +239,34 @@ function LiveEvent({ game, event, onFinalized }: { game: GameState; event: Fight
   const speed = useGameStore((s) => s.game!.settings.simulationSpeedMs);
   const setSpeed = useGameStore((s) => s.setSpeed);
   const declareBonus = useGameStore((s) => s.declareFinishBonus);
-  // 프릴림은 요약 리스트로 먼저 보여 주고, 재생·중계는 메인 카드 5경기 중심
-  const bouts = useMemo(() => event.bouts.filter((b) => b.result && b.slot !== 'PRELIM').sort((a, b) => b.order - a.order), [event.bouts]);
-  const prelims = useMemo(() => event.bouts.filter((b) => b.result && b.slot === 'PRELIM').sort((a, b) => b.order - a.order), [event.bouts]);
+  // 자동 진행 프릴림은 요약 리스트로 먼저 보여 주고, 재생·중계는 메인 카드 + 상세 관전 프릴림
+  const bouts = useMemo(() => event.bouts.filter((b) => b.result && (b.slot !== 'PRELIM' || viewModeOf(event, b) === 'DETAILED')).sort((a, b) => b.order - a.order), [event]);
+  const prelims = useMemo(() => event.bouts.filter((b) => b.result && b.slot === 'PRELIM' && viewModeOf(event, b) !== 'DETAILED').sort((a, b) => b.order - a.order), [event]);
   const [boutIdx, setBoutIdx] = useState(0);
   const [logIdx, setLogIdx] = useState(0);
   const [playing, setPlaying] = useState(true);
+  // 라운드 인터미션: 상세 관전 경기는 1~4라운드 종료마다 멈춤
+  const [breakRound, setBreakRound] = useState<number | null>(null);
+  const [clearedRound, setClearedRound] = useState(0);
+  const [ceremony, setCeremony] = useState(false);
   const bout = bouts[boutIdx];
   const logs = useMemo(() => bout?.result?.turnLogs ?? [], [bout]);
   const done = logIdx >= logs.length;
   const allDone = done && boutIdx === bouts.length - 1;
+  const detailed = Boolean(bout && viewModeOf(event, bout) === 'DETAILED');
+  const goBout = (i: number) => {
+    setBoutIdx(i);
+    setLogIdx(0);
+    setPlaying(true);
+    setBreakRound(null);
+    setClearedRound(0);
+  };
+  const skipRest = () => {
+    // 남은 경기 일괄 자동 진행: 마지막 경기 결과 화면으로
+    setBoutIdx(bouts.length - 1);
+    setLogIdx(bouts.at(-1)?.result?.turnLogs?.length ?? 0);
+    setBreakRound(null);
+  };
 
   // AI 모드: AI 중계가 준비된 경기만 재생 (템플릿 중계를 먼저 보여주지 않음)
   const aiKnown = useGameStore((s) => s.aiStatus !== null);
@@ -215,13 +281,15 @@ function LiveEvent({ game, event, onFinalized }: { game: GameState; event: Fight
   }, [aiKnown, aiMode, event.id, ensureCommentary, fillTemplate]);
 
   useEffect(() => {
-    if (!playing || done || !ready) return;
+    if (!playing || done || !ready || breakRound !== null) return;
     // 탐색전 국면은 시계·통계만 빠르게 넘김
     const next = logs[logIdx];
-    const wait = next && !next.highlight && !next.isKeyMoment ? Math.max(20, speed / 3) : speed;
-    const t = setTimeout(() => setLogIdx((i) => Math.min(logs.length, i + 1)), wait);
+    const prev = logs[logIdx - 1];
+    const roundOver = Boolean(detailed && prev && next && next.round > prev.round && prev.round > clearedRound && prev.round <= 4);
+    const wait = roundOver ? Math.min(600, speed * 2) : next && !next.highlight && !next.isKeyMoment ? Math.max(20, speed / 3) : speed;
+    const t = setTimeout(() => (roundOver ? setBreakRound(prev.round) : setLogIdx((i) => Math.min(logs.length, i + 1))), wait);
     return () => clearTimeout(t);
-  }, [playing, done, ready, speed, logs, logIdx]);
+  }, [playing, done, ready, speed, logs, logIdx, breakRound, detailed, clearedRound]);
 
   const { now: momentum, lowInBout } = useMemo(() => arenaMomentum(event.hype.total, prelims, bouts, boutIdx, logIdx), [event.hype.total, prelims, bouts, boutIdx, logIdx]);
 
@@ -229,10 +297,15 @@ function LiveEvent({ game, event, onFinalized }: { game: GameState; event: Fight
     return (
       <div className="space-y-4 text-center">
         {prelims.length > 0 && <PrelimSummary game={game} prelims={prelims} />}
+        <ProgramBoutsSummary game={game} event={event} />
         <p className="text-sm text-muted-foreground">진행할 메인 카드 경기가 없습니다 (모두 취소).</p>
-        <Button className="mt-4" onClick={() => (finalize(event.id), onFinalized(event.id))}>
-          정산하기
-        </Button>
+        {event.bouts.some((b) => b.result) ? (
+          <BonusCeremony game={game} event={event} onDone={() => onFinalized(event.id)} />
+        ) : (
+          <Button className="mt-4" onClick={() => (finalize(event.id), onFinalized(event.id))}>
+            정산하기
+          </Button>
+        )}
       </div>
     );
   }
@@ -292,9 +365,14 @@ function LiveEvent({ game, event, onFinalized }: { game: GameState; event: Fight
           <Button size="sm" variant="ghost" onClick={() => setPlaying((p) => !p)} disabled={done || !ready}>
             {playing ? <Pause /> : <Play />}
           </Button>
-          <Button size="sm" variant="outline" disabled={done || !ready} onClick={() => setLogIdx(logs.length)}>
+          <Button size="sm" variant="outline" disabled={done || !ready} onClick={() => (setLogIdx(logs.length), setBreakRound(null))}>
             <FastForward /> 결과
           </Button>
+          {bouts.length > 1 && !allDone && (
+            <Button size="sm" variant="ghost" onClick={skipRest} title="남은 경기를 모두 결과로 넘기고 보너스 수여식으로">
+              <SkipForward /> 일괄 자동 진행
+            </Button>
+          )}
         </div>
       </div>
 
@@ -302,12 +380,25 @@ function LiveEvent({ game, event, onFinalized }: { game: GameState; event: Fight
         {bouts.map((b, i) => (
           <span key={b.id} className={cn('rounded px-2 py-0.5 text-[11px]', i === boutIdx ? 'bg-primary text-white' : i < boutIdx ? 'bg-secondary text-muted-foreground' : 'bg-muted text-muted-foreground')}>
             {SLOT_LABEL[b.slot]}
+            {b.slot === 'PRELIM' && ' (상세)'}
             {event.liveFinishBonus?.coveredBoutIds.includes(b.id) && ' 💰'}
           </span>
         ))}
       </div>
 
+      {boutIdx === 0 && logIdx === 0 && <ProgramBoutsSummary game={game} event={event} />}
       {prelims.length > 0 && boutIdx === 0 && logIdx === 0 && <PrelimSummary game={game} prelims={prelims} />}
+      {breakRound !== null && !done && (
+        <RoundBriefing
+          game={game}
+          bout={bout}
+          logs={logs}
+          round={breakRound}
+          opening={opening}
+          onNext={() => (setClearedRound(breakRound), setBreakRound(null), setPlaying(true))}
+          onSkip={() => (setLogIdx(logs.length), setBreakRound(null))}
+        />
+      )}
       {!ready && <AiWait event={event} bout={bout} bouts={bouts} />}
 
       {canBonus && (
@@ -363,11 +454,13 @@ function LiveEvent({ game, event, onFinalized }: { game: GameState; event: Fight
               </div>
               <div className="ml-auto">
                 {allDone ? (
-                  <Button onClick={() => (finalize(event.id), onFinalized(event.id))}>
-                    <ReceiptIcon /> 대회 종료 & 정산
-                  </Button>
+                  !ceremony && (
+                    <Button onClick={() => setCeremony(true)}>
+                      <Award /> 오늘 밤의 보너스 수여
+                    </Button>
+                  )
                 ) : (
-                  <Button onClick={() => (setBoutIdx(boutIdx + 1), setLogIdx(0), setPlaying(true))}>
+                  <Button onClick={() => goBout(boutIdx + 1)}>
                     <SkipForward /> 다음 경기
                   </Button>
                 )}
@@ -377,6 +470,7 @@ function LiveEvent({ game, event, onFinalized }: { game: GameState; event: Fight
           </CardContent>
         </Card>
       )}
+      {allDone && ceremony && <BonusCeremony game={game} event={event} onDone={() => onFinalized(event.id)} />}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
         <HighlightFeed game={game} bout={bout} shown={shown} />
@@ -839,5 +933,268 @@ export function EventReceipt({ game, event }: { game: GameState; event: FightEve
         </div>
       </div>
     </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// 라운드 인터미션 브리핑
+// ─────────────────────────────────────────────────────────────
+
+const ZERO_CORNER: LiveCornerStats = { sigHead: 0, sigBody: 0, sigLeg: 0, sigAttempted: 0, takedowns: 0, takedownAttempts: 0, controlSec: 0, knockdowns: 0, damage: { HEAD: 0, BODY: 0, LEG: 0 }, stamina: 100, cut: 0 };
+const landed = (c: LiveCornerStats) => c.sigHead + c.sigBody + c.sigLeg;
+
+function lastSnapOfRound(logs: TurnLog[], round: number): PhaseSnapshot | undefined {
+  for (let i = logs.length - 1; i >= 0; i--) if (logs[i].round === round && logs[i].snap) return logs[i].snap;
+  return undefined;
+}
+
+/** 라운드 우세 점수 (유효타 + 넉다운·테이크다운·컨트롤) */
+const roundScore = (d: LiveCornerStats) => landed(d) + d.knockdowns * 12 + d.takedowns * 4 + d.controlSec / 25;
+
+function deltaOf(end: LiveCornerStats, start: LiveCornerStats): LiveCornerStats {
+  return {
+    sigHead: end.sigHead - start.sigHead,
+    sigBody: end.sigBody - start.sigBody,
+    sigLeg: end.sigLeg - start.sigLeg,
+    sigAttempted: end.sigAttempted - start.sigAttempted,
+    takedowns: end.takedowns - start.takedowns,
+    takedownAttempts: end.takedownAttempts - start.takedownAttempts,
+    controlSec: end.controlSec - start.controlSec,
+    knockdowns: end.knockdowns - start.knockdowns,
+    damage: { HEAD: end.damage.HEAD - start.damage.HEAD, BODY: end.damage.BODY - start.damage.BODY, LEG: end.damage.LEG - start.damage.LEG },
+    stamina: end.stamina,
+    cut: end.cut,
+  };
+}
+
+/** 코너 지시: 상황에 맞는 지시 + 적응력(1~20)에 따라 얼마나 흡수하는지 */
+function cornerAdvice(f: Fighter, me: LiveCornerStats, meDelta: LiveCornerStats, oppDelta: LiveCornerStats, wonRound: boolean): { order: string; uptake: string; tone: 'good' | 'mid' | 'bad' } {
+  let order: string;
+  if (me.damage.HEAD >= 55 || meDelta.knockdowns < oppDelta.knockdowns || oppDelta.knockdowns > 0) order = '"턱 당기고 가드 올려! 거리 벌리고 잽으로 시간 벌어"';
+  else if (oppDelta.controlSec >= 60 || oppDelta.takedowns > 0) order = '"펜스 등지지 마! 언더훅 잡고 일어나서 바로 떨어져"';
+  else if (me.stamina < 40) order = '"숨 골라. 무리하게 들어가지 말고 카운터만 노려"';
+  else if (me.damage.LEG >= 50) order = '"다리 체크해! 스탠스 바꾸고 킥 들어올 때 펀치로 받아쳐"';
+  else if (wonRound) order = '"좋아, 그대로 가. 같은 패턴인데 상대가 읽기 시작했으니 리듬만 바꿔"';
+  else if (f.style === 'WRESTLER' || f.style === 'BJJ_SPECIALIST') order = '"타격 싸움 하지 마! 레벨 체인지로 들어가서 눕혀"';
+  else order = '"손 더 내! 판정 가면 진다, 콤비네이션 끝을 킥으로 마무리해"';
+  const adapt = getStat(f.stats, 'adaptability');
+  if (adapt >= 15) return { order, uptake: `적응력 ${adapt}: 지시를 정확히 흡수해 다음 라운드 게임 플랜을 바로 바꿉니다`, tone: 'good' };
+  if (adapt >= 10) return { order, uptake: `적응력 ${adapt}: 고개는 끄덕이지만 절반 정도만 반영됩니다`, tone: 'mid' };
+  return { order, uptake: `적응력 ${adapt}: 흥분해서 지시가 잘 안 들어갑니다. 같은 패턴을 반복할 위험`, tone: 'bad' };
+}
+
+function RoundBriefing({ game, bout, logs, round, opening, onNext, onSkip }: { game: GameState; bout: Bout; logs: TurnLog[]; round: number; opening: number; onNext: () => void; onSkip: () => void }) {
+  const fa = game.fighters[bout.fighterAId];
+  const fb = game.fighters[bout.fighterBId];
+  const end = lastSnapOfRound(logs, round);
+  const start = round > 1 ? lastSnapOfRound(logs, round - 1) : undefined;
+  if (!end) return null;
+  const dA = deltaOf(end.a, start?.a ?? ZERO_CORNER);
+  const dB = deltaOf(end.b, start?.b ?? ZERO_CORNER);
+  const prevProb = start?.probA ?? opening;
+  const scoreA = roundScore(dA);
+  const scoreB = roundScore(dB);
+  const leader = Math.abs(scoreA - scoreB) < 2 ? null : scoreA > scoreB ? fa : fb;
+  const rows: Array<[string, (d: LiveCornerStats) => string]> = [
+    ['유효타 (머리/몸통/다리)', (d) => `${landed(d)} (${d.sigHead}/${d.sigBody}/${d.sigLeg})`],
+    ['타격 정확도', (d) => (d.sigAttempted ? `${Math.round((landed(d) / d.sigAttempted) * 100)}%` : '-')],
+    ['넉다운', (d) => String(d.knockdowns)],
+    ['테이크다운', (d) => `${d.takedowns}/${d.takedownAttempts}`],
+    ['컨트롤 타임', (d) => fmtTime(Math.max(0, Math.round(d.controlSec)))],
+  ];
+  const corners = [
+    { f: fa, me: end.a, mine: dA, opp: dB, won: leader?.id === fa.id, color: 'text-red-300' },
+    { f: fb, me: end.b, mine: dB, opp: dA, won: leader?.id === fb.id, color: 'text-sky-300' },
+  ];
+  return (
+    <Card className="border-primary/50 bg-primary/5">
+      <CardHeader className="pb-2">
+        <CardTitle className="flex flex-wrap items-center gap-2">
+          <Pause className="size-4 text-primary" /> {round}라운드 종료 · 인터미션 브리핑
+          <span className="text-xs font-normal text-muted-foreground">
+            {fa.nameKo} vs {fb.nameKo} · {round + 1}/{bout.rounds}라운드 대기
+          </span>
+          <span className={cn('ml-auto text-sm', leader ? (leader.id === fa.id ? 'text-red-300' : 'text-sky-300') : 'text-muted-foreground')}>{leader ? `${leader.nameKo} 라운드 우세` : '박빙의 라운드'}</span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3 text-xs">
+        <div className="grid gap-3 lg:grid-cols-[1.2fr_1fr]">
+          <table className="w-full">
+            <thead>
+              <tr className="text-[11px] text-muted-foreground">
+                <th className="text-left font-normal">이번 라운드</th>
+                <th className="text-right font-semibold text-red-300">{fa.nameKo}</th>
+                <th className="text-right font-semibold text-sky-300">{fb.nameKo}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(([k, fn]) => (
+                <tr key={k} className="border-t border-border/40">
+                  <td className="py-1 text-muted-foreground">{k}</td>
+                  <td className="py-1 text-right tabular">{fn(dA)}</td>
+                  <td className="py-1 text-right tabular">{fn(dB)}</td>
+                </tr>
+              ))}
+              <tr className="border-t border-border/40">
+                <td className="py-1 text-muted-foreground">데미지 변화 (머리/몸통/다리)</td>
+                {[dA, dB].map((d, i) => (
+                  <td key={i} className="py-1 text-right tabular">
+                    +{Math.round(d.damage.HEAD)}/+{Math.round(d.damage.BODY)}/+{Math.round(d.damage.LEG)}
+                  </td>
+                ))}
+              </tr>
+              <tr className="border-t border-border/40">
+                <td className="py-1 text-muted-foreground">누적 데미지 상태</td>
+                {[end.a, end.b].map((c, i) => (
+                  <td key={i} className="py-1 text-right">
+                    {(['HEAD', 'BODY', 'LEG'] as const).map((t) => (
+                      <span key={t} className="ml-1 inline-block size-2 rounded-full" style={{ background: LEVEL_FILL[damageLevel(t, c.damage[t])] }} title={`${t} ${DAMAGE_KO[damageLevel(t, c.damage[t])]}`} />
+                    ))}
+                    <span className="ml-1 text-muted-foreground">체력 {Math.round(c.stamina)}</span>
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+          <div className="space-y-2 rounded-md border bg-background/40 p-3">
+            <div className="text-[11px] text-muted-foreground">배당률 변화 ({round > 1 ? `${round - 1}R 종료` : '오픈'} → {round}R 종료)</div>
+            {[
+              { f: fa, from: prevProb, to: end.probA },
+              { f: fb, from: 1 - prevProb, to: 1 - end.probA },
+            ].map((o) => (
+              <div key={o.f.id} className="flex items-center gap-2">
+                <span className="w-24 truncate font-semibold">{o.f.nameKo}</span>
+                <span className="tabular text-muted-foreground">{americanOdds(o.from)}</span>
+                <span>→</span>
+                <span className={cn('font-bold tabular', o.to > o.from + 0.03 ? 'text-success' : o.to < o.from - 0.03 ? 'text-destructive' : '')}>{americanOdds(o.to)}</span>
+                <span className="ml-auto tabular text-muted-foreground">{Math.round(o.to * 100)}%</span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="grid gap-2 md:grid-cols-2">
+          {corners.map((c) => {
+            const adv = cornerAdvice(c.f, c.me, c.mine, c.opp, c.won);
+            return (
+              <div key={c.f.id} className="rounded-md border bg-background/40 p-2.5">
+                <div className={cn('font-semibold', c.color)}>{c.f.nameKo} 코너</div>
+                <p className="mt-1">{adv.order}</p>
+                <p className={cn('mt-1 text-[11px]', adv.tone === 'good' ? 'text-success' : adv.tone === 'bad' ? 'text-warning' : 'text-muted-foreground')}>{adv.uptake}</p>
+              </div>
+            );
+          })}
+        </div>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="ghost" onClick={onSkip}>
+            <FastForward /> 경기 끝까지 스킵
+          </Button>
+          <Button onClick={onNext}>
+            다음 라운드 시작 <Play />
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// 오늘 밤의 보너스 수여식
+// ─────────────────────────────────────────────────────────────
+
+function BonusCeremony({ game, event, onDone }: { game: GameState; event: FightEvent; onDone: () => void }) {
+  const award = useGameStore((s) => s.awardBonusesAndFinalize);
+  const done = useMemo(() => event.bouts.filter((b) => b.result).sort((a, b) => a.order - b.order), [event.bouts]);
+  const winners = done.filter((b) => b.result!.winnerId);
+  // 엔진 추천: FOTN 플래그 또는 퀄리티 최고 경기, POTN 플래그 또는 퀄리티 높은 피니시 승자
+  const [fotn, setFotn] = useState<string | null>(() => done.find((b) => b.result!.isFightOfTheNight)?.id ?? [...done].sort((a, b) => b.result!.qualityScore - a.result!.qualityScore)[0]?.id ?? null);
+  const [potn, setPotn] = useState<string[]>(() => {
+    const flagged = winners.filter((b) => b.result!.isPerformanceOfTheNight).map((b) => b.result!.winnerId!);
+    const finishes = [...winners].filter((b) => b.result!.method !== 'DECISION').sort((a, b) => b.result!.qualityScore - a.result!.qualityScore).map((b) => b.result!.winnerId!);
+    return [...new Set([...flagged, ...finishes])].slice(0, BONUS_CEREMONY.potnCount);
+  });
+  const toggle = (id: string) => setPotn((xs) => (xs.includes(id) ? xs.filter((x) => x !== id) : xs.length < BONUS_CEREMONY.potnCount ? [...xs, id] : xs));
+  const total = (fotn ? 2 : 0) * 50_000 + potn.length * 50_000;
+  return (
+    <Card className="border-amber-400/60 bg-gradient-to-br from-amber-400/10 to-transparent">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Award className="size-5 text-amber-300" /> 오늘 밤의 보너스 수여
+          <span className="ml-auto text-xs font-normal text-muted-foreground">수상자 사기 +{BONUS_CEREMONY.moraleGain} · 인기도 +{BONUS_CEREMONY.popularityGain} · 헤드라인 기사</span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4 text-sm">
+        <div className="space-y-1.5">
+          <h4 className="text-xs font-semibold uppercase text-amber-200">Fight of the Night · 1경기 (양 선수 각 +$50,000)</h4>
+          <div className="grid gap-1 md:grid-cols-2">
+            {done.map((b) => {
+              const r = b.result!;
+              return (
+                <button key={b.id} type="button" onClick={() => setFotn(fotn === b.id ? null : b.id)} className={cn('flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-left text-xs', fotn === b.id ? 'border-amber-400 bg-amber-400/15' : 'hover:bg-secondary')}>
+                  <span className="w-14 shrink-0 text-[10px] font-bold text-primary">{SLOT_LABEL[b.slot]}</span>
+                  <span className="truncate">
+                    {game.fighters[b.fighterAId].nameKo} vs {game.fighters[b.fighterBId].nameKo}
+                  </span>
+                  <span className="ml-auto shrink-0 text-muted-foreground">{resultLabel(r)}</span>
+                  <Badge variant={r.qualityScore >= 80 ? 'success' : 'secondary'}>Q {r.qualityScore}</Badge>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div className="space-y-1.5">
+          <h4 className="text-xs font-semibold uppercase text-amber-200">
+            Performance of the Night · 승자 중 {BONUS_CEREMONY.potnCount}명 (각 +$50,000) {potn.length}/{BONUS_CEREMONY.potnCount}
+          </h4>
+          <div className="grid gap-1 md:grid-cols-2">
+            {winners.map((b) => {
+              const r = b.result!;
+              const w = game.fighters[r.winnerId!];
+              const on = potn.includes(w.id);
+              return (
+                <label key={b.id} className={cn('flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs', on ? 'border-amber-400 bg-amber-400/15' : 'hover:bg-secondary', !on && potn.length >= BONUS_CEREMONY.potnCount && 'opacity-50')}>
+                  <input type="checkbox" checked={on} onChange={() => toggle(w.id)} />
+                  <RankChip rank={w.rank} />
+                  <b>{w.nameKo}</b>
+                  <span className="text-muted-foreground">
+                    def. {game.fighters[r.loserId!]?.nameKo} · {resultLabel(r)} {resultTime(r)}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 border-t pt-3">
+          <span className="text-xs text-muted-foreground">총 보너스 {usd(total)}</span>
+          <Button className="ml-auto bg-amber-500 text-black hover:bg-amber-400" onClick={() => (award(event.id, fotn, potn), onDone())}>
+            <Trophy /> 보너스 수여 & 대회 정산
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** 이 대회 프릴림에서 함께 치른 등용문(RTU·TUF) 경기 */
+function ProgramBoutsSummary({ game, event }: { game: GameState; event: FightEvent }) {
+  const list = event.programBouts ?? [];
+  if (!list.length) return null;
+  return (
+    <Card className="border-sky-400/30">
+      <CardHeader className="pb-2">
+        <CardTitle className="flex items-center gap-2 text-sm">
+          <Tv className="size-4 text-sky-300" /> 등용문 특별 경기 ({list.length}경기)
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-1 text-xs">
+        {list.map((pb) => (
+          <div key={pb.id} className="flex items-center gap-2">
+            <Badge variant="info">
+              {PROGRAM_INFO[pb.program].short} {pb.stage}
+            </Badge>
+            <span>{pb.result ? programBoutLine(game, pb) : `${game.fighters[pb.fighterAId].nameKo} vs ${game.fighters[pb.fighterBId].nameKo}`}</span>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
   );
 }

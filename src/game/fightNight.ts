@@ -1,7 +1,7 @@
 /**
  * 파이트 나이트: 대회 시작(전 경기 시뮬레이션) → UI 재생 → 정산 확정
  */
-import type { CommentaryResult, Fighter, GameState, ID } from '../types/game';
+import type { Bout, CommentaryResult, FightEvent, Fighter, GameState, ID } from '../types/game';
 import { boutSeed, pickEventBonuses, SIM_CONFIG, simulateEvent, simulateFight } from '../engine/matchSimulator';
 import { concludeEvent } from '../engine/financeEngine';
 import { describeChanges } from '../engine/careerEngine';
@@ -14,6 +14,11 @@ import { findEvent, recalcEvent } from './eventPlanner';
 import { isUpset, Phrasebook, templateCommentary, resultLabel } from './narrativeTemplates';
 import { startPendingNegotiations } from './contracts';
 import { settleMainCardGuarantees } from './negotiation';
+import { postFightRetirements } from './retirement';
+import { isSandbox, sandboxTopUp } from './sandbox';
+import { attachProgramBouts, settleProgramBouts } from './programs';
+import { pushNews } from './news';
+import type { ViewMode } from '../types/game';
 
 /**
  * 대회 시작: 전 경기 시뮬레이션.
@@ -46,6 +51,44 @@ export function startFightNight(state: GameState, eventId: ID, opts: { withTempl
   const book = new Phrasebook();
   e.bouts = sim.bouts.map((b) => (b.result && withTemplate ? { ...b, commentary: templateCommentary(b, b.result, s.fighters, book, s.fightHistory) } : b));
   e.status = 'LIVE';
+  // Road to UFC 단계 · TUF 결승: 파이트 나이트 프릴림 특별 경기
+  attachProgramBouts(s, e.id);
+  return s;
+}
+
+/** 관전 모드: 기본은 메인 카드 = 상세 관전(라운드 인터미션 정지), 프릴림 = 일괄 자동 진행 */
+export const viewModeOf = (e: Pick<FightEvent, 'viewModes'>, b: Pick<Bout, 'id' | 'slot'>): ViewMode => e.viewModes?.[b.id] ?? (b.slot === 'PRELIM' ? 'AUTO' : 'DETAILED');
+
+export function setViewMode(state: GameState, eventId: ID, boutIds: ID[], mode: ViewMode): GameState {
+  const s = clone(state);
+  const e = findEvent(s, eventId);
+  if (!e || e.status === 'COMPLETED') return state;
+  e.viewModes = { ...(e.viewModes ?? {}) };
+  for (const id of boutIds) e.viewModes[id] = mode;
+  return s;
+}
+
+export const BONUS_CEREMONY = { potnCount: 2, moraleGain: 10, popularityGain: 4 } as const;
+
+/**
+ * 오늘 밤의 보너스 수여식: 프로모터가 직접 Fight of the Night 1경기(양 선수 각 +$50k)와
+ * Performance of the Night 2명(+$50k)을 고름. 수상자 사기 +10·인기도 +4, 정산 때 헤드라인 기사
+ */
+export function awardNightBonuses(state: GameState, eventId: ID, fotnBoutId: ID | null, potnFighterIds: ID[]): GameState {
+  const event = findEvent(state, eventId);
+  if (!event || event.status !== 'LIVE') throw new Error('진행 중인 대회가 아닙니다');
+  if (potnFighterIds.length > BONUS_CEREMONY.potnCount) throw new Error(`Performance of the Night는 최대 ${BONUS_CEREMONY.potnCount}명입니다`);
+  const s = clone(state);
+  const e = findEvent(s, eventId)!;
+  if (fotnBoutId && !e.bouts.some((b) => b.id === fotnBoutId && b.result)) throw new Error('Fight of the Night 경기를 찾을 수 없습니다');
+  for (const id of potnFighterIds) {
+    if (!e.bouts.some((b) => b.result?.winnerId === id)) throw new Error(`${s.fighters[id]?.nameKo ?? id}: Performance of the Night는 오늘 승자만 받을 수 있습니다`);
+  }
+  for (const b of e.bouts) {
+    if (!b.result) continue;
+    b.result = { ...b.result, isFightOfTheNight: b.id === fotnBoutId, isPerformanceOfTheNight: Boolean(b.result.winnerId && potnFighterIds.includes(b.result.winnerId)) };
+  }
+  e.bonusesAwarded = true;
   return s;
 }
 
@@ -227,11 +270,47 @@ export function finalizeFightNight(state: GameState, eventId: ID): GameState {
   // 뉴스 기사: 대회 결과·타이틀·콜아웃
   newsAfterEvent(s, finished, state.fighters);
 
+  // 오늘 밤의 보너스 수상자: 사기·인기도 상승 + 헤드라인 기사
+  bonusWinners(s, finished);
+
+  // 등용문 특별 경기 결과 반영 (RTU 다음 단계 · TUF 우승자 계약)
+  settleProgramBouts(s, finished.programBouts);
+
+  // 고별전 은퇴 + 명예 은퇴 결심 (파이트 IQ↑ 금전욕↓ 선수의 큰 패배·타이틀 방어 직후)
+  postFightRetirements(s, done.history, state.fighters, finished.id);
+
   // 계약 경기를 모두 치른 선수는 즉시 재계약 협상 (NEGOTIATING)
   startPendingNegotiations(s);
 
-  if (s.promotion.funds < 0) s.gameOver = 'BANKRUPT';
+  sandboxTopUp(s);
+  if (s.promotion.funds < 0 && !isSandbox(s)) s.gameOver = 'BANKRUPT';
   return s;
+}
+
+function bonusWinners(s: GameState, ev: FightEvent) {
+  const fotn = ev.bouts.find((b) => b.result?.isFightOfTheNight);
+  const potn = ev.bouts.filter((b) => b.result?.isPerformanceOfTheNight && b.result.winnerId).map((b) => b.result!.winnerId!);
+  const ids = [...(fotn ? [fotn.fighterAId, fotn.fighterBId] : []), ...potn];
+  for (const id of new Set(ids)) {
+    const f = s.fighters[id];
+    if (!f) continue;
+    f.morale = Math.min(100, f.morale + BONUS_CEREMONY.moraleGain);
+    f.popularity = Math.min(100, f.popularity + BONUS_CEREMONY.popularityGain);
+  }
+  if (!ids.length) return;
+  const name = (id: ID) => s.fighters[id]?.nameKo ?? id;
+  const parts = [
+    fotn ? `Fight of the Night ${name(fotn.fighterAId)} vs ${name(fotn.fighterBId)}` : '',
+    potn.length ? `Performance of the Night ${potn.map(name).join('·')}` : '',
+  ].filter(Boolean);
+  pushNews(s, {
+    category: 'BONUS',
+    headline: `[${ev.name}] 오늘 밤의 보너스: ${parts.join(' / ')}`,
+    body: `${ev.bonusesAwarded ? '대표가 직접 시상대에 올라 ' : ''}보너스 수표를 건넸다. ${fotn ? `명경기를 펼친 두 선수는 각 $50,000, ` : ''}${potn.length ? `퍼포먼스 수상자는 $50,000를 받는다. ` : ''}수상자 사기 +${BONUS_CEREMONY.moraleGain}, 인기도 +${BONUS_CEREMONY.popularityGain}.`,
+    relatedFighterIds: [...new Set(ids)],
+    relatedEventId: ev.id,
+    vars: { F: name(potn[0] ?? ids[0]) },
+  });
 }
 
 /** 이변 지수: 패자가 종합 능력·랭킹에서 얼마나 앞섰는지 (1 이상) */

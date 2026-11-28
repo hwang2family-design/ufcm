@@ -53,6 +53,7 @@ export type FighterStatus =
   | 'SUSPENDED' // 징계 (계체 실패 반복, 약물 등)
   | 'FREE_AGENT' // FA 시장 (미계약)
   | 'NEGOTIATING' // 계약 경기 소진 → 재계약 협상 중 (출전 불가, 랭킹 유지)
+  | 'RETIREMENT_PENDING' // 은퇴 의사 표명 → 프로모터 결정 대기 (출전 불가, 랭킹 유지)
   | 'RETIRED';
 
 /** 훈련 캠프 집중 과제 */
@@ -277,6 +278,26 @@ export interface Fighter {
   personaTags?: string[];
   /** 진행 중인 협상 테이블 기록 */
   negotiation?: NegotiationTrack;
+  /** 은퇴 고민·설득 기록 */
+  retirement?: RetirementInfo;
+  /** 플레이어가 인게임 에디터로 만들었거나 수정한 선수 */
+  edited?: boolean;
+  /** 등용문 프로그램 출신 (DWCS · Road to UFC · TUF) */
+  programOrigin?: ProgramKind;
+}
+
+/** 은퇴 의사 표명 / 설득 결과 */
+export interface RetirementInfo {
+  /** 은퇴를 선언한 주차 (RETIREMENT_PENDING 동안) */
+  declaredWeek?: Week;
+  /** 은퇴 사유 (사람이 읽는 문장) */
+  reason?: string;
+  /** 설득 시도 횟수 */
+  persuaded?: number;
+  /** 고별전 약속: 다음 경기 후 명예 은퇴 */
+  farewellFight?: boolean;
+  /** 은퇴 권유를 거절한 주차 (사기 하락 후 한동안 재권유 불가) */
+  refusedAdviceWeek?: Week;
 }
 
 /** 로스터 JSON 파일(기본 데이터 및 커스텀 모드)의 최상위 구조 */
@@ -326,6 +347,8 @@ export interface Bout {
   requestBonus?: number;
   /** 최근 50주 안의 재대결 (팬 피로도 Hype 페널티) */
   rematchPenalty?: number;
+  /** 샌드박스 [드림 매치 강제 성사]: 랭킹·계약·회복 기간을 무시하고 잡은 경기 */
+  dreamMatch?: boolean;
   briefing?: MatchmakerBriefing;
   result?: FightResult;
   /** 경기 중계 & SNS 반응 (AI 또는 템플릿) */
@@ -386,7 +409,15 @@ export interface FightEvent {
   financials?: EventFinancials;
   /** 생중계 중 프로모터가 선언한 즉석 피니시 보너스 (대회당 1회) */
   liveFinishBonus?: { boutId: ID; fromRound: number; coveredBoutIds: ID[]; amount: Money };
+  /** 관전 모드: DETAILED = 라운드 인터미션 정지, AUTO = 자동 진행 (기본: 메인 카드 DETAILED, 프릴림 AUTO) */
+  viewModes?: Record<ID, ViewMode>;
+  /** 프로모터가 직접 고른 오늘 밤의 보너스 (수여식 완료) */
+  bonusesAwarded?: boolean;
+  /** 등용문 특별 경기 (Road to UFC 토너먼트·TUF 결승을 파이트 나이트 프릴림에서 진행) */
+  programBouts?: ProgramBout[];
 }
+
+export type ViewMode = 'DETAILED' | 'AUTO';
 
 /** 대회 사전 흥행도 구성 */
 export interface HypeBreakdown {
@@ -717,7 +748,17 @@ export interface Promotion {
   /** 주간 고정비 (사무실, 스태프 등) */
   weeklyOverhead: Money;
   eventsHeld: number;
+  /** 퍼포먼스 인스티튜트 시설 레벨 (1~5) */
+  facilities?: Facilities;
 }
+
+/** 퍼포먼스 인스티튜트(PI) 시설 투자: 훈련·성장 / 부상 예방·회복 / 글로벌 마케팅 */
+export interface Facilities {
+  training: number;
+  medical: number;
+  marketing: number;
+}
+export type FacilityKey = keyof Facilities;
 
 // ─────────────────────────────────────────────────────────────
 // 7. 받은편지함 (Inbox) & 의사결정
@@ -735,6 +776,8 @@ export type InboxCategory =
   | 'TRAINING' // 훈련 캠프 리포트
   | 'CONTENDER_SERIES' // 신인 발굴 · 은퇴 등 시즌 순환
   | 'STAFF' // 경영진·스태프 (계약 만료, 자동 위임 보고)
+  | 'RETIREMENT' // 은퇴 의사 표명·설득
+  | 'PROGRAMS' // DWCS · Road to UFC · TUF
   | 'AWARDS' // 연말 어워드
   | 'SYSTEM';
 
@@ -756,7 +799,11 @@ export type InboxEffect =
   | { type: 'ADD_SPONSOR'; sponsor: Sponsor }
   /** 스태프 재계약 (주급 변경 + 계약 주수 연장) / 계약 종료 */
   | { type: 'RENEW_STAFF'; staffId: ID; weeklySalary: Money; contractWeeks: number }
-  | { type: 'RELEASE_STAFF'; staffId: ID };
+  | { type: 'RELEASE_STAFF'; staffId: ID }
+  /** 은퇴 의사 표명에 대한 프로모터 결정 */
+  | { type: 'RETIREMENT_DECISION'; fighterId: ID; action: RetirementAction };
+
+export type RetirementAction = 'APPROVE' | 'FAREWELL' | 'RAISE';
 
 export interface InboxChoice {
   id: ID;
@@ -903,7 +950,11 @@ export interface GameSettings {
   /** 실시간 중계 속도 (ms/턴) */
   simulationSpeedMs: number;
   difficulty: 'EASY' | 'NORMAL' | 'HARD';
+  /** 일반 / 샌드박스 (자금 무한·즉시 초기화·드림 매치) */
+  gameMode?: GameMode;
 }
+
+export type GameMode = 'NORMAL' | 'SANDBOX';
 
 /** 파이터별 경기 이력 (전적 상세 표시, 휴식 기간, 라이벌리 판정용) */
 export interface FightHistoryEntry {
@@ -964,6 +1015,64 @@ export interface GameState {
   news: NewsArticle[];
   /** 연말 어워드 기록 */
   awards: AwardYear[];
+  /** 등용문 프로그램 시즌 기록 (DWCS · Road to UFC · TUF) */
+  programs?: ProgramSeason[];
+}
+
+// ─────────────────────────────────────────────────────────────
+// 9-1. 등용문 프로그램 (DWCS · Road to UFC · TUF)
+// ─────────────────────────────────────────────────────────────
+
+export type ProgramKind = 'DWCS' | 'RTU' | 'TUF';
+
+/** 등용문 경기 1개 (턴 로그는 저장하지 않음) */
+export interface ProgramBout {
+  id: ID;
+  program: ProgramKind;
+  seasonId: ID;
+  /** 예: "DWCS 2주차", "8강", "4강", "결승" */
+  stage: string;
+  week: Week;
+  fighterAId: ID;
+  fighterBId: ID;
+  result?: Omit<FightResult, 'turnLogs'>;
+  /** 이 경기가 치러진 파이트 나이트 (없으면 프로그램 자체 녹화 경기) */
+  eventId?: ID;
+}
+
+export interface ProgramOffer {
+  fighterId: ID;
+  boutId: ID;
+  reason: string;
+  status: 'OPEN' | 'SIGNED' | 'PASSED';
+}
+
+export interface ProgramSeason {
+  id: ID;
+  kind: ProgramKind;
+  /** 같은 프로그램의 몇 번째 시즌 */
+  season: number;
+  startWeek: Week;
+  /** 마지막 경기 예정 주차 */
+  endWeek: Week;
+  status: 'ACTIVE' | 'COMPLETED';
+  /** 참가자 (자동 생성 유망주 + 초청 FA) */
+  participantIds: ID[];
+  /** 플레이어가 초청한 저비용 FA */
+  invitedIds: ID[];
+  bouts: ProgramBout[];
+  /** DWCS: 정식 계약 제안 대상 (화끈한 피니시·명경기 승자) */
+  offers: ProgramOffer[];
+  /** RTU·TUF 우승자 */
+  winnerId?: ID;
+  /** TUF 코치 두 명 (라이벌 관계 톱 랭커) */
+  coachIds?: [ID, ID];
+  /** TUF 참가자 → 코치 */
+  teams?: Record<ID, ID>;
+  /** TUF 피날레 / RTU 단계가 열린 파이트 나이트 */
+  finaleEventId?: ID;
+  /** RTU·TUF 다음 라운드 예정 주차 (이 주차 이후 파이트 나이트에서 진행, 기한 넘기면 자체 녹화) */
+  nextStageWeek?: Week;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -1012,7 +1121,7 @@ export interface StaffSettings {
 // 11. MMA 뉴스 & 어워드
 // ─────────────────────────────────────────────────────────────
 
-export type NewsCategory = 'EVENT_RESULT' | 'TITLE' | 'CALLOUT' | 'SIGNING' | 'INJURY' | 'WEIGHT_MISS' | 'AWARDS' | 'BUSINESS';
+export type NewsCategory = 'EVENT_RESULT' | 'TITLE' | 'CALLOUT' | 'SIGNING' | 'INJURY' | 'WEIGHT_MISS' | 'AWARDS' | 'BUSINESS' | 'RETIREMENT' | 'PROGRAM' | 'BONUS';
 
 export interface NewsComment {
   author: string;

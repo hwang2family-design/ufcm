@@ -1,7 +1,8 @@
 /**
  * 시즌 순환 (12주마다)
  * - 컨텐더 시리즈: 20대 초반 가상 유망주 2~3명이 FA 시장에 합류
- * - 은퇴: 38세 이상 노쇠한 선수는 나이·자기 관리·야망·최근 성적에 따라 은퇴 (대회에 잡힌 선수는 제외)
+ * - FA 노장 정리: 38세 이상 FA 시장 선수는 나이·자기 관리·야망에 따라 은퇴
+ *   (소속 선수는 강제 은퇴 없음 → game/retirement.ts의 성향 기반 은퇴 고민·설득)
  */
 import type { Fighter, FighterTrait, FightingStyle, GameState, Personality, StatKey } from '../types/game';
 import type { Rng } from '../engine/rng';
@@ -203,12 +204,12 @@ export function seasonCycle(s: GameState) {
     relatedFighterIds: prospects.map((p) => p.id),
   });
 
-  // 2. 은퇴 (다가오는 대회에 잡힌 선수는 제외)
+  // 2. FA 시장 노장 은퇴 (소속 선수는 retirementWatch에서 성향 기반으로 처리)
   const booked = new Set(s.upcomingEvents.flatMap((e) => e.bouts.flatMap((b) => [b.fighterAId, b.fighterBId])));
   const retired: Fighter[] = [];
   const vacated: Fighter[] = [];
   for (const f of Object.values(s.fighters)) {
-    if (f.status === 'RETIRED' || f.status === 'NEGOTIATING' || booked.has(f.id)) continue;
+    if (f.status !== 'FREE_AGENT' || booked.has(f.id)) continue;
     if (!rng.chance(retirementChance(f))) continue;
     if (f.rank === 0) vacated.push(f);
     f.status = 'RETIRED';

@@ -24,6 +24,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   keepTurnLogs: true,
   simulationSpeedMs: 220,
   difficulty: 'NORMAL',
+  gameMode: 'NORMAL',
 };
 
 /** 새 게임 생성. roster를 넘기면 커스텀 모드 로스터로 시작 */
@@ -49,6 +50,7 @@ export function createNewGame(seed: number = Date.now() % 2147483647, roster: Ro
       ],
       weeklyOverhead: START_CONFIG.weeklyOverhead,
       eventsHeld: 0,
+      facilities: { training: 1, medical: 1, marketing: 1 },
     },
     fighters,
     freeAgentIds: roster.fighters.filter((f) => f.status === 'FREE_AGENT').map((f) => f.id),
@@ -68,6 +70,7 @@ export function createNewGame(seed: number = Date.now() % 2147483647, roster: Ro
     staffSettings: { autoDelegateUnrankedRenewals: false },
     news: [],
     awards: [],
+    programs: [],
   };
 
   // 8~10경기 풀 카드를 돌릴 수 있도록, 소속 선수가 적은 로스터(가상 20명 등)는 육성 선수로 채움

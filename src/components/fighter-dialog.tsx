@@ -5,7 +5,11 @@ import { Badge } from '@/components/ui/badge';
 import { useGameStore } from '@/store/gameStore';
 import { recordText, usd } from '@/game/core';
 import { resultLabel } from '@/game/narrativeTemplates';
-import { Lock } from 'lucide-react';
+import { Lock, Pencil } from 'lucide-react';
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { InGameEditor } from './fighter-editor';
+import { PROGRAM_INFO } from '@/game/programs';
 import { scoutReport, TRAINING_KO, TRAINING_PLANS } from '@/engine/careerEngine';
 import { STAT_KO } from '@/engine/stats';
 import { cn } from '@/lib/utils';
@@ -20,6 +24,7 @@ export function FighterDialog() {
   const select = useGameStore((s) => s.selectFighter);
   const game = useGameStore((s) => s.game);
   const f = id && game ? game.fighters[id] : null;
+  const [editing, setEditing] = useState<string | null>(null);
 
   return (
     <Dialog open={!!f} onOpenChange={(o) => !o && select(null)}>
@@ -42,18 +47,27 @@ export function FighterDialog() {
                 {f.status === 'FREE_AGENT' && <Badge variant="outline">FA</Badge>}
                 {f.status === 'NEGOTIATING' && <Badge variant="warning">재계약 협상 중{f.injury ? ` · 부상 (${f.injury.description})` : ''}</Badge>}
                 {f.status === 'RETIRED' && <Badge variant="secondary">은퇴</Badge>}
+                {f.status === 'RETIREMENT_PENDING' && <Badge variant="destructive">은퇴 의사 표명</Badge>}
+                {f.retirement?.farewellFight && <Badge variant="warning">고별전 예정</Badge>}
+                {f.programOrigin && <Badge variant="violet">{PROGRAM_INFO[f.programOrigin].short} 출신</Badge>}
+                {f.edited && <Badge variant="outline">에디터 수정</Badge>}
               </div>
               <div className="mt-2">
                 <TraitBadges traits={f.traits} />
               </div>
             </div>
             <div className="pr-6 text-right">
+              <Button size="sm" variant={editing === f.id ? 'secondary' : 'outline'} className="mb-1" onClick={() => setEditing(editing === f.id ? null : f.id)}>
+                <Pencil /> 인게임 에디터
+              </Button>
               <div className="text-[11px] text-muted-foreground">종합 / 잠재력</div>
               <div className="text-2xl">
                 <Stat20 v={overallRating(f.stats)} /> <span className="text-sm text-muted-foreground">/</span> <Stat20 v={f.potential} className="text-lg" />
               </div>
             </div>
           </div>
+
+          {editing === f.id && <InGameEditor key={f.id} fighterId={f.id} onClose={() => setEditing(null)} />}
 
           <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{f.bio}</p>
 

@@ -43,17 +43,22 @@ export const FINANCE_CONFIG = {
   /** 플랫폼 수수료를 뺀 단체 몫 */
   ppvNetShare: 0.5,
   ticketPriceElasticity: 1.4,
-  productionBase: 250_000,
-  productionPerPrestige: 3_000,
-  /** Hype 1당 지역 스폰서 수입 */
-  localSponsorPerHype: 3_000,
+  /** 중계·현장 운영비 (11단계 경제 완화: 250k → 180k, 평판당 3k → 2.2k) */
+  productionBase: 180_000,
+  productionPerPrestige: 2_200,
+  /** 아레나 대관료 배율 (11단계 경제 완화: 대관료 20% 인하) */
+  venueRentalMult: 0.8,
+  /** Hype 1당 지역 스폰서 수입 (11단계 경제 완화: 3k → 4.5k) */
+  localSponsorPerHype: 4_500,
+  /** 글로벌 마케팅 시설 레벨당 PPV 기본 판매량 증가 */
+  marketingPpvPerLevel: 0.07,
   fightOfTheNightBonus: 50_000, // 선수 1인당
   performanceBonus: 50_000,
   shortNoticeHypePenalty: 6,
   cancelledHypePenalty: 8,
-  /** 파이트 나이트 고정 중계권료: 평판 0 → $600,000, 평판 100 → $1,500,000 */
-  broadcastMin: 600_000,
-  broadcastMax: 1_500_000,
+  /** 파이트 나이트 고정 중계권료: 평판 0 → $1,300,000, 평판 100 → $2,600,000 (11단계 경제 완화) */
+  broadcastMin: 1_300_000,
+  broadcastMax: 2_600_000,
 } as const;
 
 /** 대회 등급별 경기 수: 메인 카드 5 + 프릴림 (PPV 5 / 파이트 나이트 3) */
@@ -118,6 +123,8 @@ export function calculateBoutHype(a: Fighter, b: Fighter, bout: Pick<Bout, 'isTi
     else if (f.origin === 'RIVAL_MMA' && f.lastFightWeek === null) starPower += 6;
   }
   if (a.popularity >= 80 && b.popularity >= 80) starPower += 5;
+  // 고별전 (은퇴 재고 설득으로 약속한 마지막 경기)
+  if (a.retirement?.farewellFight || b.retirement?.farewellFight) starPower += 6;
 
   const total = clamp(matchup + rivalry + starPower, 0, 100);
   return { matchup, rivalry, starPower, total };
@@ -166,13 +173,14 @@ export function calculateEventHype(event: Pick<FightEvent, 'bouts' | 'mediaDay'>
 // ─────────────────────────────────────────────────────────────
 
 /** PPV 판매량 = 사전 Hype × 단체 Prestige 비례, 가격이 비쌀수록 감소 */
-export function estimatePpvBuys(hype: number, prestige: number, ppvPrice: Money): number {
+export function estimatePpvBuys(hype: number, prestige: number, ppvPrice: Money, marketingLevel = 1): number {
   const c = FINANCE_CONFIG;
   const buys =
     c.ppvBaseBuys *
     Math.pow(clamp(hype, 0, 100) / 100, 2.2) *
     (0.25 + 0.75 * (clamp(prestige, 0, 100) / 100)) *
-    Math.pow(c.ppvReferencePrice / Math.max(1, ppvPrice), c.ppvPriceElasticity);
+    Math.pow(c.ppvReferencePrice / Math.max(1, ppvPrice), c.ppvPriceElasticity) *
+    (1 + (clamp(marketingLevel, 1, 5) - 1) * c.marketingPpvPerLevel);
   return Math.round(buys);
 }
 
@@ -184,7 +192,7 @@ export function estimateTicketSales(venue: Venue, hype: number, prestige: number
   return Math.round(venue.capacity * clamp(demand, 0, 1));
 }
 
-export function calculateSponsorship(promotion: Pick<Promotion, 'sponsors' | 'prestige'>, hype: number): Money {
+export function calculateSponsorship(promotion: Pick<Promotion, 'sponsors' | 'prestige' | 'facilities'>, hype: number): Money {
   const contracted = promotion.sponsors
     .filter((s) => s.contractWeeksRemaining > 0 && s.minPrestige <= promotion.prestige)
     .reduce((sum, s) => sum + s.perEventPayment, 0);
@@ -193,14 +201,14 @@ export function calculateSponsorship(promotion: Pick<Promotion, 'sponsors' | 'pr
 
 export function calculateRevenue(
   hype: number,
-  promotion: Pick<Promotion, 'sponsors' | 'prestige'>,
+  promotion: Pick<Promotion, 'sponsors' | 'prestige' | 'facilities'>,
   venue: Venue,
   ppvPrice: Money,
   ticketPrice: Money,
   tier: EventTier = 'NUMBERED_PPV',
 ): EventRevenue {
   // 파이트 나이트: PPV 대신 평판 비례 고정 중계권료
-  const ppvBuys = tier === 'FIGHT_NIGHT' ? 0 : estimatePpvBuys(hype, promotion.prestige, ppvPrice);
+  const ppvBuys = tier === 'FIGHT_NIGHT' ? 0 : estimatePpvBuys(hype, promotion.prestige, ppvPrice, promotion.facilities?.marketing ?? 1);
   const ticketsSold = estimateTicketSales(venue, hype, promotion.prestige, ticketPrice);
   return {
     broadcast: tier === 'FIGHT_NIGHT' ? broadcastRevenue(promotion.prestige) : 0,
@@ -238,7 +246,7 @@ export function projectEventFinancials(
   event: Pick<FightEvent, 'bouts' | 'mediaDay' | 'ppvPrice' | 'ticketPrice'> & { tier?: EventTier },
   fighters: Record<ID, Fighter>,
   venue: Venue,
-  promotion: Pick<Promotion, 'sponsors' | 'prestige'>,
+  promotion: Pick<Promotion, 'sponsors' | 'prestige' | 'facilities'>,
 ): EventProjection {
   const hype = calculateEventHype(event, fighters);
   const active = event.bouts.filter((b) => b.status !== 'CANCELLED');
@@ -262,7 +270,7 @@ export function projectEventFinancials(
       ppvRoyalties: Math.round(ppvRoyalties),
       // 보너스 1~2개 정도 나온다고 가정
       performanceBonuses: FINANCE_CONFIG.fightOfTheNightBonus * 2 + FINANCE_CONFIG.performanceBonus,
-      venueRental: venue.rentalCost,
+      venueRental: Math.round(venue.rentalCost * FINANCE_CONFIG.venueRentalMult),
       production: productionCost(promotion.prestige),
     };
     const totalRevenue = revenueTotal(revenue);
@@ -304,7 +312,7 @@ export function settleEvent(
   event: FightEvent,
   fighters: Record<ID, Fighter>,
   venue: Venue,
-  promotion: Pick<Promotion, 'sponsors' | 'prestige'>,
+  promotion: Pick<Promotion, 'sponsors' | 'prestige' | 'facilities'>,
 ): EventFinancials {
   const hype = event.hype.total;
   const tier = event.tier ?? 'NUMBERED_PPV';
@@ -343,7 +351,7 @@ export function settleEvent(
     winBonuses: sum('winBonus'),
     ppvRoyalties: sum('ppvRoyalty'),
     performanceBonuses: sum('performanceBonus'),
-    venueRental: venue.rentalCost,
+    venueRental: Math.round(venue.rentalCost * FINANCE_CONFIG.venueRentalMult),
     production: productionCost(promotion.prestige),
   };
 

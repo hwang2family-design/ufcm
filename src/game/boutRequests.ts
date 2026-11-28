@@ -15,6 +15,7 @@ import { haveFought, pickCalloutTarget, rematchInfo } from '../engine/matchHisto
 import { overallRating } from '../engine/stats';
 import { josa } from '../engine/matchSimulator';
 import { clone, newId, rankLabel, signedFighters, weekRng } from './core';
+import { prelimBlockReason } from './cardHierarchy';
 import { bookedElsewhere, cardSize, findEvent, isAvailable, MAIN_CARD_SIZE, setBout, slotForOrder } from './eventPlanner';
 import { weekLabelShort } from './calendar';
 
@@ -40,18 +41,20 @@ export function openRequestSlots(event: FightEvent): { order: number; slot: Bout
 }
 
 /** 수락 시 들어갈 슬롯: 희망 슬롯 우선, 없으면 다른 쪽 */
-export function slotForRequest(event: FightEvent, preferred: BoutRequest['preferredSlot']): number | null {
+export function slotForRequest(event: FightEvent, preferred: BoutRequest['preferredSlot'], f?: Fighter): number | null {
   const open = openRequestSlots(event);
   const want = open.find((x) => (preferred === 'MAIN_CARD' ? x.order < MAIN_CARD_SIZE : x.order >= MAIN_CARD_SIZE));
-  return (want ?? open[0])?.order ?? null;
+  // 카드 위계: 랭킹 1~12위·고액 선수는 프릴림으로 보내지 않음
+  const fallback = f && prelimBlockReason(f) ? open.find((x) => x.order < MAIN_CARD_SIZE) : open[0];
+  return (want && !(f && prelimBlockReason(f) && want.order >= MAIN_CARD_SIZE) ? want : fallback)?.order ?? null;
 }
 
 /** 요청에 상대가 없을 때 엔진이 고르는 상대: 출전 가능, 챔피언 제외, 최근 재대결 회피, 실력·랭킹이 비슷한 선수 */
-export function findOpponent(s: GameState, event: FightEvent, f: Fighter, exclude: ID[] = []): Fighter | null {
+export function findOpponent(s: GameState, event: FightEvent, f: Fighter, exclude: ID[] = [], prelim = false): Fighter | null {
   const myOvr = overallRating(f.stats);
   const myRank = f.rank ?? 18;
   const pool = signedFighters(s).filter(
-    (x) => x.id !== f.id && !exclude.includes(x.id) && x.rank !== 0 && x.weightClass === f.weightClass && isAvailable(s, event, x.id),
+    (x) => x.id !== f.id && !exclude.includes(x.id) && x.rank !== 0 && x.weightClass === f.weightClass && isAvailable(s, event, x.id) && !(prelim && prelimBlockReason(x)),
   );
   const score = (x: Fighter) =>
     Math.abs((x.rank ?? 18) - myRank) * 0.6 +
@@ -146,6 +149,8 @@ function buildRequest(s: GameState, f: Fighter, event: FightEvent, coin: boolean
   let preferred: BoutRequest['preferredSlot'] = big ? 'MAIN_CARD' : 'PRELIM';
   const open = openRequestSlots(event);
   if (!open.some((x) => (preferred === 'MAIN_CARD' ? x.order < MAIN_CARD_SIZE : x.order >= MAIN_CARD_SIZE))) preferred = preferred === 'MAIN_CARD' ? 'PRELIM' : 'MAIN_CARD';
+  // 카드 위계: 톱 랭커는 프릴림 출전 요청을 하지 않음
+  if (preferred === 'PRELIM' && prelimBlockReason(f)) return null;
   const message = render(rngPick(LINES[type][f.personality], f.id + event.id), {
     T: target?.nameKo ?? '',
     E: event.name,
@@ -211,10 +216,11 @@ export function previewBoutRequest(s: GameState, req: BoutRequest): RequestPrevi
   const none = { order: null, opponent: null, hypeBefore: event?.hype.total ?? 0, hypeAfter: event?.hype.total ?? 0, boutHype: 0 };
   if (!event || event.status !== 'PLANNING') return { ...none, error: '대회가 더 이상 편성 중이 아닙니다' };
   if (!f || !isAvailable(s, event, f.id)) return { ...none, error: `${f?.nameKo ?? '선수'}가 지금은 출전할 수 없습니다` };
-  const order = slotForRequest(event, req.preferredSlot);
-  if (order === null) return { ...none, error: '빈 메인카드/프릴림 슬롯이 없습니다' };
+  const order = slotForRequest(event, req.preferredSlot, f);
+  if (order === null) return { ...none, error: prelimBlockReason(f) ? '빈 메인 카드 슬롯이 없습니다 (랭커는 프릴림에 넣을 수 없음)' : '빈 메인카드/프릴림 슬롯이 없습니다' };
+  const prelim = order >= MAIN_CARD_SIZE;
   const named = req.targetOpponentId ? s.fighters[req.targetOpponentId] : null;
-  const opponent = named && isAvailable(s, event, named.id) ? named : findOpponent(s, event, f);
+  const opponent = named && isAvailable(s, event, named.id) && !(prelim && prelimBlockReason(named)) ? named : findOpponent(s, event, f, [], prelim);
   if (!opponent) return { ...none, order, error: '맞붙일 수 있는 상대가 없습니다' };
   const rm = rematchInfo(s.fightHistory, f.id, opponent.id, event.week);
   const bout = {

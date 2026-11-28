@@ -242,3 +242,136 @@ export function scoutReport(f: Fighter): string {
 
   return notes.join(' ');
 }
+
+// ─────────────────────────────────────────────────────────────
+// 성향 기반 은퇴 고민 (강제 은퇴 없음)
+// ─────────────────────────────────────────────────────────────
+
+export const RETIREMENT_CONFIG = {
+  /** 은퇴 고민이 시작되는 나이 */
+  ageStart: 35,
+  /** 연패 기준 */
+  losingStreak: 3,
+  /** 사기 저하 기준 */
+  lowMorale: 40,
+  /** 주간 확률 상한 */
+  maxWeekly: 0.2,
+  /** 명예 은퇴: 파이트 IQ 이상 · 금전욕 이하 · 나이 이상 */
+  honorIq: 14,
+  honorGreed: 8,
+  honorAge: 31,
+  /** 이 나이 미만은 은퇴 확률 크게 감소 */
+  youngAge: 29,
+  youngMult: 0.12,
+  /** youngAge ~ ageStart 구간 배율 */
+  primeMult: 0.5,
+} as const;
+
+/** 선수 이름에서 만든 고정 난수 (-1 ~ 1): 같은 선수는 늘 같은 성향 */
+function idNoise(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619) >>> 0;
+  return ((h % 2001) - 1000) / 1000;
+}
+
+/**
+ * 금전욕 (1~20, 히든 6종에서 파생한 성향 추정치)
+ * 트래시토커·악동, 쇼맨십, 고액 계약일수록 높고 신사·베테랑은 낮음
+ */
+export function greedOf(f: Fighter): number {
+  let g = 10 + idNoise(f.id) * 3;
+  if (f.personality === 'TRASH_TALKER') g += 3;
+  else if (f.personality === 'VILLAIN') g += 4;
+  else if (f.personality === 'GENTLEMAN') g -= 2;
+  else if (f.personality === 'VETERAN') g -= 1;
+  g += (getStat(f.stats, 'showmanship') - 10) * 0.25;
+  if (f.contract.fightMoney >= 500_000) g += 2;
+  else if (f.contract.fightMoney >= 150_000) g += 1;
+  if (f.origin === 'CROSSOVER_BOXING') g += 1.5;
+  return Math.max(1, Math.min(20, Math.round(g)));
+}
+
+export interface RetirementRisk {
+  /** 이번 주 은퇴를 고민할 확률 */
+  weekly: number;
+  /** 화면 표시용 요인 */
+  factors: string[];
+}
+
+/**
+ * 주간 은퇴 고민 확률: 나이(35+), 연패(3연패+), KO패 누적, 사기 저하가 올리고
+ * 야망·금전욕이 높으면 크게 낮아져 현역을 고집합니다.
+ * koLosses = 커리어 KO/TKO 패 (단체 기록), recentKo = 최근 3경기 KO패
+ */
+export function retirementRisk(f: Fighter, opts: { koLosses: number; recentKo: number }): RetirementRisk {
+  const c = RETIREMENT_CONFIG;
+  const factors: string[] = [];
+  let p = 0;
+  if (f.age >= c.ageStart) {
+    p += 0.0035 * Math.pow(f.age - c.ageStart + 1, 1.5);
+    factors.push(`${f.age}세`);
+  }
+  const losing = Math.max(0, -f.record.streak);
+  if (losing >= c.losingStreak) {
+    p += 0.008 * (losing - c.losingStreak + 1);
+    factors.push(`${losing}연패`);
+  }
+  if (opts.recentKo > 0) {
+    p += 0.007 * opts.recentKo;
+    factors.push(`최근 KO패 ${opts.recentKo}회`);
+  }
+  if (opts.koLosses >= 3) {
+    p += 0.003 * (opts.koLosses - 2);
+    factors.push(`누적 KO패 ${opts.koLosses}회`);
+  }
+  if (f.morale < c.lowMorale) {
+    p += (c.lowMorale - f.morale) * 0.0003;
+    factors.push(`사기 ${Math.round(f.morale)}`);
+  }
+  if (p <= 0) return { weekly: 0, factors };
+  // 성향: 야망·금전욕이 높으면 현역 고집 (각각 최대 약 0.45배)
+  const amb = f.hiddenStats.ambition;
+  const greed = greedOf(f);
+  p *= 1.35 - amb * 0.045;
+  p *= 1.3 - greed * 0.04;
+  if (amb >= 15 || greed >= 15) factors.push(amb >= greed ? '야망이 커서 현역 고집' : '돈을 더 벌고 싶어 현역 고집');
+  // 챔피언·톱 랭커는 쉽게 내려오지 않음
+  if (f.rank === 0) p *= 0.35;
+  else if (f.rank !== null && f.rank <= 5) p *= 0.7;
+  // 젊은 선수는 연패·KO패가 겹쳐도 은퇴까지는 잘 가지 않음
+  if (f.age < c.youngAge) p *= c.youngMult;
+  else if (f.age < c.ageStart) p *= c.primeMult;
+  return { weekly: clamp(p, 0, c.maxWeekly), factors };
+}
+
+/**
+ * 경기 직후 명예 은퇴 결심 확률: 파이트 IQ가 높고 금전욕이 낮은 선수가
+ * 큰 패배(KO패·타이틀 상실) 직후, 또는 타이틀 방어 직후 박수 칠 때 떠나는 선택
+ */
+export function honorableRetirementChance(f: Fighter, ctx: { bigLoss: boolean; titleDefense: boolean }): number {
+  const c = RETIREMENT_CONFIG;
+  if (f.age < c.honorAge || (!ctx.bigLoss && !ctx.titleDefense)) return 0;
+  const iq = getStat(f.stats, 'fightIQ');
+  const greed = greedOf(f);
+  if (iq < c.honorIq || greed > c.honorGreed) return 0;
+  const base = ctx.bigLoss ? 0.12 : 0.06;
+  return clamp(base + (iq - c.honorIq) * 0.02 + (c.honorGreed - greed) * 0.015 + Math.max(0, f.age - 33) * 0.03, 0, 0.6);
+}
+
+/**
+ * 은퇴 재고 설득 성공 확률
+ * - FAREWELL(성대한 고별전): 인기·야망이 높을수록, 수석 매치메이커 능력이 좋을수록
+ * - RAISE(파이트머니 25% 인상): 금전욕이 높을수록, CBO 협상력이 좋을수록
+ * staff = 0~1 (매치메이커 매치메이킹 / CBO 협상)
+ */
+export function persuadeChance(f: Fighter, action: 'FAREWELL' | 'RAISE', staff: { matchmaker: number; cbo: number }): number {
+  const greed = greedOf(f);
+  const amb = f.hiddenStats.ambition;
+  let p =
+    action === 'FAREWELL'
+      ? 0.3 + (f.popularity - 50) * 0.004 + (amb - 10) * 0.015 + staff.matchmaker * 0.15
+      : 0.22 + (greed - 10) * 0.04 + (amb - 10) * 0.01 + staff.cbo * 0.2;
+  p -= Math.max(0, f.age - 37) * 0.04;
+  p -= Math.max(0, -f.record.streak - 2) * 0.05;
+  return clamp(p, 0.05, 0.9);
+}

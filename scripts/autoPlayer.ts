@@ -15,7 +15,9 @@ import {
   isAvailable,
   runMediaDay,
   setBout,
+  slotForOrder,
 } from '../src/game/eventPlanner';
+import { eligibleForSlot } from '../src/game/cardHierarchy';
 import { advanceWeek, eventToday } from '../src/game/weekly';
 import { chooseInboxOption } from '../src/game/inbox';
 import { finalizeFightNight, startFightNight } from '../src/game/fightNight';
@@ -45,7 +47,7 @@ export function autoBook(s: GameState, eventId: string): GameState {
   for (let order = 0; order < size; order++) {
     const ev = findEvent(t, eventId)!;
     if (ev.bouts.some((b) => b.order === order)) continue;
-    const pool = rankedList(t).filter((f) => isAvailable(t, ev, f.id, order) && (order === 0 || f.rank !== 0) && affordable(f.id));
+    const pool = rankedList(t).filter((f) => isAvailable(t, ev, f.id, order) && (order === 0 || f.rank !== 0) && affordable(f.id) && eligibleForSlot(f, slotForOrder(order), tier, 1));
     if (pool.length < 2) break;
     const a = pool[0];
     const b = pool.slice(1).find((x) => !rematchInfo(t.fightHistory, a.id, x.id, ev.week)?.penalty) ?? pool[1];

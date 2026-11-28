@@ -1,7 +1,10 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Brain, Briefcase, Loader2, Lock, Megaphone, Plus, Scale, Siren, Sparkles, Trash2, Wand2, X } from 'lucide-react';
+import { Brain, Briefcase, FlaskConical, Loader2, Lock, Megaphone, Plus, Scale, Siren, Sparkles, Trash2, Tv, Wand2, X } from 'lucide-react';
+import { pairSlotIssue, prelimComplainers, slotRuleText } from '@/game/cardHierarchy';
+import { isSandbox } from '@/game/sandbox';
+import { programStageNote } from '@/game/programs';
 import { faceoffTension, inFightWeek, pendingIncidentCards, WEIGH_IN_KO, weighInStatus, type WeighIn } from '@/game/fightWeek';
 import type { Bout, EventTier, FightEvent, Fighter, GameState, MatchmakerBriefing, MediaDayResult, MediaStance } from '@/types/game';
 import { useGameStore } from '@/store/gameStore';
@@ -13,7 +16,7 @@ import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import { rankedList, rankLabel, usd } from '@/game/core';
 import { cardSize, defaultEventName, FIGHT_NIGHT_MAX_CAPACITY, hasHypePenalty, MAIN_CARD_SIZE, MAX_UPCOMING_EVENTS, unavailableReason, MAX_WEEKS_AHEAD, MIN_WEEKS_AHEAD, SLOT_LABEL, slotForOrder, validateEvent } from '@/game/eventPlanner';
-import { broadcastRevenue, projectEventFinancials, TIER_CARD } from '@/engine/financeEngine';
+import { broadcastRevenue, FINANCE_CONFIG, projectEventFinancials, TIER_CARD } from '@/engine/financeEngine';
 import { rematchInfo } from '@/engine/matchHistory';
 import { weekLabel, weekLabelShort, weekToShortDate } from '@/game/calendar';
 import { analyzeMatchup } from '@/engine/matchSimulator';
@@ -313,7 +316,7 @@ function CreateEvent({ game, onDone }: { game: GameState; onDone: () => void }) 
               </div>
               <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
                 <span>수용 {v.capacity.toLocaleString()}명</span>
-                <span>대관료 {usd(v.rentalCost)}</span>
+                <span>대관료 {usd(v.rentalCost * FINANCE_CONFIG.venueRentalMult)}</span>
                 <span>티켓 기준가 {usd(v.baseTicketPrice)}</span>
               </div>
             </button>
@@ -376,6 +379,7 @@ function EventPlanner({ game, event }: { game: GameState; event: FightEvent }) {
   const autoFill = useGameStore((s) => s.autoFill);
   const [preset, setPreset] = useState<AutoFillPreset>('MATCHMAKER');
   const empty = cardSize(event.tier) - event.bouts.length;
+  const programNote = event.tier === 'FIGHT_NIGHT' && event.status !== 'COMPLETED' ? programStageNote(game, event.id) : null;
 
   return (
     <div className="space-y-4">
@@ -440,6 +444,12 @@ function EventPlanner({ game, event }: { game: GameState; event: FightEvent }) {
               <BoutSlotCard key={order} game={game} event={event} order={order} bout={event.bouts.find((b) => b.order === order)} compact />
             ))}
           </div>
+          {programNote && (
+            <p className="flex items-center gap-1.5 rounded-md border border-sky-400/30 bg-sky-400/5 px-3 py-2 text-xs text-sky-200">
+              <Tv className="size-3.5" /> 이 파이트 나이트 프릴림에서 등용문 특별 경기가 열립니다: {programNote} (카드 수·손익과 별도)
+            </p>
+          )}
+          {planning && isSandbox(game) && <DreamMatchPanel game={game} event={event} />}
           {planning && errors.length > 0 && <p className="text-xs text-warning">{errors[0]}</p>}
           {canMedia && pickerOpen && !mediaDraft && (
             <StancePicker
@@ -607,6 +617,8 @@ function BoutSlotCard({ game, event, order, bout, compact = false }: { game: Gam
   const fa = bout ? game.fighters[bout.fighterAId] : null;
   const fb = bout ? game.fighters[bout.fighterBId] : null;
   const incident = bout && event.incidents.find((i) => i.boutId === bout.id);
+  const complainers = fa && fb ? prelimComplainers([fa, fb], slot) : [];
+  const hierarchyIssue = fa && fb ? pairSlotIssue(fa, fb, slot, event.tier, 0) : null;
 
   const pick = (na: string, nb: string) => {
     setA(na);
@@ -621,6 +633,18 @@ function BoutSlotCard({ game, event, order, bout, compact = false }: { game: Gam
         <div className="flex items-center gap-2">
           <span className="text-xs font-bold uppercase tracking-wide text-primary">{SLOT_LABEL[slot]}</span>
           <span className="text-xs text-muted-foreground">{bout?.rounds ?? (slot === 'MAIN_EVENT' ? 5 : 3)}라운드</span>
+          {planning && !bout && <span className="truncate text-[11px] text-muted-foreground" title="카드 위계 기준">· {slotRuleText(slot, event.tier)}</span>}
+          {bout?.dreamMatch && <Badge variant="violet">드림 매치</Badge>}
+          {fa && fb && complainers.length > 0 && (
+            <Badge variant="destructive" title="랭킹 1~8위를 프릴림에 배치하면 즉시 불만 표출, 사기 -12">
+              ⚠ 랭커 프릴림 배치: {complainers.map((x) => x.nameKo).join(', ')} 불만
+            </Badge>
+          )}
+          {fa && fb && !bout?.dreamMatch && !complainers.length && hierarchyIssue && (
+            <Badge variant="outline" title={`카드 위계: ${slotRuleText(slot, event.tier)}`}>
+              위계 밖 배치
+            </Badge>
+          )}
           {bout?.isTitleFight && <Badge className="bg-amber-400/20 text-amber-300">타이틀전</Badge>}
           {bout?.isShortNotice && <Badge variant="warning">긴급 대체</Badge>}
           {bout?.status === 'CANCELLED' && <Badge variant="destructive">취소됨</Badge>}
@@ -1031,6 +1055,57 @@ function FightWeekStage({ game, event }: { game: GameState; event: FightEvent })
             );
           })}
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** 샌드박스: 어떤 두 선수든 (FA·부상·은퇴 포함) 쿨다운·계약·위계를 무시하고 강제로 붙임 */
+function DreamMatchPanel({ game, event }: { game: GameState; event: FightEvent }) {
+  const force = useGameStore((s) => s.forceDreamMatch);
+  const [order, setOrder] = useState(0);
+  const [a, setA] = useState('');
+  const [b, setB] = useState('');
+  const all = useMemo(() => Object.values(game.fighters).sort((x, y) => y.popularity - x.popularity), [game.fighters]);
+  const tag = (f: Fighter) => (f.status === 'FREE_AGENT' ? ' [FA]' : f.status === 'RETIRED' ? ' [은퇴]' : f.status === 'INJURED' ? ' [부상]' : '');
+  return (
+    <Card className="border-fuchsia-400/40 bg-fuchsia-500/5">
+      <CardHeader className="pb-2">
+        <CardTitle className="flex items-center gap-2 text-sm">
+          <FlaskConical className="size-4 text-fuchsia-300" /> 드림 매치 강제 성사 (샌드박스)
+        </CardTitle>
+        <CardDescription>FA·부상·은퇴 선수까지 아무나 두 명을 골라 휴식 기간·계약·카드 위계를 무시하고 원하는 슬롯에 붙입니다.</CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-2 md:grid-cols-[auto_1fr_auto_1fr_auto] md:items-center">
+        <NativeSelect value={order} onChange={(e) => setOrder(Number(e.target.value))}>
+          {Array.from({ length: cardSize(event.tier) }, (_, i) => (
+            <option key={i} value={i}>
+              {i + 1}번 · {SLOT_LABEL[slotForOrder(i)]}
+            </option>
+          ))}
+        </NativeSelect>
+        <NativeSelect value={a} onChange={(e) => setA(e.target.value)}>
+          <option value="">선수 A</option>
+          {all.filter((f) => f.id !== b).map((f) => (
+            <option key={f.id} value={f.id}>
+              {fighterOption(f)}
+              {tag(f)}
+            </option>
+          ))}
+        </NativeSelect>
+        <span className="text-center text-sm font-black text-muted-foreground">VS</span>
+        <NativeSelect value={b} onChange={(e) => setB(e.target.value)}>
+          <option value="">선수 B</option>
+          {all.filter((f) => f.id !== a).map((f) => (
+            <option key={f.id} value={f.id}>
+              {fighterOption(f)}
+              {tag(f)}
+            </option>
+          ))}
+        </NativeSelect>
+        <Button disabled={!a || !b} className="bg-fuchsia-600 hover:bg-fuchsia-600/90" onClick={() => (force(event.id, order, a, b), setA(''), setB(''))}>
+          <Sparkles /> 드림 매치 강제 성사
+        </Button>
       </CardContent>
     </Card>
   );

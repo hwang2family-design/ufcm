@@ -22,6 +22,9 @@ export const NEWS_CATEGORY_KO: Record<NewsCategory, string> = {
   WEIGHT_MISS: '계체',
   AWARDS: '어워드',
   BUSINESS: '비즈니스',
+  RETIREMENT: '은퇴',
+  PROGRAM: '컨텐더 / TUF',
+  BONUS: '보너스',
 };
 
 const OUTLETS: Record<NewsCategory, string[]> = {
@@ -33,6 +36,9 @@ const OUTLETS: Record<NewsCategory, string[]> = {
   WEIGHT_MISS: ['그라운드앤파운드 리포트', '파이트 펄스'],
   AWARDS: ['옥타곤 데일리', '케이지사이드 프레스'],
   BUSINESS: ['케이지사이드 프레스', '옥타곤 데일리'],
+  RETIREMENT: ['옥타곤 데일리', '풀마운트 뉴스', '케이지사이드 프레스'],
+  PROGRAM: ['파이트 펄스', '그라운드앤파운드 리포트', '풀마운트 뉴스'],
+  BONUS: ['옥타곤 데일리', '파이트 펄스'],
 };
 
 const HANDLES = ['카프킥장인', '새벽3시직관러', '서브미션요정', 'KO헌터_99', '옥타곤고인물', '레슬링은과학', '주짓수흰띠', '저지들뭐함', '잽잽크로스', '링사이드박씨', '파이트픽장인', '그라운드앤파운더', '타격가만세', '케이지울트라스'];
@@ -54,6 +60,9 @@ const COMMENTS: Record<NewsCategory, string[]> = {
   WEIGHT_MISS: ['{F} 프로 맞냐 계체를 놓치다니', '상대 선수만 불쌍하다', '감량 관리 좀 하자…', '캐치웨이트라도 경기는 했으면'],
   AWARDS: ['{F} 올해의 파이터 인정합니다', '올해의 명경기는 진짜 두 번 봐도 소름', '내년엔 누가 받을지 벌써 기대됨', '수상자 전원 납득 가능'],
   BUSINESS: ['단체 커지는 거 보기 좋다', '티켓값만 좀 내려주세요', '이 정도면 메이저 단체 다 됐다'],
+  RETIREMENT: ['{F} 그동안 고마웠습니다. 레전드', '{F} 하이라이트 모음 다시 보러 간다', '은퇴는 번복하라고 있는 거 아님?', '박수 칠 때 떠나는 게 멋있다', '{F} 없는 라이트급 상상이 안 됨'],
+  PROGRAM: ['{A} 저 친구 물건이다', '{B} 팀 분위기 살벌하네 ㅋㅋ', '이번 시즌 역대급 재미', '계약 따낸 선수들 데뷔전 기대된다', '코치 맞대결 빨리 보고 싶다', '등용문 출신이 챔피언 먹는 날이 온다'],
+  BONUS: ['{F} 보너스 받을 자격 충분', '오늘 밤 명경기 인정', '대표님 지갑 여는 거 보기 좋다', '{F} 오늘 미쳤다 ㄷㄷ'],
 };
 
 function fill(text: string, vars: Record<string, string>) {

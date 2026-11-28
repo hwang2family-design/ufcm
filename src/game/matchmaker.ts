@@ -17,6 +17,7 @@ import {
   defaultEventName,
   FIGHT_NIGHT_MAX_CAPACITY,
   findEvent,
+  MAIN_CARD_SIZE,
   MAX_UPCOMING_EVENTS,
   MAX_WEEKS_AHEAD,
   announceEvent,
@@ -28,6 +29,7 @@ import {
   unavailableReason,
 } from './eventPlanner';
 import { staffEffects, staffOf } from './staff';
+import { eligibleForSlot, fnBudgetOk, pairSlotIssue } from './cardHierarchy';
 import { ARCHETYPE_CONFIG, ARCHETYPE_INFO, classifyMatchup, matchupThreats, stylisticThreats, type MatchupArchetype } from './archetypes';
 
 const ovr = (f: Fighter) => overallRating(f.stats);
@@ -158,8 +160,9 @@ interface PairScore {
 const finisher = (f: Fighter) => (f.stats.striking.punchPower + f.stats.grappling.submissionOffense) / 2;
 
 /** 이 슬롯에 넣을 수 있는 후보 선수 (매치메이커 탐색 폭만큼) */
-function slotPool(s: GameState, ev: FightEvent, order: number, width: number): Fighter[] {
-  const all = signedFighters(s).filter((f) => !unavailableReason(s, ev, f.id, order) && (order === 0 || f.rank !== 0));
+function slotPool(s: GameState, ev: FightEvent, order: number, width: number, level: 0 | 1 = 0): Fighter[] {
+  const slot = slotForOrder(order);
+  const all = signedFighters(s).filter((f) => !unavailableReason(s, ev, f.id, order) && (order === 0 || f.rank !== 0) && eligibleForSlot(f, slot, ev.tier, level) && (level === 1 || fnBudgetOk(f, ev.tier)));
   // 관련성: 랭커·인기·장기 미출전·유망주 고르게
   return all
     .map((f) => ({ f, w: (f.rank !== null ? 30 - f.rank : 0) + f.popularity / 3 + weeksIdle(f, s.currentWeek) / 2 + Math.max(0, f.potential - ovr(f)) * 4 }))
@@ -172,40 +175,54 @@ export function recommendMatches(s: GameState, eventId: ID, order: number): Matc
   const ev = findEvent(s, eventId);
   if (!ev) return [];
   const eff = staffEffects(s);
-  const pool = slotPool(s, ev, order, eff.searchWidth);
+  const slot = slotForOrder(order);
   const title = (a: Fighter, b: Fighter) => order === 0 && (a.rank === 0 || b.rank === 0);
-  const pairs: PairScore[] = [];
-  for (let i = 0; i < pool.length; i++) {
-    for (let j = i + 1; j < pool.length; j++) {
-      const [a, b] = [pool[i], pool[j]];
-      if (rematchInfo(s.fightHistory, a.id, b.id, ev.week)?.penalty) continue;
-      const prof = classifyMatchup(a, b, { isTitleFight: title(a, b) });
-      const arch = prof.archetype;
-      const hype = prof.hypePts + (arch ? ARCHETYPE_CONFIG.hypeBonus[arch] : 0);
-      const p = quickWinProb(a, b);
-      const close = 1 - Math.abs(p - 0.5) * 2;
-      const clash = a.style !== b.style && (a.style === 'STRIKER' || b.style === 'STRIKER') ? 5 : 0;
-      const quality = close * 50 + (ovr(a) + ovr(b)) * 1.3 + (finisher(a) + finisher(b)) * 0.6 + clash + (title(a, b) ? 6 : 0) + (arch ? ARCHETYPE_CONFIG.qualityBonus[arch] : 0);
-      // 보호 육성: 잠재력 높은 젊은 선수가 65~85% 승률로 이길 만한 상대
-      let protect = -Infinity;
-      for (const [x, px] of [
-        [a, p],
-        [b, 1 - p],
-      ] as const) {
-        const room = x.potential - ovr(x);
-        // 상성 위험 필터: 상대 주특기가 보호 대상의 치명적 약점을 찌르면 보호 육성 추천에서 제외
-        if (stylisticThreats(x, x === a ? b : a).length) continue;
-        if (x.age <= 27 && room >= 1 && (x.rank === null || x.rank >= 8) && px >= 0.6 && px <= 0.88) protect = Math.max(protect, room * 10 + (30 - x.age) + px * 20 - Math.abs(px - 0.74) * 40);
+  // 카드 위계: 엄격 기준으로 조합이 없으면 완화 기준 (프릴림 제외 규칙은 항상 유지)
+  const collect = (level: 0 | 1): PairScore[] => {
+    const pairs: PairScore[] = [];
+    const pool = slotPool(s, ev, order, eff.searchWidth, level);
+    for (let i = 0; i < pool.length; i++) {
+      for (let j = i + 1; j < pool.length; j++) {
+        const [a, b] = [pool[i], pool[j]];
+        if (rematchInfo(s.fightHistory, a.id, b.id, ev.week)?.penalty) continue;
+        if (pairSlotIssue(a, b, slot, ev.tier, level)) continue;
+        const prof = classifyMatchup(a, b, { isTitleFight: title(a, b) });
+        const arch = prof.archetype;
+        const hype = prof.hypePts + (arch ? ARCHETYPE_CONFIG.hypeBonus[arch] : 0);
+        const p = quickWinProb(a, b);
+        const close = 1 - Math.abs(p - 0.5) * 2;
+        const clash = a.style !== b.style && (a.style === 'STRIKER' || b.style === 'STRIKER') ? 5 : 0;
+        const quality = close * 50 + (ovr(a) + ovr(b)) * 1.3 + (finisher(a) + finisher(b)) * 0.6 + clash + (title(a, b) ? 6 : 0) + (arch ? ARCHETYPE_CONFIG.qualityBonus[arch] : 0);
+        // 보호 육성: 잠재력 높은 젊은 선수가 65~85% 승률로 이길 만한 상대
+        let protect = -Infinity;
+        for (const [x, px] of [
+          [a, p],
+          [b, 1 - p],
+        ] as const) {
+          const room = x.potential - ovr(x);
+          // 상성 위험 필터: 상대 주특기가 보호 대상의 치명적 약점을 찌르면 보호 육성 추천에서 제외
+          if (stylisticThreats(x, x === a ? b : a).length) continue;
+          if (x.age <= 27 && room >= 1 && (x.rank === null || x.rank >= 8) && px >= 0.6 && px <= 0.88) protect = Math.max(protect, room * 10 + (30 - x.age) + px * 20 - Math.abs(px - 0.74) * 40);
+        }
+        pairs.push({ a, b, hype, quality, protect, archetype: arch });
       }
-      pairs.push({ a, b, hype, quality, protect, archetype: arch });
     }
-  }
+    return pairs;
+  };
+  const strict = collect(0);
+  const relaxed = strict.length && strict.some((p) => Number.isFinite(p.protect)) ? [] : collect(1);
+  const pairs = strict.length ? strict : relaxed;
   if (!pairs.length) return [];
 
   const used = new Set<string>();
   const key = (p: PairScore) => [p.a.id, p.b.id].sort().join('|');
   const pick = (score: (p: PairScore) => number) => {
     const best = pairs.filter((p) => !used.has(key(p)) && Number.isFinite(score(p))).sort((x, y) => score(y) - score(x))[0];
+    if (best) used.add(key(best));
+    return best;
+  };
+  const pickFrom = (list: PairScore[], score: (p: PairScore) => number) => {
+    const best = list.filter((p) => !used.has(key(p)) && Number.isFinite(score(p))).sort((x, y) => score(y) - score(x))[0];
     if (best) used.add(key(best));
     return best;
   };
@@ -224,7 +241,8 @@ export function recommendMatches(s: GameState, eventId: ID, order: number): Matc
   const picks: Array<[MatchRecKind, PairScore | undefined]> = [
     ['HYPE', hypePick],
     ['QUALITY', qualityTop],
-    ['PROTECT', pick((p) => p.protect)],
+    // 보호 육성은 위계상 메인 카드 기준에 딱 맞지 않는 유망주도 완화 기준으로 찾아 줌
+    ['PROTECT', pick((p) => p.protect) ?? (relaxed !== pairs ? pickFrom(relaxed, (p) => p.protect) : undefined)],
   ];
 
   const before = ev.hype.total;
@@ -337,10 +355,13 @@ function matchmakerFill(state: GameState, eventId: ID): { state: GameState; fill
   }
   t = rest.state;
   // 이번에 채운 메인 카드·프릴림 경기(코메인 아래)는 경기 Hype가 큰 순서로 위 슬롯에 재배치
-  const movable = notes.filter((n) => n.order >= 2).map((n) => n.order).sort((a, b) => a - b);
-  if (movable.length > 1) {
-    const hypeOf = (n: AutoFillNote) => calculateBoutHype(t.fighters[n.aId], t.fighters[n.bId], { isTitleFight: false }).total;
-    const ranked = notes.filter((n) => n.order >= 2).sort((x, y) => hypeOf(y) - hypeOf(x));
+  // 카드 위계: 메인 카드 안에서, 프릴림 안에서만 바꿈 (랭커가 프릴림으로 내려가지 않게)
+  const hypeOf = (n: AutoFillNote) => calculateBoutHype(t.fighters[n.aId], t.fighters[n.bId], { isTitleFight: false }).total;
+  for (const inGroup of [(o: number) => o >= 2 && o < MAIN_CARD_SIZE, (o: number) => o >= MAIN_CARD_SIZE]) {
+    const group = notes.filter((n) => inGroup(n.order));
+    const movable = group.map((n) => n.order).sort((a, b) => a - b);
+    if (movable.length < 2) continue;
+    const ranked = [...group].sort((x, y) => hypeOf(y) - hypeOf(x));
     let u = t;
     for (const o of movable) u = clearBout(u, eventId, o);
     try {
@@ -366,8 +387,14 @@ export function autoFillCard(state: GameState, eventId: ID, preset: AutoFillPres
   for (let order = 0; order < cardSize(ev0.tier); order++) {
     const ev = findEvent(t, eventId)!;
     if (ev.bouts.some((b) => b.order === order)) continue;
-    const pool = signedFighters(t).filter((f) => !unavailableReason(t, ev, f.id, order) && (order === 0 || f.rank !== 0));
-    if (pool.length < 2) break;
+    const slot = slotForOrder(order);
+    let level: 0 | 1 = 0;
+    let pool = signedFighters(t).filter((f) => !unavailableReason(t, ev, f.id, order) && (order === 0 || f.rank !== 0) && eligibleForSlot(f, slot, ev.tier, 0) && fnBudgetOk(f, ev.tier));
+    if (pool.length < 2) {
+      level = 1;
+      pool = signedFighters(t).filter((f) => !unavailableReason(t, ev, f.id, order) && (order === 0 || f.rank !== 0) && eligibleForSlot(f, slot, ev.tier, 1));
+    }
+    if (pool.length < 2) continue;
     const fresh = (a: Fighter, b: Fighter) => !rematchInfo(t.fightHistory, a.id, b.id, ev.week)?.penalty;
     const isTitle = (a: Fighter, b: Fighter) => order === 0 && (a.rank === 0 || b.rank === 0);
     const idle = (f: Fighter) => weeksIdle(f, t.currentWeek);
@@ -384,10 +411,20 @@ export function autoFillCard(state: GameState, eventId: ID, preset: AutoFillPres
       STAR_POWER: (a, b) => calculateBoutHype(a, b, { isTitleFight: isTitle(a, b) }).total,
       PROSPECTS: (a, b) => -Math.abs(ovr(a) - ovr(b)) * 6 + idle(b) / 4 - (matchupThreats(a, b).length ? 20 : 0),
     };
-    const a = [...pool].sort((x, y) => firstScore[preset](y) - firstScore[preset](x))[0];
-    const rest = pool.filter((f) => f.id !== a.id && fresh(a, f));
-    if (!rest.length) continue;
-    const b = rest.sort((x, y) => pairScore[preset](a, y) - pairScore[preset](a, x))[0];
+    // 첫 선수 후보를 순서대로 보며 위계에 맞는 상대가 있는 조합을 찾음 (없으면 완화 기준)
+    let a: Fighter | undefined;
+    let b: Fighter | undefined;
+    for (const lv of level === 0 ? ([0, 1] as const) : ([1] as const)) {
+      for (const x of [...pool].sort((p, q) => firstScore[preset](q) - firstScore[preset](p)).slice(0, 12)) {
+        const rest = pool.filter((f) => f.id !== x.id && fresh(x, f) && !pairSlotIssue(x, f, slot, ev.tier, lv));
+        if (!rest.length) continue;
+        a = x;
+        b = rest.sort((p, q) => pairScore[preset](x, q) - pairScore[preset](x, p))[0];
+        break;
+      }
+      if (a && b) break;
+    }
+    if (!a || !b) continue;
     try {
       t = setBout(t, eventId, order, a.id, b.id);
       filled++;

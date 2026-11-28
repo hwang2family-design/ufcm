@@ -5,6 +5,7 @@
  * v2 → v3: 실제 캘린더(startDate), 대회 등급(tier)·8~10경기 카드(UNDERCARD → MAIN_CARD), 선수 경기 요청함(boutRequests)
  * v3 → v4: 경영진·스태프(staff, staffPool, staffSettings), 뉴스 기사(news), 연말 어워드(awards)
  * v4 → v5: 국면 기반 엔진(옛 15초 턴 로그는 하이라이트 표시만 보정), 중계 재생 속도 단계 변경, 계약 협상 테이블 필드(선택)
+ * v5 → v6: 게임 모드(일반/샌드박스), PI 시설 레벨, 등용문 프로그램 기록 (은퇴·관전 모드·에디터 필드는 선택)
  */
 import type { BoutSlot, FightEvent, GameState } from '../types/game';
 import { isLegacyStats, upgradeLegacyFighter } from '../data/legacyRoster';
@@ -48,7 +49,9 @@ export function migrateGameState(state: GameState, fromVersion: number): GameSta
     staffSettings: state.staffSettings ?? { autoDelegateUnrankedRenewals: false },
     news: state.news ?? [],
     awards: state.awards ?? [],
-    settings: { ...state.settings, simulationSpeedMs: SPEED_V5[state.settings?.simulationSpeedMs] ?? state.settings?.simulationSpeedMs ?? 220 },
+    programs: state.programs ?? [],
+    promotion: { ...state.promotion, facilities: state.promotion.facilities ?? { training: 1, medical: 1, marketing: 1 } },
+    settings: { ...state.settings, gameMode: state.settings?.gameMode ?? 'NORMAL', simulationSpeedMs: SPEED_V5[state.settings?.simulationSpeedMs] ?? state.settings?.simulationSpeedMs ?? 220 },
     upcomingEvents: state.upcomingEvents.map(upgradeEvent).map(markLegacyHighlights),
     pastEvents: state.pastEvents.map(upgradeEvent),
     saveVersion: SAVE_VERSION,

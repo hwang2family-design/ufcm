@@ -8,6 +8,7 @@ import { calculateBoutHype, calculateEventHype, TIER_CARD } from '../engine/fina
 import { restLabel } from '../engine/readiness';
 import { rematchInfo } from '../engine/matchHistory';
 import { addLedger, clone, newId, pushInbox, usd } from './core';
+import { HIERARCHY_CONFIG, prelimComplainers } from './cardHierarchy';
 
 export const MIN_WEEKS_AHEAD = 2;
 /** 계획표에 미리 잡을 수 있는 최대 주수 */
@@ -115,7 +116,11 @@ export function unavailableReason(s: GameState, event: FightEvent, fighterId: ID
 /** 선수가 이 대회에 출전 가능한지 */
 export const isAvailable = (s: GameState, event: FightEvent, fighterId: ID, ignoreOrder?: number): boolean => unavailableReason(s, event, fighterId, ignoreOrder) === null;
 
-export function setBout(state: GameState, eventId: ID, order: number, fighterAId: ID, fighterBId: ID, opts: { requestBonus?: number } = {}): GameState {
+/**
+ * 슬롯에 대진 배치. manual=true(플레이어가 직접 배치)면 카드 위계 위반 페널티:
+ * 랭킹 1~8위를 프릴림에 넣으면 그 선수가 즉시 불만을 제기하고 사기 -12
+ */
+export function setBout(state: GameState, eventId: ID, order: number, fighterAId: ID, fighterBId: ID, opts: { requestBonus?: number; manual?: boolean; dreamMatch?: boolean } = {}): GameState {
   const s = clone(state);
   const event = findEvent(s, eventId);
   if (!event || event.status !== 'PLANNING') throw new Error('편성 중인 대회가 아닙니다');
@@ -123,11 +128,13 @@ export function setBout(state: GameState, eventId: ID, order: number, fighterAId
   if (fighterAId === fighterBId) throw new Error('같은 선수끼리는 붙일 수 없습니다');
   for (const id of [fighterAId, fighterBId]) {
     const why = unavailableReason(s, event, id, order);
-    if (why) throw new Error(`${s.fighters[id]?.nameKo ?? id} 선수는 출전할 수 없습니다: ${why}`);
+    // 드림 매치: 회복·캠프 기간은 무시 (다른 경기 중복 배정만 막음)
+    if (why && !(opts.dreamMatch && !why.includes('배정') && !why.includes('출전 예정'))) throw new Error(`${s.fighters[id]?.nameKo ?? id} 선수는 출전할 수 없습니다: ${why}`);
   }
   const champion = [fighterAId, fighterBId].some((id) => s.fighters[id].rank === 0);
   const slot = slotForOrder(order);
-  if (champion && slot !== 'MAIN_EVENT') throw new Error('챔피언은 메인 이벤트(타이틀전)에만 배정할 수 있습니다');
+  if (champion && slot !== 'MAIN_EVENT' && !opts.dreamMatch) throw new Error('챔피언은 메인 이벤트(타이틀전)에만 배정할 수 있습니다');
+  const prev = event.bouts.find((b) => b.order === order);
   const isTitleFight = champion && slot === 'MAIN_EVENT';
   const bout: Bout = {
     id: newId(s, 'bout'),
@@ -140,9 +147,26 @@ export function setBout(state: GameState, eventId: ID, order: number, fighterAId
     isShortNotice: false,
     baseHype: 0,
     ...(opts.requestBonus ? { requestBonus: opts.requestBonus } : {}),
+    ...(opts.dreamMatch ? { dreamMatch: true } : {}),
     status: 'SCHEDULED',
   };
   event.bouts = event.bouts.filter((b) => b.order !== order).concat(bout).sort((a, b) => a.order - b.order);
+  // 카드 위계 위반: 톱 랭커를 프릴림에 수동 배치
+  if (opts.manual) {
+    const already = new Set(prev ? [prev.fighterAId, prev.fighterBId] : []);
+    for (const f of prelimComplainers([s.fighters[fighterAId], s.fighters[fighterBId]], slot).filter((x) => !already.has(x.id))) {
+      f.morale = Math.max(0, f.morale - HIERARCHY_CONFIG.prelimComplaintMorale);
+      pushInbox(s, {
+        category: 'ROSTER_UNREST',
+        sender: `${f.nameKo} 측 에이전트`,
+        priority: 'URGENT',
+        title: `[항의] 랭킹 ${f.rank}위 ${f.nameKo}, 프릴림 배정에 격분`,
+        body: `"랭킹 ${f.rank}위를 언더카드에 세운다고? 이건 모욕입니다." ${f.nameKo}가 ${event.name} 프릴림 배정에 공개적으로 불만을 터뜨렸습니다. 사기 -${HIERARCHY_CONFIG.prelimComplaintMorale} (현재 ${Math.round(f.morale)}).\n메인 카드(랭킹 4~15위) 슬롯으로 옮기는 것을 권합니다.`,
+        relatedFighterIds: [f.id],
+        relatedEventId: event.id,
+      });
+    }
+  }
   recalcEvent(s, event);
   return s;
 }
@@ -174,10 +198,10 @@ export function validateEvent(s: GameState, event: FightEvent): string[] {
   for (const b of event.bouts) {
     for (const id of [b.fighterAId, b.fighterBId]) {
       const why = unavailableReason(s, event, id, b.order);
-      if (why) errors.push(`${s.fighters[id]?.nameKo ?? id}: ${why}`);
+      if (why && !(b.dreamMatch && !why.includes('배정') && !why.includes('출전 예정'))) errors.push(`${s.fighters[id]?.nameKo ?? id}: ${why}`);
     }
   }
-  const champInUndercard = event.bouts.some((b) => b.slot !== 'MAIN_EVENT' && [b.fighterAId, b.fighterBId].some((id) => s.fighters[id]?.rank === 0));
+  const champInUndercard = event.bouts.some((b) => !b.dreamMatch && b.slot !== 'MAIN_EVENT' && [b.fighterAId, b.fighterBId].some((id) => s.fighters[id]?.rank === 0));
   if (champInUndercard) errors.push('챔피언은 메인 이벤트(타이틀전)에만 배정할 수 있습니다');
   return errors;
 }

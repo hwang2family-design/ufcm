@@ -5,6 +5,7 @@ import type { GameState, ID, InboxEffect } from '../types/game';
 import { addLedger, clone, pushInbox, usd, weekRng } from './core';
 import { refillRankings } from './contracts';
 import { findEvent, recalcEvent } from './eventPlanner';
+import { applyRetirementDecision } from './retirement';
 
 const clamp100 = (v: number) => Math.max(0, Math.min(100, Math.round(v * 10) / 10));
 
@@ -102,6 +103,9 @@ export function applyEffects(s: GameState, effects: InboxEffect[], reason: strin
         }
         break;
       }
+      case 'RETIREMENT_DECISION':
+        applyRetirementDecision(s, e.fighterId, e.action);
+        break;
       case 'EVENT_HYPE': {
         const ev = findEvent(s, e.eventId);
         if (ev) {

@@ -40,7 +40,7 @@ export const hasOpenNegotiation = (s: GameState, fighterId: string) =>
 /** 협상 시작: NEGOTIATING 상태 + 에이전트 메일 (결정 기한 3주, 기한 지나면 재계약 포기) */
 export function startNegotiation(s: GameState, fighterId: string) {
   const f = s.fighters[fighterId];
-  if (!f || f.status === 'FREE_AGENT' || f.status === 'RETIRED' || hasOpenNegotiation(s, f.id)) return;
+  if (!f || f.status === 'FREE_AGENT' || f.status === 'RETIRED' || f.status === 'RETIREMENT_PENDING' || hasOpenNegotiation(s, f.id)) return;
   const eff = staffEffects(s);
   const cbo = staffOf(s, 'CBO');
   const demand = negotiationDemand(f, eff.contractDiscount);

@@ -2,7 +2,11 @@
 
 import { NegotiationDialog } from './negotiation-dialog';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AlertTriangle, Briefcase, CalendarDays, ChevronRight, Download, HandMetal, Inbox, Newspaper, RotateCcw, Search, Sparkles, Swords, Upload, Users } from 'lucide-react';
+import { AlertTriangle, Briefcase, CalendarDays, ChevronRight, ClipboardList, Download, FlaskConical, HandMetal, Inbox, Newspaper, RotateCcw, Search, Settings, Sparkles, Swords, Tv, Upload, Users } from 'lucide-react';
+import type { GameMode } from '@/types/game';
+import { isSandbox } from '@/game/sandbox';
+import { ProgramsScreen } from './screens/programs-screen';
+import { RosterManagementScreen } from './screens/roster-management-screen';
 import { useGameStore, type Screen } from '@/store/gameStore';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -26,9 +30,11 @@ import { weekToDateString } from '@/game/calendar';
 const MENU: Array<{ id: Screen; label: string; icon: typeof Inbox }> = [
   { id: 'inbox', label: '받은편지함', icon: Inbox },
   { id: 'roster', label: '로스터 & 랭킹', icon: Users },
+  { id: 'rosterMgmt', label: '로스터 관리', icon: ClipboardList },
   { id: 'scouting', label: 'FA 스카우팅', icon: Search },
   { id: 'event', label: '대회 편성 & 미디어', icon: CalendarDays },
   { id: 'requests', label: '경기 요청함', icon: HandMetal },
+  { id: 'programs', label: '컨텐더 / TUF', icon: Tv },
   { id: 'fightNight', label: '파이트 나이트', icon: Swords },
   { id: 'news', label: '뉴스 기사', icon: Newspaper },
   { id: 'staff', label: '스태프 / 워룸', icon: Briefcase },
@@ -84,6 +90,10 @@ function CurrentScreen() {
       return <StaffScreen />;
     case 'news':
       return <NewsScreen />;
+    case 'rosterMgmt':
+      return <RosterManagementScreen />;
+    case 'programs':
+      return <ProgramsScreen />;
   }
 }
 
@@ -130,7 +140,13 @@ function TopBar() {
         />
       )}
       <div className="ml-auto flex items-center gap-3">
+        {isSandbox(game) && (
+          <span className="flex items-center gap-1 rounded border border-fuchsia-400/40 bg-fuchsia-500/15 px-2 py-1 text-[11px] font-semibold text-fuchsia-200" title="자금 무한 · 파산 없음 · 쿨다운 초기화 · 드림 매치">
+            <FlaskConical className="size-3.5" /> 샌드박스
+          </span>
+        )}
         <AiChip />
+        <SettingsMenu />
         {game.gameOver ? (
           <span className="rounded bg-destructive/20 px-3 py-2 text-sm font-bold text-red-300">{game.gameOver === 'BANKRUPT' ? '파산 · 게임 오버' : 'OTT 계약 달성!'}</span>
         ) : today ? (
@@ -151,6 +167,55 @@ function TopBar() {
     </header>
   );
 }
+
+/** 상단 설정 메뉴: 게임 모드(일반/샌드박스)를 언제든 전환 */
+function SettingsMenu() {
+  const mode = useGameStore((s) => s.game?.settings.gameMode ?? 'NORMAL');
+  const setGameMode = useGameStore((s) => s.setGameMode);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
+  return (
+    <div ref={ref} className="relative">
+      <Button variant="ghost" size="icon" aria-label="설정" title="설정" onClick={() => setOpen((v) => !v)}>
+        <Settings />
+      </Button>
+      {open && (
+        <div className="absolute right-0 top-11 z-50 w-72 whitespace-normal rounded-lg border bg-card p-3 shadow-xl">
+          <h4 className="text-xs font-semibold uppercase text-muted-foreground">게임 모드</h4>
+          <div className="mt-2 grid gap-1.5">
+            {MODES.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => {
+                  if (m.id !== mode) setGameMode(m.id);
+                  setOpen(false);
+                }}
+                className={cn('rounded-md border px-3 py-2 text-left', m.id === mode ? 'border-primary bg-primary/10' : 'hover:bg-secondary')}
+              >
+                <div className="text-sm font-semibold">
+                  {m.label} {m.id === mode && <span className="text-xs text-primary">· 사용 중</span>}
+                </div>
+                <div className="text-[11px] text-muted-foreground">{m.desc}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const MODES: Array<{ id: GameMode; label: string; desc: string }> = [
+  { id: 'NORMAL', label: '일반 모드', desc: '자금이 바닥나면 파산합니다. 부상·휴식 기간과 계약 규칙을 그대로 따릅니다.' },
+  { id: 'SANDBOX', label: '샌드박스 모드', desc: '자금 무한(파산 없음), 쿨다운·부상 즉시 초기화, 어떤 두 선수든 [드림 매치 강제 성사].' },
+];
 
 /** AI / 템플릿 모드 선택. AI 모드면 AI가 쓰는 곳은 AI 결과만 사용 (템플릿 대체 없음) */
 function AiChip() {
@@ -290,6 +355,7 @@ function NewGameScreen() {
   const importSave = useGameStore((s) => s.importSave);
   const saveRef = useRef<HTMLInputElement>(null);
   const modRef = useRef<HTMLInputElement>(null);
+  const [mode, setMode] = useState<GameMode>('NORMAL');
 
   return (
     <div className="grid h-full place-items-center p-6">
@@ -297,9 +363,17 @@ function NewGameScreen() {
         <div className="mx-auto grid size-14 place-items-center rounded-lg bg-primary text-xl font-black text-white">UFA</div>
         <h1 className="mt-4 text-2xl font-bold">MMA Promoter AI</h1>
         <p className="mt-2 text-sm text-muted-foreground">가상 격투기 단체 UFA의 대표가 되어 대진을 짜고, 스타를 영입하고, 흥행으로 OTT 중계권을 따내세요.</p>
-        <div className="mt-6 flex flex-col gap-2">
+        <div className="mt-6 grid grid-cols-2 gap-2 text-left">
+          {MODES.map((m) => (
+            <button key={m.id} type="button" onClick={() => setMode(m.id)} className={cn('rounded-md border px-3 py-2', mode === m.id ? 'border-primary bg-primary/10' : 'hover:bg-secondary')}>
+              <div className="text-sm font-semibold">{m.label}</div>
+              <div className="text-[11px] leading-snug text-muted-foreground">{m.desc}</div>
+            </button>
+          ))}
+        </div>
+        <div className="mt-3 flex flex-col gap-2">
           {BUILTIN_ROSTERS.map((r, i) => (
-            <Button key={r.id} size="lg" variant={i === 0 ? 'default' : 'secondary'} className="h-auto flex-col gap-0 py-2" onClick={() => newGame(r.load())}>
+            <Button key={r.id} size="lg" variant={i === 0 ? 'default' : 'secondary'} className="h-auto flex-col gap-0 py-2" onClick={() => newGame(r.load(), mode)}>
               <span>새 게임 · {r.name}</span>
               <span className="text-xs font-normal opacity-75">{r.description}</span>
             </Button>
@@ -321,9 +395,9 @@ function NewGameScreen() {
             const file = e.target.files?.[0];
             if (!file) return;
             try {
-              newGame(JSON.parse(await file.text()));
+              newGame(JSON.parse(await file.text()), mode);
             } catch {
-              newGame({});
+              newGame({}, mode);
             }
           }}
         />

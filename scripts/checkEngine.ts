@@ -5,7 +5,7 @@
 import { loadBuiltinRoster } from '../src/data/roster';
 import { DEFAULT_VENUES } from '../src/data/venues';
 import { grapplePts, impactPts, SIM_CONFIG, simulateEvent, simulateFight } from '../src/engine/matchSimulator';
-import { calculateEventHype, concludeEvent, slotWeight, TIER_CARD } from '../src/engine/financeEngine';
+import { calculateEventHype, concludeEvent, FINANCE_CONFIG, slotWeight, TIER_CARD } from '../src/engine/financeEngine';
 import { slotForOrder } from '../src/game/eventPlanner';
 import { createRng, deriveSeed } from '../src/engine/rng';
 import type { Bout, Fighter, FightEvent, Promotion } from '../src/types/game';
@@ -131,7 +131,7 @@ for (let e = 0; e < 40; e++) {
   const fin = done.event.financials!;
   assert(done.promotion.funds === promotion.funds + fin.netProfit, '자금 = 이전 자금 + 순이익');
   assert(fin.payouts.length === 8, '선수 8명 모두 정산');
-  if (event.tier === 'FIGHT_NIGHT') assert(fin.revenue.ppv === 0 && (fin.revenue.broadcast ?? 0) >= 600_000 && (fin.revenue.broadcast ?? 0) <= 1_500_000, '파이트 나이트: PPV 없음, 중계권료 $600k~$1.5M');
+  if (event.tier === 'FIGHT_NIGHT') assert(fin.revenue.ppv === 0 && (fin.revenue.broadcast ?? 0) >= FINANCE_CONFIG.broadcastMin && (fin.revenue.broadcast ?? 0) <= FINANCE_CONFIG.broadcastMax, '파이트 나이트: PPV 없음, 중계권료 $1.3M~$2.6M');
   else assert(!fin.revenue.broadcast, 'PPV 대회: 중계권료 없음');
   assert(done.promotion.prestige >= 0 && done.promotion.prestige <= 100, '평판 범위');
 

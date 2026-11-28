@@ -1,7 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { Briefcase, UserMinus, UserPlus } from 'lucide-react';
+import { ArrowUpCircle, Briefcase, Building2, UserMinus, UserPlus } from 'lucide-react';
+import type { FacilityKey } from '@/types/game';
+import { FACILITY_CONFIG, FACILITY_INFO, facilitiesOf, facilityUpkeep, upgradeCost } from '@/game/facilities';
 import type { StaffAttributes, StaffMember, StaffRole } from '@/types/game';
 import { useGameStore } from '@/store/gameStore';
 import { Badge } from '@/components/ui/badge';
@@ -73,6 +75,8 @@ export function StaffScreen() {
           </div>
         </div>
       </div>
+
+      <FacilitiesCard />
 
       <div className="grid gap-4 xl:grid-cols-2">
         {STAFF_ROLES.map((role) => {
@@ -175,5 +179,50 @@ export function StaffScreen() {
         })}
       </div>
     </div>
+  );
+}
+
+const FACILITY_KEYS: FacilityKey[] = ['training', 'medical', 'marketing'];
+
+/** 퍼포먼스 인스티튜트(PI) 시설 투자 Lv.1~5 */
+function FacilitiesCard() {
+  const game = useGameStore((s) => s.game)!;
+  const upgrade = useGameStore((s) => s.upgradeFacility);
+  const fac = facilitiesOf(game);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Building2 className="size-4" /> 퍼포먼스 인스티튜트 (PI) 시설 투자
+          <span className="ml-auto text-xs font-normal text-muted-foreground">시설 유지비 {usd(facilityUpkeep(game))} / 주</span>
+        </CardTitle>
+        <CardDescription>한 번에 업그레이드 비용을 내고, Lv.2부터 레벨당 주간 유지비 {usd(FACILITY_CONFIG.upkeepPerLevel)}가 듭니다. 효과는 다음 주부터 바로 적용됩니다.</CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-3 md:grid-cols-3">
+        {FACILITY_KEYS.map((k) => {
+          const lv = fac[k];
+          const cost = upgradeCost(lv);
+          const max = lv >= FACILITY_CONFIG.maxLevel;
+          return (
+            <div key={k} className="space-y-2 rounded-lg border bg-background/30 p-3">
+              <div className="flex items-center justify-between">
+                <b className="text-sm">{FACILITY_INFO[k].name}</b>
+                <Badge variant={max ? 'success' : 'secondary'}>Lv.{lv}</Badge>
+              </div>
+              <div className="flex gap-1">
+                {Array.from({ length: FACILITY_CONFIG.maxLevel }, (_, i) => (
+                  <div key={i} className={cn('h-1.5 flex-1 rounded-full', i < lv ? 'bg-primary' : 'bg-secondary')} />
+                ))}
+              </div>
+              <p className="text-xs">{lv > 1 ? FACILITY_INFO[k].desc(lv) : '기본 시설 (효과 없음)'}</p>
+              {!max && <p className="text-[11px] text-muted-foreground">Lv.{lv + 1}: {FACILITY_INFO[k].desc(lv + 1)}</p>}
+              <Button size="sm" className="w-full" variant="secondary" disabled={max || cost === null || game.promotion.funds < cost} onClick={() => upgrade(k)}>
+                <ArrowUpCircle /> {max ? '최고 레벨' : `Lv.${lv + 1} 업그레이드 · ${usd(cost ?? 0)}`}
+              </Button>
+            </div>
+          );
+        })}
+      </CardContent>
+    </Card>
   );
 }

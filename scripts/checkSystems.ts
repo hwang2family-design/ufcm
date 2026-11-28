@@ -37,6 +37,7 @@ import { faceoffTension, inFightWeek, pendingIncidentCards, WEIGH_IN_KO, weighIn
 import { chooseInboxOption } from '../src/game/inbox';
 import type { FightHistoryEntry, GameState, MediaStance, TrainingFocus } from '../src/types/game';
 
+
 let checks = 0;
 const ok = (cond: unknown, msg: string) => {
   checks++;
@@ -266,8 +267,12 @@ for (const roster of ['ufc-lw', 'ufa-fictional'] as const) {
   ok(young > old, `젊은 선수 성장(${young.toFixed(2)}) > 노장 변화(${old.toFixed(2)})`);
   const overPot = Object.values(s.fighters).filter((f) => startOvr[f.id] && (f.origin === 'HOMEGROWN' || f.origin === 'RIVAL_MMA') && overallRating(f.stats) > Math.max(startOvr[f.id].pot, startOvr[f.id].ovr) + 0.6);
   ok(overPot.length === 0, `MMA 선수는 잠재력 한도 안에서 성장 (${overPot.map((f) => f.nameKo).join(', ')})`);
-  const retiredAges = Object.values(s.fighters).filter((f) => f.status === 'RETIRED').map((f) => f.age);
-  ok(retiredAges.every((a) => a >= 38), `은퇴는 38세 이상 (${retiredAges.join(',')})`);
+  // 강제 은퇴 없음: 확률 은퇴라 나이 분포는 넓지만 대부분 노장, 20대 중반 이하는 드묾
+  const retiredList = Object.values(s.fighters).filter((f) => f.status === 'RETIRED');
+  const retiredAges = retiredList.map((f) => f.age);
+  const veteranShare = retiredAges.length ? retiredAges.filter((a) => a >= 33).length / retiredAges.length : 1;
+  const youngRetired = retiredList.filter((f) => f.age < 27);
+  ok(veteranShare >= 0.7 && youngRetired.length <= 2, `은퇴는 대부분 33세+ (${Math.round(veteranShare * 100)}% · ${retiredAges.join(',')}) · 26세 이하 ${youngRetired.map((f) => `${f.nameKo} ${f.age}세 ${f.retirement?.reason ?? f.status}`).join(', ') || '없음'}`);
   console.log(
     `  3년 운영: 소속 ${signedFighters(s).length}명 · 랭커 ${ranks.length}명 · 대회 ${stat.events}회 · 재계약 협상 ${stat.negotiations}건(수락 ${stat.renew}/절충 ${stat.counter}/포기 ${stat.release}) · 컨텐더 시리즈 ${stat.contender}회 · 유망주 ${stat.prospects}명 · 은퇴 ${stat.retired}명 · FA ${startFa}→${s.freeAgentIds.length}`,
   );
@@ -757,5 +762,6 @@ for (const roster of ['ufc-lw', 'ufa-fictional'] as const) {
   ok(found, '파이트 위크 돌발 상황 표본');
   console.log(`  즉석 보너스: 적용 ${lbEv.liveFinishBonus!.coveredBoutIds.length}경기, 피니시 ${finishes}건 · 협상 만족도 ${low.gauge}/${mid.gauge}/${high.gauge}%`);
 }
+
 
 console.log(`✓ 템플릿 모드 시스템 검사 ${checks}개 통과`);

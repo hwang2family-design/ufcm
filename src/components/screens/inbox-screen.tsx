@@ -25,6 +25,8 @@ const CATEGORY: Record<InboxCategory, { label: string; variant: 'default' | 'sec
   CONTENDER_SERIES: { label: '컨텐더 시리즈', variant: 'violet' },
   STAFF: { label: '스태프', variant: 'info' },
   AWARDS: { label: '어워드', variant: 'warning' },
+  RETIREMENT: { label: '은퇴', variant: 'destructive' },
+  PROGRAMS: { label: '컨텐더 / TUF', variant: 'violet' },
   SYSTEM: { label: '시스템', variant: 'secondary' },
 };
 

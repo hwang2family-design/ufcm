@@ -7,7 +7,12 @@
  */
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import type { EventTier, GameState, ID, MediaStance, RosterFile, SaveFile, TrainingFocus } from '../types/game';
+import type { EventTier, FacilityKey, GameMode, GameState, ID, MediaStance, ProgramKind, RetirementAction, RosterFile, SaveFile, TrainingFocus, ViewMode } from '../types/game';
+import { applyFighterEdit, createCustomFighter, type FighterDraft } from '../game/editor';
+import { launchProgram, passProgramOffer, signProgramOffer } from '../game/programs';
+import { adviseRetirement, decideRetirement, releaseFighter } from '../game/retirement';
+import { upgradeFacility, FACILITY_INFO } from '../game/facilities';
+import { forceDreamMatch, sandboxResetAll, setGameMode } from '../game/sandbox';
 import { setTrainingFocus } from '../game/training';
 import { acceptBoutRequest, declineBoutRequest } from '../game/boutRequests';
 import { pendingDecisions, SAVE_VERSION } from '../game/core';
@@ -20,13 +25,13 @@ import { advanceWeek } from '../game/weekly';
 import { chooseInboxOption, markAllRead, markRead } from '../game/inbox';
 import { scoutFighter, signFighter } from '../game/signing';
 import { submitNegotiation, type NegotiationMode, type NegotiationOffer } from '../game/negotiation';
-import { declareFinishBonus, fillTemplateCommentary, finalizeFightNight, setBoutCommentary, startFightNight } from '../game/fightNight';
+import { awardNightBonuses, declareFinishBonus, fillTemplateCommentary, finalizeFightNight, setBoutCommentary, setViewMode, startFightNight } from '../game/fightNight';
 import { parseRoster } from '../data/roster';
 import { migrateGameState } from '../game/migrate';
 import type { AiStatus } from '../ai/protocol';
 import { buildCommentaryRequest, buildMediaDayRequest, fetchAiStatus, generateCommentary, generateMediaDay, type MediaDayDraft } from '../ai/client';
 
-export type Screen = 'inbox' | 'roster' | 'scouting' | 'event' | 'requests' | 'fightNight' | 'staff' | 'news';
+export type Screen = 'inbox' | 'roster' | 'rosterMgmt' | 'scouting' | 'event' | 'requests' | 'fightNight' | 'programs' | 'staff' | 'news';
 
 interface Toast {
   id: number;
@@ -74,7 +79,7 @@ interface GameStore {
   /** 필수 응답: 받은편지함으로 이동해 가장 먼저 처리할 미응답 메시지를 선택 */
   focusPending(): void;
 
-  newGame(roster?: unknown): void;
+  newGame(roster?: unknown, mode?: GameMode): void;
   exportSave(): string;
   importSave(json: string): void;
   resetGame(): void;
@@ -122,6 +127,26 @@ interface GameStore {
   /** 생중계 중 [+$50,000 즉석 피니시 보너스 선언] */
   declareFinishBonus(eventId: ID, boutId: ID, fromRound: number): void;
   setSpeed(ms: number): void;
+  /** 관전 모드 (상세 관전 = 라운드 인터미션 정지 / 자동 진행) */
+  setViewMode(eventId: ID, boutIds: ID[], mode: ViewMode): void;
+  /** 오늘 밤의 보너스 수여 후 정산 */
+  awardBonusesAndFinalize(eventId: ID, fotnBoutId: ID | null, potnFighterIds: ID[]): void;
+  // 인게임 에디터
+  editFighter(id: ID, draft: FighterDraft): boolean;
+  createFighter(draft: FighterDraft, dest: 'ROSTER' | 'FA'): ID | null;
+  // 등용문
+  launchProgram(kind: ProgramKind, invites: ID[], coachIds?: [ID, ID]): void;
+  signProgramOffer(seasonId: ID, fighterId: ID): void;
+  passProgramOffer(seasonId: ID, fighterId: ID): void;
+  // 로스터 관리 · 은퇴
+  decideRetirement(fighterId: ID, action: RetirementAction): void;
+  adviseRetirement(fighterId: ID): void;
+  releaseFighter(fighterId: ID): void;
+  // 시설 · 모드
+  upgradeFacility(key: FacilityKey): void;
+  setGameMode(mode: GameMode): void;
+  sandboxReset(): void;
+  forceDreamMatch(eventId: ID, order: number, a: ID, b: ID): void;
 }
 
 let toastSeq = 0;
@@ -183,7 +208,7 @@ export const useGameStore = create<GameStore>()(
           const jobs = get().commentaryJobs;
           const queue = event.bouts
             // 프릴림은 결과 요약만 보여 주므로 AI 중계는 메인 카드에만 (호출 수 절약)
-            .filter((b) => b.result && b.slot !== 'PRELIM' && b.commentary?.source !== 'AI' && jobs[b.id] !== 'pending')
+            .filter((b) => b.result && (b.slot !== 'PRELIM' || event.viewModes?.[b.id] === 'DETAILED') && b.commentary?.source !== 'AI' && jobs[b.id] !== 'pending')
             .sort((a, b) => b.order - a.order);
           if (!queue.length) return;
           set((st) => ({
@@ -237,10 +262,11 @@ export const useGameStore = create<GameStore>()(
           if (pending[0]) get().selectMessage(pending[0].id);
         },
 
-        newGame: (roster) => {
+        newGame: (roster, mode = 'NORMAL') => {
           try {
             const r: RosterFile | undefined = roster ? parseRoster(roster) : undefined;
-            set({ game: createNewGame(undefined, r), screen: 'inbox' });
+            const g = createNewGame(undefined, r);
+            set({ game: mode === 'SANDBOX' ? setGameMode(g, 'SANDBOX') : g, screen: 'inbox' });
           } catch (e) {
             pushToast('error', e instanceof Error ? e.message : String(e));
           }
@@ -276,7 +302,7 @@ export const useGameStore = create<GameStore>()(
           const added = get().game?.upcomingEvents.find((e) => !before.has(e.id));
           if (added) set({ selectedEventId: added.id });
         },
-        setBout: (e, o, a, b) => run((g) => setBout(g, e, o, a, b)),
+        setBout: (e, o, a, b) => run((g) => setBout(g, e, o, a, b, { manual: true })),
         clearBout: (e, o) => run((g) => clearBout(g, e, o)),
         setPrices: (e, p) => run((g) => setPrices(g, e, p)),
         announce: (e) => run((g) => announceEvent(g, e), '대진이 확정되었습니다'),
@@ -371,6 +397,66 @@ export const useGameStore = create<GameStore>()(
           }
         },
         setSpeed: (ms) => run((g) => ({ ...g, settings: { ...g.settings, simulationSpeedMs: ms } })),
+        setViewMode: (eventId, boutIds, mode) => run((g) => setViewMode(g, eventId, boutIds, mode)),
+        awardBonusesAndFinalize: (eventId, fotn, potn) => {
+          const g = get().game;
+          if (!g) return;
+          try {
+            const next = finalizeFightNight(awardNightBonuses(g, eventId, fotn, potn), eventId);
+            set({ game: next });
+            pushToast('info', '오늘 밤의 보너스를 수여하고 대회 정산을 마쳤습니다');
+          } catch (e) {
+            pushToast('error', e instanceof Error ? e.message : String(e));
+          }
+        },
+        editFighter: (id, draft) => {
+          const before = get().game;
+          run((g) => applyFighterEdit(g, id, draft), '선수 정보를 저장했습니다');
+          return get().game !== before;
+        },
+        createFighter: (draft, dest) => {
+          let id: ID | null = null;
+          run((g) => {
+            const r = createCustomFighter(g, draft, dest);
+            id = r.id;
+            return r.state;
+          }, dest === 'ROSTER' ? '신규 파이터를 로스터에 등록했습니다' : '신규 파이터를 FA 풀에 등록했습니다');
+          return id;
+        },
+        launchProgram: (kind, invites, coachIds) => run((g) => launchProgram(g, kind, invites, coachIds ? { coachIds } : {}), '시즌을 개막했습니다'),
+        signProgramOffer: (seasonId, fighterId) => run((g) => signProgramOffer(g, seasonId, fighterId), '정식 계약을 체결했습니다'),
+        passProgramOffer: (seasonId, fighterId) => run((g) => passProgramOffer(g, seasonId, fighterId)),
+        decideRetirement: (fighterId, action) => {
+          let msg = '';
+          run((g) => {
+            const r = decideRetirement(g, fighterId, action);
+            msg = r.message;
+            return r.state;
+          });
+          if (msg) pushToast('info', msg);
+        },
+        adviseRetirement: (fighterId) => {
+          let msg = '';
+          run((g) => {
+            const r = adviseRetirement(g, fighterId);
+            msg = r.message;
+            return r.state;
+          });
+          if (msg) pushToast('info', msg);
+        },
+        releaseFighter: (fighterId) => run((g) => releaseFighter(g, fighterId), '방출했습니다. 선수는 FA 시장으로 나갑니다'),
+        upgradeFacility: (key) => run((g) => upgradeFacility(g, key), `${FACILITY_INFO[key].name} 시설을 업그레이드했습니다`),
+        setGameMode: (mode) => run((g) => setGameMode(g, mode), mode === 'SANDBOX' ? '샌드박스 모드: 자금 무한, 초기화·드림 매치 해금' : '일반 모드로 전환했습니다'),
+        sandboxReset: () => {
+          let n = 0;
+          run((g) => {
+            const r = sandboxResetAll(g);
+            n = r.count;
+            return r.state;
+          });
+          pushToast('info', `쿨다운·부상을 초기화했습니다 (${n}명)`);
+        },
+        forceDreamMatch: (eventId, order, a, b) => run((g) => forceDreamMatch(g, eventId, order, a, b), '드림 매치를 강제로 성사시켰습니다!'),
       };
     },
     {

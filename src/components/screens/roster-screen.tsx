@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Brain, Crown } from "lucide-react";
+import { Brain, Crown, RotateCcw, UserPlus } from "lucide-react";
+import { FighterCreatorDialog } from "../fighter-editor";
+import { isSandbox } from "@/game/sandbox";
 import type { Fighter, FightEvent } from "@/types/game";
 import { useGameStore } from "@/store/gameStore";
 import { Button } from "@/components/ui/button";
@@ -102,6 +104,8 @@ export function RosterScreen() {
     desc: false,
   });
   const [filter, setFilter] = useState<QuickFilter>("ALL");
+  const [creating, setCreating] = useState(false);
+  const sandboxReset = useGameStore((s) => s.sandboxReset);
   const roster = rankedList(game);
   const champ = roster.find((f) => f.rank === 0);
   const lastEventId = game.pastEvents[0]?.id;
@@ -214,7 +218,20 @@ export function RosterScreen() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-lg font-bold">로스터 & 랭킹 · 라이트급</h1>
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="text-lg font-bold">로스터 & 랭킹 · 라이트급</h1>
+        <div className="ml-auto flex gap-2">
+          {isSandbox(game) && (
+            <Button variant="outline" size="sm" onClick={sandboxReset} title="샌드박스: 소속 선수 전원의 회복 기간과 부상을 즉시 초기화">
+              <RotateCcw /> 쿨다운·부상 초기화
+            </Button>
+          )}
+          <Button size="sm" onClick={() => setCreating(true)}>
+            <UserPlus /> 신규 파이터 생성
+          </Button>
+        </div>
+      </div>
+      <FighterCreatorDialog open={creating} onOpenChange={setCreating} />
 
       <Card>
         <CardHeader className="pb-2">
