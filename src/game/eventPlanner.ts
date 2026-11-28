@@ -1,11 +1,11 @@
 /**
  * 대회 편성: 대회 생성 → 4경기 슬롯 배치 → 검증 → 대진 확정
  */
-import type { Bout, BoutSlot, FightEvent, GameState, ID, MediaDayResult } from '../types/game';
-import { deriveSeed } from '../engine/rng';
-import { templateMediaDay } from './narrativeTemplates';
+import type { Bout, BoutSlot, FightEvent, GameState, ID, MediaDayResult, MediaStance } from '../types/game';
+import { createRng, deriveSeed } from '../engine/rng';
+import { mainEventRoles, STANCE_INFO, templateMediaDay } from './narrativeTemplates';
 import { calculateBoutHype, calculateEventHype } from '../engine/financeEngine';
-import { clone, newId, pushInbox } from './core';
+import { addLedger, clone, newId, pushInbox, usd } from './core';
 
 export const CARD_SIZE = 4;
 export const MIN_WEEKS_AHEAD = 2;
@@ -164,25 +164,93 @@ export function cancelEvent(state: GameState, eventId: ID): GameState {
 }
 
 /** 미디어데이: 대진 확정 후 대회 전까지 1회. result를 주지 않으면 템플릿으로 생성 */
-export function runMediaDay(state: GameState, eventId: ID, result?: MediaDayResult): GameState {
+const clampR = (v: number) => Math.max(0, Math.min(100, Math.round(v * 10) / 10));
+
+/** 미디어데이 스탠스가 의미 있는지 (DAMAGE_CONTROL은 대체 선수·취소가 있을 때만 효과) */
+export const hasHypePenalty = (e: FightEvent) => e.bouts.some((b) => b.status === 'CANCELLED' || b.isShortNotice);
+
+/** 스탠스에 따라 기자회견 난동을 일으킬 선수 (STIR_RIVALRY + VILLAIN, 반칙 성향이 높을수록 확률↑ (20~60%), 결정적 RNG) */
+export function mediaBrawlers(s: GameState, e: FightEvent, stance: MediaStance): ID[] {
+  if (stance !== 'STIR_RIVALRY') return [];
+  const rng = createRng(deriveSeed(s.rngSeed, `brawl:${e.id}`));
+  const ids: ID[] = [];
+  for (const b of e.bouts) {
+    if (b.status === 'CANCELLED' || b.slot === 'UNDERCARD') continue;
+    for (const id of [b.fighterAId, b.fighterBId]) {
+      const f = s.fighters[id];
+      if (f?.personality === 'VILLAIN' && rng.chance(0.2 + f.hiddenStats.dirtiness / 50)) ids.push(id);
+    }
+  }
+  return ids.slice(0, 1);
+}
+
+/**
+ * 미디어데이 개최. stance = 프로모터의 기자회견 운영 방향
+ * - PUSH_CHALLENGER: 도전자 인기도 +3, 챔피언(상위 랭커) 사기 -3, Hype +8~14
+ * - STIR_RIVALRY: 메인 이벤트 라이벌 +20, Hype +12~22, 악동 난동 시 벌금·사기 변동
+ * - RESPECT_TITLE: 단체 평판 +1, 메인 이벤트 두 선수 사기 +3, Hype +6~12
+ * - DAMAGE_CONTROL: 부상·대체 선수 Hype 페널티 절반 복구
+ */
+export function runMediaDay(state: GameState, eventId: ID, result?: MediaDayResult, stance: MediaStance = 'RESPECT_TITLE'): GameState {
   const event = findEvent(state, eventId);
   if (!event || (event.status !== 'ANNOUNCED' && event.status !== 'FIGHT_WEEK')) throw new Error('대진 확정 후에만 미디어데이를 열 수 있습니다');
   if (event.mediaDay) throw new Error('이미 미디어데이를 진행했습니다');
   const s = clone(state);
   const e = findEvent(s, eventId)!;
-  // Hype 보너스는 항상 엔진(템플릿 계산: 성격·라이벌 기반)이 정함. AI는 대사와 반응 텍스트만 담당
-  const engine = templateMediaDay(e.bouts, s.fighters, deriveSeed(s.rngSeed, `media:${e.id}`));
+  const brawlerIds = mediaBrawlers(s, e, stance);
+  const roles = mainEventRoles(e.bouts, s.fighters);
+  const effects: string[] = [];
+  const pct = (v: number) => `${v > 0 ? '+' : ''}${v}`;
+
+  // 1. 선수·단체 효과 (Hype 계산 전에 적용: 라이벌 수치가 Hype에 반영됨)
+  if (roles) {
+    const { champ: c, challenger: d } = roles;
+    switch (stance) {
+      case 'PUSH_CHALLENGER':
+        d.popularity = Math.max(1, clampR(d.popularity + 3));
+        c.morale = clampR(c.morale - 3);
+        effects.push(`${d.nameKo} 인기도 ${pct(3)}`, `${c.nameKo} 사기 ${pct(-3)}`);
+        break;
+      case 'STIR_RIVALRY':
+        c.rivalries[d.id] = clampR((c.rivalries[d.id] ?? 0) + 20);
+        d.rivalries[c.id] = clampR((d.rivalries[c.id] ?? 0) + 20);
+        effects.push(`${c.nameKo} ↔ ${d.nameKo} 라이벌 +20`);
+        break;
+      case 'RESPECT_TITLE':
+        s.promotion.prestige = clampR(s.promotion.prestige + 1);
+        c.morale = clampR(c.morale + 3);
+        d.morale = clampR(d.morale + 3);
+        effects.push('단체 평판 +1', `${c.nameKo}·${d.nameKo} 사기 +3`);
+        break;
+      case 'DAMAGE_CONTROL':
+        effects.push(hasHypePenalty(e) ? '대진 변경 Hype 페널티 절반 복구' : '복구할 Hype 페널티 없음 (대진 변경 없음)');
+        break;
+    }
+  }
+  for (const id of brawlerIds) {
+    const v = s.fighters[id];
+    const bout = e.bouts.find((b) => b.fighterAId === id || b.fighterBId === id);
+    const o = bout ? s.fighters[bout.fighterAId === id ? bout.fighterBId : bout.fighterAId] : null;
+    const fine = Math.round(v.contract.fightMoney * 0.1);
+    addLedger(s, 'FINE_INCOME', fine, `${v.nameKo} 기자회견 난동 벌금`, v.id);
+    v.morale = clampR(v.morale - 6);
+    if (o) o.morale = clampR(o.morale - 3);
+    effects.push(`${v.nameKo} 난동: 벌금 ${usd(fine)}, 사기 -6${o ? ` / ${o.nameKo} 사기 -3` : ''}`);
+  }
+
+  // 2. Hype 보너스는 항상 엔진(템플릿 계산)이 정함. AI는 대사와 반응 텍스트만 담당
+  const engine = templateMediaDay(e.bouts, s.fighters, deriveSeed(s.rngSeed, `media:${e.id}`), { stance, brawlerIds, eventName: e.name });
   const media = result ? { ...result, hypeBonus: engine.hypeBonus } : engine;
-  e.mediaDay = { ...media, hypeBonus: Math.max(5, Math.min(25, Math.round(media.hypeBonus))) };
+  e.mediaDay = { ...media, stance, stanceEffects: effects, hypeBonus: Math.max(3, Math.min(25, Math.round(media.hypeBonus))) };
   if (e.status === 'ANNOUNCED') e.status = 'MEDIA_DONE';
   recalcEvent(s, e);
   pushInbox(s, {
     category: 'MEDIA',
     sender: '홍보팀',
-    priority: 'NORMAL',
+    priority: brawlerIds.length ? 'URGENT' : 'NORMAL',
     title: `미디어데이 결과: ${e.mediaDay.headline}`,
-    body: `기자회견 화제성으로 사전 흥행도가 +${e.mediaDay.hypeBonus} 올랐습니다. 현재 Hype ${e.hype.total}.`,
-    relatedFighterIds: [],
+    body: `[${STANCE_INFO[stance].name}] 기자회견 화제성으로 사전 흥행도가 +${e.mediaDay.hypeBonus} 올랐습니다. 현재 Hype ${e.hype.total}.${effects.length ? `\n\n${effects.map((x) => `• ${x}`).join('\n')}` : ''}`,
+    relatedFighterIds: roles ? [roles.champ.id, roles.challenger.id] : [],
     relatedEventId: e.id,
   });
   return s;

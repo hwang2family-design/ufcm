@@ -19,6 +19,8 @@ const CATEGORY: Record<InboxCategory, { label: string; variant: 'default' | 'sec
   FIGHT_WEEK: { label: '대회 주간', variant: 'destructive' },
   FINANCE: { label: '재무', variant: 'info' },
   MEDIA: { label: '미디어', variant: 'default' },
+  TRAINING: { label: '훈련 캠프', variant: 'success' },
+  CONTENDER_SERIES: { label: '컨텐더 시리즈', variant: 'violet' },
   SYSTEM: { label: '시스템', variant: 'secondary' },
 };
 

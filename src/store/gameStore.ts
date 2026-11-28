@@ -7,10 +7,11 @@
  */
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import type { GameState, ID, RosterFile, SaveFile } from '../types/game';
+import type { GameState, ID, MediaStance, RosterFile, SaveFile, TrainingFocus } from '../types/game';
+import { setTrainingFocus } from '../game/training';
 import { SAVE_VERSION } from '../game/core';
 import { createNewGame } from '../game/newGame';
-import { announceEvent, cancelEvent, clearBout, createEvent, runMediaDay, setBout, setPrices } from '../game/eventPlanner';
+import { announceEvent, cancelEvent, clearBout, createEvent, mediaBrawlers, runMediaDay, setBout, setPrices } from '../game/eventPlanner';
 import { advanceWeek } from '../game/weekly';
 import { chooseInboxOption, markAllRead, markRead } from '../game/inbox';
 import { scoutFighter, signFighter } from '../game/signing';
@@ -71,6 +72,7 @@ interface GameStore {
   choose(messageId: ID, choiceId: ID): void;
   // 영입
   scout(fighterId: ID): void;
+  setTrainingFocus(id: ID, focus: TrainingFocus): void;
   sign(fighterId: ID): void;
   // 대회 편성
   createEvent(venueId: ID, week: number, name?: string): void;
@@ -79,7 +81,7 @@ interface GameStore {
   setPrices(eventId: ID, prices: { ppvPrice?: number; ticketPrice?: number }): void;
   announce(eventId: ID): void;
   cancelEvent(eventId: ID): void;
-  mediaDay(eventId: ID): Promise<void>;
+  mediaDay(eventId: ID, stance?: MediaStance): Promise<void>;
   // 파이트 나이트
   startFightNight(eventId: ID): void;
   finalizeFightNight(eventId: ID): void;
@@ -213,6 +215,7 @@ export const useGameStore = create<GameStore>()(
         readAll: () => run(markAllRead),
         choose: (m, c) => run((g) => chooseInboxOption(g, m, c)),
         scout: (id) => run((g) => scoutFighter(g, id), '스카우팅 리포트가 도착했습니다'),
+        setTrainingFocus: (id, focus) => run((g) => setTrainingFocus(g, id, focus)),
         sign: (id) => run((g) => signFighter(g, id), '영입 완료!'),
         createEvent: (venueId, week, name) => run((g) => createEvent(g, { venueId, week, name })),
         setBout: (e, o, a, b) => run((g) => setBout(g, e, o, a, b)),
@@ -220,12 +223,12 @@ export const useGameStore = create<GameStore>()(
         setPrices: (e, p) => run((g) => setPrices(g, e, p)),
         announce: (e) => run((g) => announceEvent(g, e), '대진이 확정되었습니다'),
         cancelEvent: (e) => run((g) => cancelEvent(g, e)),
-        mediaDay: async (eventId) => {
+        mediaDay: async (eventId, stance = 'RESPECT_TITLE') => {
           const g = get().game;
           const event = g?.upcomingEvents.find((x) => x.id === eventId);
           if (!g || !event || get().mediaDraft) return;
           if (!get().aiStatus) await get().checkAi();
-          if (!get().aiActive()) return run((st) => runMediaDay(st, eventId));
+          if (!get().aiActive()) return run((st) => runMediaDay(st, eventId, undefined, stance));
           // AI 모드: AI가 쓴 기자회견만 사용. 실패하면 한 번 더 시도하고, 그래도 안 되면 오류와 재시도 버튼
           set({ mediaError: null });
           let result: Awaited<ReturnType<typeof generateMediaDay>>['result'] = null;
@@ -233,12 +236,12 @@ export const useGameStore = create<GameStore>()(
           for (let attempt = 0; attempt < 2 && !result; attempt++) {
             if (attempt) await new Promise((r) => setTimeout(r, 10_000));
             set({ mediaDraft: { eventId, draft: { headline: '', pressConference: [], socialPosts: [] } } });
-            ({ result, error } = await generateMediaDay(buildMediaDayRequest(g, event), (draft) => set({ mediaDraft: { eventId, draft } })));
+            ({ result, error } = await generateMediaDay(buildMediaDayRequest(g, event, stance, mediaBrawlers(g, event, stance)), (draft) => set({ mediaDraft: { eventId, draft } })));
           }
           set({ mediaDraft: null });
           if (result) {
             const final = result;
-            run((st) => runMediaDay(st, eventId, final), 'AI 미디어데이 완료');
+            run((st) => runMediaDay(st, eventId, final, stance), 'AI 미디어데이 완료');
           } else set({ mediaError: { eventId, message: error ?? '알 수 없는 오류' } });
         },
         startFightNight: (eventId) => {

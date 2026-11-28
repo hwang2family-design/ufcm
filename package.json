@@ -14,7 +14,8 @@
     "demo:event": "tsx scripts/demoEvent.ts",
     "sim:season": "tsx scripts/simSeason.ts",
     "build:pages": "node scripts/buildPages.mjs",
-    "check:ai": "tsx scripts/checkAi.ts"
+    "check:ai": "tsx scripts/checkAi.ts",
+    "check:systems": "tsx scripts/checkSystems.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

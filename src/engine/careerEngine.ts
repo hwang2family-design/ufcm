@@ -2,7 +2,7 @@
  * 커리어 엔진 (순수 TS): 계체, 부상·회복, 경기 후 성장·노쇠화, 스카우트 총평.
  * 모든 함수는 입력 Fighter를 바꾸지 않고 새 값을 돌려줍니다.
  */
-import type { Fighter, FightingStyle, StatArea, StatKey } from '../types/game';
+import type { Fighter, FightingStyle, StatArea, StatKey, TrainingFocus } from '../types/game';
 import { clamp, type Rng } from './rng';
 import { getStat, overallAverage, STAT_GROUPS, STAT_KO, withStat } from './stats';
 
@@ -74,79 +74,136 @@ export interface FightOutcome {
   koLoss: boolean;
 }
 
-/**
- * 경기 후 성장/노쇠화
- * - 30세 이하: 잠재력(potential) 한도 안에서 스타일 훈련 영역 스탯 상승 (ambition, 승리 보정)
- * - 크로스오버: mmaTranslation에 비례해 낮은 방어 스탯(테이크다운·서브미션·타격 방어)이 빠르게 성장
- * - 34세 이상: naturalFitness가 낮을수록 피지컬 스탯이 서서히 하락
- */
-export function developAfterFight(f: Fighter, rng: Rng, outcome: FightOutcome): Development {
+/** 변화 기록 도우미 */
+function tracker(f: Fighter) {
   let stats = f.stats;
   const changes: StatChange[] = [];
   const bump = (k: StatKey, d: number) => {
     const before = getStat(stats, k);
     stats = withStat(stats, k, before + d);
     const real = getStat(stats, k) - before;
-    if (!real) return;
+    if (!real) return 0;
     const prev = changes.find((c) => c.key === k);
     if (prev) prev.delta += real;
     else changes.push({ key: k, delta: real });
+    return real;
   };
+  return { bump, get stats() { return stats; }, changes };
+}
+
+/**
+ * 경기 후 변화 (실전 경험). 꾸준한 성장·크로스오버 적응·노쇠화는 주간 훈련 캠프(weeklyTraining)에서 처리
+ * - 30세 이하 승자: 잠재력 한도 안에서 실전 경험으로 스타일 주력 스탯 +1 (확률)
+ * - KO패: 맷집 하락 위험 (30세 이상에서 더 쉽게)
+ */
+export function developAfterFight(f: Fighter, rng: Rng, outcome: FightOutcome): Development {
+  const t = tracker(f);
   let grew = false;
-  let crossed = false;
   let declined = false;
 
-  // 1. 젊은 선수 성장
+  if (f.age <= 30 && outcome.won && f.potential - overallAverage(t.stats) > 0 && rng.chance(0.35 + f.hiddenStats.ambition / 60)) {
+    const focus = TRAINING_FOCUS[f.style];
+    const pool = (Object.keys(STAT_GROUPS) as StatArea[]).flatMap((area) =>
+      STAT_GROUPS[area].filter((k) => !UNTRAINABLE.has(k) && getStat(t.stats, k) < 20).map((k) => [k, focus[area] * (21 - getStat(t.stats, k))] as const),
+    );
+    if (pool.length && t.bump(rng.weighted(pool), 1)) grew = true;
+  }
+  if (outcome.koLoss && rng.chance(f.age >= 30 ? 0.35 : 0.15)) {
+    if (t.bump('chin', -1)) declined = true;
+  }
+
+  const changes = t.changes;
+  const reason = !changes.length ? null : grew && declined ? 'MIXED' : declined ? 'DECLINE' : 'GROWTH';
+  return { fighter: changes.length ? { ...f, stats: t.stats } : f, changes, reason };
+}
+
+// ─────────────────────────────────────────────────────────────
+// 주간 훈련 캠프
+// ─────────────────────────────────────────────────────────────
+
+/** 집중 훈련 과제별 대상 스탯과 가중치 */
+export const TRAINING_PLANS: Record<Exclude<TrainingFocus, 'BALANCED'>, Partial<Record<StatKey, number>>> = {
+  STRIKING_DEFENSE: { headMovement: 3, blocking: 3, footwork: 1.5, distanceControl: 1.5, counterStriking: 1 },
+  TAKEDOWN_DEFENSE: { takedownDefense: 3, submissionDefense: 3, cageEscape: 2, scrambling: 1.5, clinchControl: 1 },
+  GROUND_GAME: { takedownOffense: 2, chainWrestling: 1.5, topControl: 2, guardPassing: 1.5, submissionOffense: 2, guardPlay: 1.5, groundAndPound: 1 },
+  CONDITIONING: { cardio: 3, bodyDurability: 2, legDurability: 2, strength: 1.5, paceControl: 1, chin: 0.5 },
+};
+
+export const TRAINING_KO: Record<TrainingFocus, { name: string; desc: string }> = {
+  BALANCED: { name: '균형 훈련', desc: '스타일에 맞춰 전 영역을 고르게 훈련합니다.' },
+  STRIKING_DEFENSE: { name: '타격 방어', desc: '헤드 무브먼트·블로킹·풋워크·거리 조절을 집중 훈련합니다.' },
+  TAKEDOWN_DEFENSE: { name: '테이크다운·서브미션 방어', desc: '테이크다운 방어·서브미션 방어·케이지 탈출을 집중 훈련합니다.' },
+  GROUND_GAME: { name: '그라운드 공격', desc: '레슬링 공격과 주짓수(탑 컨트롤·패스·서브미션)를 집중 훈련합니다.' },
+  CONDITIONING: { name: '컨디셔닝', desc: '체력·맷집·몸통/다리 내구도를 단련합니다. 노쇠화도 늦춰집니다.' },
+};
+
+/** 크로스오버 선수의 약점 방어 스탯이 이 값 미만이면 빠르게 보완 */
+const CROSSOVER_CAP = 12;
+
+/**
+ * 주간 훈련 (매주 호출). 누적치(trainingProgress)가 1.0을 넘으면 해당 스탯 +1
+ * - 30세 이하: 잠재력 한도 안에서 집중 과제 영역이 성장 (야망·나이 보정, 부상 중엔 30%)
+ * - 크로스오버(복싱·레슬링 출신): mmaTranslation에 비례해 약점 방어 스탯이 빠르게 상승 (나이·잠재력 무관)
+ * - 34세 이상: naturalFitness가 낮을수록 피지컬 스탯이 서서히 하락 (컨디셔닝 과제면 40% 완화)
+ */
+export function weeklyTraining(f: Fighter, rng: Rng): { fighter: Fighter; changes: StatChange[] } {
+  const focus: TrainingFocus = f.trainingFocus ?? 'BALANCED';
+  const progress: Partial<Record<StatKey, number>> = { ...(f.trainingProgress ?? {}) };
+  const t = tracker(f);
+  const injured = f.status === 'INJURED' || Boolean(f.injury);
+  const add = (k: StatKey, amount: number) => (progress[k] = (progress[k] ?? 0) + amount);
+
+  // 1. 성장
   if (f.age <= 30) {
-    const room = f.potential - overallAverage(stats);
+    const room = f.potential - overallAverage(t.stats);
     if (room > 0) {
-      const expected = 1.4 * (f.hiddenStats.ambition / 12) * (f.age <= 25 ? 1.3 : 1) * Math.min(1, room / 1.5) + (outcome.won ? 0.5 : 0);
-      const points = Math.floor(expected) + (rng.chance(expected % 1) ? 1 : 0);
-      const focus = TRAINING_FOCUS[f.style];
-      for (let i = 0; i < points; i++) {
-        const pool = (Object.keys(STAT_GROUPS) as StatArea[]).flatMap((area) =>
-          STAT_GROUPS[area].filter((k) => !UNTRAINABLE.has(k) && getStat(stats, k) < 20).map((k) => [k, focus[area] * (21 - getStat(stats, k))] as const),
-        );
-        if (!pool.length) break;
-        bump(rng.weighted(pool), 1);
-        grew = true;
-      }
+      let points = 0.32 * (f.hiddenStats.ambition / 12) * (f.age <= 23 ? 1.5 : f.age <= 26 ? 1.25 : 1) * Math.min(1, room / 1.5);
+      if (injured) points *= 0.3;
+      const plan: Array<readonly [StatKey, number]> =
+        focus === 'BALANCED'
+          ? (Object.keys(STAT_GROUPS) as StatArea[]).flatMap((area) =>
+              STAT_GROUPS[area].filter((k) => !UNTRAINABLE.has(k)).map((k) => [k, TRAINING_FOCUS[f.style][area]] as const),
+            )
+          : (Object.entries(TRAINING_PLANS[focus]) as Array<[StatKey, number]>);
+      // 집중 과제는 대상이 좁아서 같은 노력으로 해당 스탯이 훨씬 빨리 오름
+      const pool = plan.filter(([k]) => getStat(t.stats, k) < 20).map(([k, w]) => [k, w * (21 - getStat(t.stats, k))] as const);
+      // 한 주 훈련량을 2~3개 스탯에 나눠서 누적
+      for (let i = 0; i < 3 && pool.length; i++) add(rng.weighted(pool), points / 3);
     }
   }
 
   // 2. 크로스오버 적응
   if (f.origin === 'CROSSOVER_BOXING' || f.origin === 'CROSSOVER_WRESTLING') {
-    const t = f.hiddenStats.mmaTranslation;
-    for (const k of CROSSOVER_DEFENSE) {
-      const cur = getStat(stats, k);
-      if (cur >= 12) continue;
-      if (rng.chance((t / 20) * 0.75)) {
-        bump(k, cur <= 6 && t >= 14 ? 2 : 1);
-        crossed = true;
-      }
+    const tr = f.hiddenStats.mmaTranslation;
+    const weak = CROSSOVER_DEFENSE.filter((k) => getStat(t.stats, k) < CROSSOVER_CAP);
+    for (const k of weak) {
+      const boosted =
+        (focus === 'STRIKING_DEFENSE' && (k === 'headMovement' || k === 'blocking')) ||
+        (focus === 'TAKEDOWN_DEFENSE' && (k === 'takedownDefense' || k === 'submissionDefense'));
+      const lowBonus = getStat(t.stats, k) <= 6 ? 1.3 : 1;
+      add(k, (tr / 20) * 0.16 * lowBonus * (boosted ? 1.8 : 1) * (injured ? 0.4 : 1));
     }
+  }
+
+  // 누적치 정산 (성장)
+  for (const [k, v] of Object.entries(progress) as Array<[StatKey, number]>) {
+    if (v < 1) continue;
+    const whole = Math.floor(v);
+    const isCrossover = CROSSOVER_DEFENSE.includes(k) && getStat(t.stats, k) < CROSSOVER_CAP && f.origin.startsWith('CROSSOVER');
+    const capped = !isCrossover && overallAverage(t.stats) >= f.potential;
+    if (!capped) t.bump(k, whole);
+    progress[k] = v - whole;
   }
 
   // 3. 노쇠화
   if (f.age >= 34) {
-    const nf = getStat(stats, 'naturalFitness');
-    const p = 0.06 * (f.age - 33) * (1.4 - nf / 20);
-    for (const k of AGING_KEYS) {
-      if (rng.chance(p)) {
-        bump(k, -1);
-        declined = true;
-      }
-    }
-  }
-  // KO패는 나이와 상관없이 맷집을 깎을 수 있음 (30세 이상에서 더 쉽게)
-  if (outcome.koLoss && rng.chance(f.age >= 30 ? 0.35 : 0.15)) {
-    bump('chin', -1);
-    declined = true;
+    const nf = getStat(t.stats, 'naturalFitness');
+    const p = 0.003 * (f.age - 33) * (1.4 - nf / 20) * (focus === 'CONDITIONING' ? 0.6 : 1);
+    for (const k of AGING_KEYS) if (rng.chance(p)) t.bump(k, -1);
   }
 
-  const flags = [grew || crossed, declined].filter(Boolean).length;
-  const reason = !changes.length ? null : flags > 1 ? 'MIXED' : declined ? 'DECLINE' : crossed && !grew ? 'CROSSOVER' : 'GROWTH';
-  return { fighter: changes.length ? { ...f, stats } : f, changes, reason };
+  const changed = t.changes.length > 0;
+  return { fighter: { ...f, stats: changed ? t.stats : f.stats, trainingProgress: progress }, changes: t.changes };
 }
 
 export const describeChanges = (changes: StatChange[]) =>

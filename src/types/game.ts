@@ -52,7 +52,11 @@ export type FighterStatus =
   | 'INJURED' // 부상으로 이탈
   | 'SUSPENDED' // 징계 (계체 실패 반복, 약물 등)
   | 'FREE_AGENT' // FA 시장 (미계약)
+  | 'NEGOTIATING' // 계약 경기 소진 → 재계약 협상 중 (출전 불가, 랭킹 유지)
   | 'RETIRED';
+
+/** 훈련 캠프 집중 과제 */
+export type TrainingFocus = 'BALANCED' | 'STRIKING_DEFENSE' | 'TAKEDOWN_DEFENSE' | 'GROUND_GAME' | 'CONDITIONING';
 
 /** 1~20 정수 능력치 (FM 스타일). 엔진 내부에서는 ×5 해서 5~100으로 환산해 계산 */
 export type Stat20 = number;
@@ -228,6 +232,10 @@ export interface Fighter {
   traits: FighterTrait[];
   /** 성장 한계: 44개 스탯 평균이 도달할 수 있는 최대치 (1~20) */
   potential: Stat20;
+  /** 훈련 캠프 집중 과제 (없으면 BALANCED) */
+  trainingFocus?: TrainingFocus;
+  /** 주간 훈련 누적치 (스탯별, 1.0이 쌓이면 +1) */
+  trainingProgress?: Partial<Record<StatKey, number>>;
   physical: FighterPhysical;
 
   popularity: Rating; // 대중적 인지도
@@ -640,6 +648,8 @@ export type InboxCategory =
   | 'FIGHT_WEEK' // 부상 이탈/계체 실패 등 긴급 결정
   | 'FINANCE' // 정산, 자금 경고
   | 'MEDIA' // 미디어/SNS 화제
+  | 'TRAINING' // 훈련 캠프 리포트
+  | 'CONTENDER_SERIES' // 신인 발굴 · 은퇴 등 시즌 순환
   | 'SYSTEM';
 
 /** 선택지가 게임 상태에 미치는 효과 (스토어가 해석) */
@@ -651,6 +661,10 @@ export type InboxEffect =
   | { type: 'RIVALRY'; fighterId: ID; targetId: ID; amount: number }
   | { type: 'CONTRACT'; fighterId: ID; changes: Partial<FighterContract> }
   | { type: 'RELEASE_FIGHTER'; fighterId: ID }
+  /** 재계약 성사: 조건 반영 후 출전 가능 상태로 복귀 */
+  | { type: 'RENEW_CONTRACT'; fighterId: ID; changes: Partial<FighterContract> }
+  /** 절충안 제시: successChance 확률로 성사, 실패하면 FA 시장으로 */
+  | { type: 'COUNTER_OFFER'; fighterId: ID; changes: Partial<FighterContract>; successChance: number }
   | { type: 'RESOLVE_INCIDENT'; incidentId: ID; resolution: IncidentResolution; replacementFighterId?: ID }
   | { type: 'EVENT_HYPE'; eventId: ID; amount: number }
   | { type: 'ADD_SPONSOR'; sponsor: Sponsor };
@@ -731,10 +745,21 @@ export interface MediaDayRequest {
     rivalryLevel: number;
   }>;
   promotionName: string;
+  /** 프로모터 스탠스 (AI 프롬프트에 분위기 지시로 전달) */
+  stance?: MediaStance;
+  /** 기자회견 난동을 일으킬 선수 (엔진이 미리 결정, AI가 상황 묘사에 반영) */
+  brawlerIds?: ID[];
   language: GameLanguage;
 }
 
+/** 미디어데이 프로모터 스탠스 */
+export type MediaStance = 'PUSH_CHALLENGER' | 'STIR_RIVALRY' | 'RESPECT_TITLE' | 'DAMAGE_CONTROL';
+
 export interface MediaDayResult {
+  /** 플레이어가 고른 프로모터 스탠스 */
+  stance?: MediaStance;
+  /** 스탠스로 인해 실제로 일어난 일 (인기도·사기·라이벌·벌금 등) 요약 */
+  stanceEffects?: string[];
   pressConference: PressConferenceLine[];
   socialPosts: SocialPost[];
   /** +5 ~ +25 */
@@ -830,6 +855,8 @@ export interface GameState {
   /** ID 발급용 증가 카운터 */
   idCounter: number;
   gameOver: GameOverReason | null;
+  /** 아직 리포트로 보내지 않은 훈련 캠프 능력치 변화 (4주마다 받은편지함으로 묶어서 발송) */
+  trainingLog?: Record<ID, Array<{ key: StatKey; delta: number }>>;
 }
 
 /** 세이브/로드 JSON 파일 구조 */

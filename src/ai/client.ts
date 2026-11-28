@@ -10,7 +10,9 @@ import type {
   CommentaryResult,
   FightEvent,
   GameState,
+  ID,
   MediaDayRequest,
+  MediaStance,
   MediaDayResult,
   PressConferenceLine,
   SocialPost,
@@ -83,9 +85,11 @@ async function readStream(path: string, payload: unknown, onEvent: (e: AiStreamE
 
 // ── 미디어데이 ──────────────────────────────────────────────
 
-export function buildMediaDayRequest(game: GameState, event: FightEvent): MediaDayRequest {
+export function buildMediaDayRequest(game: GameState, event: FightEvent, stance?: MediaStance, brawlerIds?: ID[]): MediaDayRequest {
   return {
     eventId: event.id,
+    stance,
+    brawlerIds,
     promotionName: game.promotion.name,
     language: game.settings.language,
     bouts: [...event.bouts]

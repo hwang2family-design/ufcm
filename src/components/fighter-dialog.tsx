@@ -6,7 +6,10 @@ import { useGameStore } from '@/store/gameStore';
 import { recordText, usd } from '@/game/core';
 import { resultLabel } from '@/game/narrativeTemplates';
 import { Lock } from 'lucide-react';
-import { scoutReport } from '@/engine/careerEngine';
+import { scoutReport, TRAINING_KO, TRAINING_PLANS } from '@/engine/careerEngine';
+import { STAT_KO } from '@/engine/stats';
+import { cn } from '@/lib/utils';
+import type { Fighter, StatKey, TrainingFocus } from '@/types/game';
 import { overallRating } from '@/engine/stats';
 import { HiddenStatList, OriginBadge, PersonalityBadge, RankChip, Stat20, StatGrid, StyleBadge, TraitBadges } from './fighter-bits';
 
@@ -35,6 +38,8 @@ export function FighterDialog() {
                 <OriginBadge origin={f.origin} />
                 {f.status === 'INJURED' && <Badge variant="destructive">부상 ({f.injury?.description})</Badge>}
                 {f.status === 'FREE_AGENT' && <Badge variant="outline">FA</Badge>}
+                {f.status === 'NEGOTIATING' && <Badge variant="warning">재계약 협상 중{f.injury ? ` · 부상 (${f.injury.description})` : ''}</Badge>}
+                {f.status === 'RETIRED' && <Badge variant="secondary">은퇴</Badge>}
               </div>
               <div className="mt-2">
                 <TraitBadges traits={f.traits} />
@@ -53,6 +58,8 @@ export function FighterDialog() {
           <div className="mt-4 rounded-lg border bg-background/30 p-3">
             <StatGrid f={f} />
           </div>
+
+          {f.status !== 'FREE_AGENT' && f.status !== 'RETIRED' && <TrainingCamp f={f} />}
 
           <div className="mt-4 rounded-lg border bg-background/30 p-3">
             <h4 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase text-muted-foreground">
@@ -149,6 +156,47 @@ function History({ fighterId }: { fighterId: string }) {
             </li>
           );
         })}
+      </ul>
+    </div>
+  );
+}
+
+const FOCUS_ORDER: TrainingFocus[] = ['BALANCED', 'STRIKING_DEFENSE', 'TAKEDOWN_DEFENSE', 'GROUND_GAME', 'CONDITIONING'];
+
+/** 훈련 캠프: 집중 과제 선택 + 이번 과제의 대상 스탯과 나이별 안내 */
+function TrainingCamp({ f }: { f: Fighter }) {
+  const setFocus = useGameStore((s) => s.setTrainingFocus);
+  const focus = f.trainingFocus ?? 'BALANCED';
+  const targets = focus === 'BALANCED' ? [] : (Object.keys(TRAINING_PLANS[focus]) as StatKey[]);
+  const crossover = f.origin === 'CROSSOVER_BOXING' || f.origin === 'CROSSOVER_WRESTLING';
+  const notes: string[] = [];
+  if (f.age <= 30) notes.push(`${f.age}세: 잠재력 ${f.potential}까지 매주 성장합니다 (야망이 높을수록 빠름).`);
+  else if (f.age < 34) notes.push(`${f.age}세: 성장은 멈췄지만 아직 노쇠화도 없습니다.`);
+  else notes.push(`${f.age}세 베테랑: 자기 관리가 낮을수록 피지컬이 서서히 떨어집니다. 컨디셔닝 과제면 노쇠가 늦춰집니다.`);
+  if (crossover) notes.push('크로스오버 선수: MMA 적응력에 비례해 약한 방어 스탯(테이크다운·서브미션·타격 방어)이 빠르게 오릅니다. 맞는 방어 과제를 고르면 더 빨라집니다.');
+  return (
+    <div className="mt-4 rounded-lg border bg-background/30 p-3">
+      <h4 className="mb-2 text-xs font-semibold uppercase text-muted-foreground">훈련 캠프 · 집중 과제</h4>
+      <div className="flex flex-wrap gap-1.5">
+        {FOCUS_ORDER.map((k) => (
+          <button
+            key={k}
+            title={TRAINING_KO[k].desc}
+            onClick={() => setFocus(f.id, k)}
+            className={cn('rounded-md border px-2.5 py-1 text-xs transition-colors', focus === k ? 'border-primary bg-primary/20 font-semibold text-foreground' : 'text-muted-foreground hover:bg-muted')}
+          >
+            {TRAINING_KO[k].name}
+          </button>
+        ))}
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        {TRAINING_KO[focus].desc}
+        {targets.length > 0 && <> 대상: {targets.map((k) => STAT_KO[k]).join(' · ')}</>}
+      </p>
+      <ul className="mt-1 space-y-0.5 text-[11px] text-muted-foreground">
+        {notes.map((n) => (
+          <li key={n}>• {n}</li>
+        ))}
       </ul>
     </div>
   );

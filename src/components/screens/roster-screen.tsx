@@ -71,7 +71,9 @@ export function RosterScreen() {
                   <TD className="text-right tabular">{usd(f.contract.fightMoney)}</TD>
                   <TD className={cn('text-right tabular', f.contract.fightsRemaining === 0 && 'text-warning')}>{f.contract.fightsRemaining}</TD>
                   <TD>
-                    {f.status === 'INJURED' ? (
+                    {f.status === 'NEGOTIATING' ? (
+                      <Badge variant="warning">재계약 협상</Badge>
+                    ) : f.status === 'INJURED' ? (
                       <Badge variant="destructive">부상 {f.injury ? `${f.injury.weeksOut - (game.currentWeek - f.injury.sinceWeek)}주` : ''}</Badge>
                     ) : (
                       <Badge variant="success">출전 가능</Badge>

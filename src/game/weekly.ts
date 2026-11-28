@@ -3,10 +3,15 @@
  */
 import type { FightEvent, FightWeekIncident, GameState, InboxChoice } from '../types/game';
 import { tickInjuries } from '../engine/financeEngine';
-import { missedWeightChance, recoveryWeeks, trainingInjuryChance } from '../engine/careerEngine';
+import { describeChanges, missedWeightChance, recoveryWeeks, TRAINING_KO, trainingInjuryChance, weeklyTraining } from '../engine/careerEngine';
 import { addLedger, clone, newId, pushInbox, rankLabel, signedFighters, usd, weekRng } from './core';
 import { recalcEvent } from './eventPlanner';
 import { expireInbox } from './inbox';
+import { startPendingNegotiations } from './contracts';
+import { seasonCycle } from './contenders';
+
+/** 훈련 캠프 리포트 주기 (주) */
+export const TRAINING_REPORT_WEEKS = 4;
 
 export const OTT_GOAL = 100;
 
@@ -36,6 +41,9 @@ export function advanceWeek(state: GameState): GameState {
     for (const f of Object.values(s.fighters)) f.age += 1;
   }
 
+  // 2-2. 훈련 캠프: 소속 선수 주간 훈련 (성장·크로스오버 적응·노쇠화)
+  trainingCamp(s);
+
   // 3. 스폰서 계약 기간
   for (const sp of s.promotion.sponsors) sp.contractWeeksRemaining -= 1;
   for (const sp of s.promotion.sponsors.filter((x) => x.contractWeeksRemaining === 0)) {
@@ -62,6 +70,12 @@ export function advanceWeek(state: GameState): GameState {
 
   // 5. 랜덤 이벤트
   randomEvents(s);
+
+  // 5-1. 계약 만료 선수 재계약 협상 (경기 직후 놓친 선수 포함)
+  startPendingNegotiations(s);
+
+  // 5-2. 12주마다 시즌 순환: 컨텐더 시리즈 유망주 충원 + 노장 은퇴
+  seasonCycle(s);
 
   // 6. 기한 지난 결정
   expireInbox(s);
@@ -156,6 +170,47 @@ function rollIncidents(s: GameState, ev: FightEvent) {
 }
 
 // ─────────────────────────────────────────────────────────────
+// 훈련 캠프
+// ─────────────────────────────────────────────────────────────
+
+function trainingCamp(s: GameState) {
+  const rng = weekRng(s, 'training');
+  const log = (s.trainingLog ??= {});
+  for (const f of signedFighters(s)) {
+    const r = weeklyTraining(f, rng);
+    s.fighters[f.id] = r.fighter;
+    if (!r.changes.length) continue;
+    const list = (log[f.id] ??= []);
+    for (const c of r.changes) {
+      const prev = list.find((x) => x.key === c.key);
+      if (prev) prev.delta += c.delta;
+      else list.push({ ...c });
+    }
+  }
+  if (s.currentWeek % TRAINING_REPORT_WEEKS !== 0) return;
+  const entries = Object.entries(log)
+    .map(([id, changes]) => [id, changes.filter((c) => c.delta !== 0)] as const)
+    .filter(([id, changes]) => changes.length && s.fighters[id]);
+  s.trainingLog = {};
+  if (!entries.length) return;
+  const line = ([id, changes]: (typeof entries)[number]) => {
+    const f = s.fighters[id];
+    const up = changes.some((c) => c.delta > 0);
+    const down = changes.some((c) => c.delta < 0);
+    const tag = up && down ? '변화' : down ? '노쇠' : f.origin.startsWith('CROSSOVER') ? 'MMA 적응' : '성장';
+    return `• ${f.nameKo} (${f.age}세, ${TRAINING_KO[f.trainingFocus ?? 'BALANCED'].name}) [${tag}] ${describeChanges(changes)}`;
+  };
+  pushInbox(s, {
+    category: 'TRAINING',
+    sender: '코칭 스태프',
+    priority: 'LOW',
+    title: `훈련 캠프 리포트 (${s.currentWeek - TRAINING_REPORT_WEEKS + 1}~${s.currentWeek}주차): ${entries.length}명 변화`,
+    body: entries.map(line).join('\n') + '\n\n선수 상세 화면에서 집중 훈련 과제를 바꿀 수 있습니다.',
+    relatedFighterIds: entries.map(([id]) => id),
+  });
+}
+
+// ─────────────────────────────────────────────────────────────
 // 랜덤 이벤트
 // ─────────────────────────────────────────────────────────────
 
@@ -184,25 +239,6 @@ function randomEvents(s: GameState) {
         ],
       });
     }
-  }
-
-  // 에이전트 요구 (계약 만료)
-  const expiring = roster.find((f) => f.contract.fightsRemaining === 0 && !s.inbox.some((m) => m.category === 'AGENT_DEMAND' && !m.resolvedChoiceId && m.relatedFighterIds.includes(f.id)));
-  if (expiring) {
-    const demand = Math.round((expiring.contract.fightMoney * (expiring.rank !== null && expiring.rank <= 5 ? 1.35 : 1.15)) / 1000) * 1000;
-    pushInbox(s, {
-      category: 'AGENT_DEMAND',
-      sender: `${expiring.nameKo} 측 에이전트`,
-      priority: 'URGENT',
-      title: `${expiring.nameKo} 재계약 협상`,
-      body: `계약 경기가 모두 끝났습니다. 에이전트는 파이트머니 ${usd(expiring.contract.fightMoney)} → ${usd(demand)} 인상을 요구하고 있습니다. 거절하면 FA 시장으로 나갑니다.`,
-      relatedFighterIds: [expiring.id],
-      expiresWeek: s.currentWeek + 3,
-      choices: [
-        { id: 'accept', label: `4경기 재계약 (${usd(demand)})`, effects: [{ type: 'CONTRACT', fighterId: expiring.id, changes: { fightMoney: demand, winBonus: demand, fightsRemaining: 4 } }, { type: 'MORALE', fighterId: expiring.id, amount: 10 }] },
-        { id: 'release', label: '재계약 거절 (방출)', effects: [{ type: 'RELEASE_FIGHTER', fighterId: expiring.id }] },
-      ],
-    });
   }
 
   // 사기 저하 불만

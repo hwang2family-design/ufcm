@@ -3,7 +3,7 @@
  * 실행: npm run sim:season [시즌 수]
  */
 import { createNewGame } from '../src/game/newGame';
-import { activeEvent, announceEvent, createEvent, runMediaDay, setBout, setPrices } from '../src/game/eventPlanner';
+import { activeEvent, announceEvent, createEvent, hasHypePenalty, runMediaDay, setBout, setPrices } from '../src/game/eventPlanner';
 import { advanceWeek, eventToday } from '../src/game/weekly';
 import { chooseInboxOption } from '../src/game/inbox';
 import { finalizeFightNight, startFightNight } from '../src/game/fightNight';
@@ -37,7 +37,10 @@ function planEvent(s: GameState): GameState {
   const ev = activeEvent(t)!;
   t = setPrices(t, ev.id, { ppvPrice: 60 });
   t = announceEvent(t, ev.id);
-  return runMediaDay(t, ev.id);
+  // 스탠스: 대진 변경이 있으면 여론 진화, 아니면 이벤트마다 돌아가며 사용
+  const stances = ['PUSH_CHALLENGER', 'STIR_RIVALRY', 'RESPECT_TITLE'] as const;
+  const stance = hasHypePenalty(ev) ? 'DAMAGE_CONTROL' : stances[t.pastEvents.length % 3];
+  return runMediaDay(t, ev.id, undefined, stance);
 }
 
 const results: string[] = [];

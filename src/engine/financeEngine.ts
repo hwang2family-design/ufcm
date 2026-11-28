@@ -125,6 +125,8 @@ export function calculateEventHype(event: Pick<FightEvent, 'bouts' | 'mediaDay'>
   }
 
   const mediaDay = event.mediaDay?.hypeBonus ?? 0;
+  // 미디어데이 '여론 진화' 스탠스: 부상·대체 선수로 인한 페널티를 절반 복구
+  if (event.mediaDay?.stance === 'DAMAGE_CONTROL') penalties /= 2;
   const total = clamp(Math.round(matchups + rivalry + starPower + mediaDay - penalties), 0, 100);
   const r = (v: number) => Math.round(v * 10) / 10;
   return { matchups: r(matchups), rivalry: r(rivalry), starPower: r(starPower), mediaDay, penalties: r(penalties), total };

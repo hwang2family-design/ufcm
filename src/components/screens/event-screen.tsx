@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Brain, Loader2, Lock, Megaphone, Sparkles, Trash2, X } from 'lucide-react';
-import type { Bout, FightEvent, Fighter, GameState, MatchmakerBriefing, MediaDayResult } from '@/types/game';
+import type { Bout, FightEvent, Fighter, GameState, MatchmakerBriefing, MediaDayResult, MediaStance } from '@/types/game';
 import { useGameStore } from '@/store/gameStore';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -11,10 +11,11 @@ import { Input, NativeSelect } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import { rankedList, rankLabel, usd } from '@/game/core';
-import { activeEvent, CARD_SIZE, isAvailable, MAX_WEEKS_AHEAD, MIN_WEEKS_AHEAD, SLOT_LABEL, slotForOrder, validateEvent } from '@/game/eventPlanner';
+import { activeEvent, CARD_SIZE, hasHypePenalty, isAvailable, MAX_WEEKS_AHEAD, MIN_WEEKS_AHEAD, SLOT_LABEL, slotForOrder, validateEvent } from '@/game/eventPlanner';
 import { projectEventFinancials } from '@/engine/financeEngine';
 import { analyzeMatchup } from '@/engine/matchSimulator';
 import { FighterLink, STYLE_KO } from '../fighter-bits';
+import { mainEventRoles, STANCE_INFO } from '@/game/narrativeTemplates';
 
 const STATUS_KO: Record<FightEvent['status'], string> = {
   PLANNING: '편성 중',
@@ -104,6 +105,8 @@ function EventPlanner({ game, event }: { game: GameState; event: FightEvent }) {
   const setAiEnabled = useGameStore((s) => s.setAiEnabled);
   const setPrices = useGameStore((s) => s.setPrices);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [stance, setStance] = useState<MediaStance>(() => (hasHypePenalty(event) ? 'DAMAGE_CONTROL' : 'RESPECT_TITLE'));
   const venue = game.venues.find((v) => v.id === event.venueId)!;
   const planning = event.status === 'PLANNING';
   const errors = validateEvent(game, event);
@@ -125,9 +128,9 @@ function EventPlanner({ game, event }: { game: GameState; event: FightEvent }) {
             </Button>
           )}
           {canMedia && (
-            <Button disabled={Boolean(mediaDraft)} onClick={() => void mediaDay(event.id)}>
+            <Button disabled={Boolean(mediaDraft)} variant={pickerOpen ? 'secondary' : 'default'} onClick={() => setPickerOpen((v) => !v)}>
               {mediaDraft ? <Loader2 className="animate-spin" /> : <Megaphone />}
-              {mediaDraft ? 'AI가 기자회견 작성 중…' : mediaError ? '미디어데이 다시 시도 (AI)' : aiOn ? '미디어데이 진행 (AI)' : '미디어데이 진행'}
+              {mediaDraft ? 'AI가 기자회견 작성 중…' : '미디어데이 개최'}
             </Button>
           )}
           {event.status !== 'LIVE' && (
@@ -144,13 +147,27 @@ function EventPlanner({ game, event }: { game: GameState; event: FightEvent }) {
             <BoutSlotCard key={order} game={game} event={event} order={order} bout={event.bouts.find((b) => b.order === order)} />
           ))}
           {planning && errors.length > 0 && <p className="text-xs text-warning">{errors[0]}</p>}
+          {canMedia && pickerOpen && !mediaDraft && (
+            <StancePicker
+              game={game}
+              event={event}
+              stance={stance}
+              onChange={setStance}
+              aiOn={aiOn}
+              retry={Boolean(mediaError)}
+              onRun={() => {
+                setPickerOpen(false);
+                void mediaDay(event.id, stance);
+              }}
+            />
+          )}
           {mediaError && !mediaDraft && !event.mediaDay && (
             <Card className="border-destructive/40">
               <CardContent className="flex flex-wrap items-center gap-3 pt-4 text-sm">
                 <span className="text-red-300">AI 기자회견 작성 실패: {mediaError}</span>
                 <span className="text-xs text-muted-foreground">AI 모드에서는 템플릿으로 바꾸지 않습니다.</span>
                 <div className="ml-auto flex gap-2">
-                  <Button size="sm" onClick={() => void mediaDay(event.id)}>
+                  <Button size="sm" onClick={() => void mediaDay(event.id, stance)}>
                     다시 시도
                   </Button>
                   <Button size="sm" variant="ghost" onClick={() => setAiEnabled(false)}>
@@ -362,6 +379,80 @@ function BoutSlotCard({ game, event, order, bout }: { game: GameState; event: Fi
   );
 }
 
+const STANCE_ORDER: MediaStance[] = ['PUSH_CHALLENGER', 'STIR_RIVALRY', 'RESPECT_TITLE', 'DAMAGE_CONTROL'];
+
+/** 미디어데이 스탠스 선택: 대표가 기자회견을 어떤 방향으로 끌고 갈지 */
+function StancePicker({
+  game,
+  event,
+  stance,
+  onChange,
+  onRun,
+  aiOn,
+  retry,
+}: {
+  game: GameState;
+  event: FightEvent;
+  stance: MediaStance;
+  onChange: (s: MediaStance) => void;
+  onRun: () => void;
+  aiOn: boolean;
+  retry: boolean;
+}) {
+  const roles = mainEventRoles(event.bouts, game.fighters);
+  const penalty = hasHypePenalty(event);
+  const villains = event.bouts
+    .filter((b) => b.status !== 'CANCELLED' && b.slot !== 'UNDERCARD')
+    .flatMap((b) => [game.fighters[b.fighterAId], game.fighters[b.fighterBId]])
+    .filter((f) => f?.personality === 'VILLAIN');
+  const note: Partial<Record<MediaStance, string>> = {
+    PUSH_CHALLENGER: roles ? `도전자 ${roles.challenger.nameKo} ↑ / ${roles.champ.nameKo} 사기 ↓` : undefined,
+    STIR_RIVALRY: villains.length ? `⚠ 악동 ${villains.map((f) => f.nameKo).join(', ')}: 난동 가능성` : '악동 성격 선수 없음 (난동 위험 낮음)',
+    RESPECT_TITLE: roles ? `${roles.champ.nameKo}·${roles.challenger.nameKo} 사기 ↑` : undefined,
+    DAMAGE_CONTROL: penalty ? '대체 선수·취소 경기 있음: 추천' : '대진 변경이 없어 효과 없음',
+  };
+  return (
+    <Card className="border-primary/40">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Megaphone className="size-4" /> 미디어데이 운영 방향
+        </CardTitle>
+        <CardDescription>대표가 기자회견을 어떻게 끌고 갈지 고르세요. 선수 성격·특성과 함께 대화록과 SNS 반응에 바로 반영됩니다.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div className="grid gap-2 sm:grid-cols-2">
+          {STANCE_ORDER.map((k) => {
+            const info = STANCE_INFO[k];
+            return (
+              <button
+                key={k}
+                type="button"
+                onClick={() => onChange(k)}
+                className={cn('rounded-md border p-3 text-left text-xs transition-colors', stance === k ? 'border-primary bg-primary/10' : 'hover:bg-muted/40')}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-semibold">{info.name}</span>
+                  <Badge variant={stance === k ? 'default' : 'secondary'}>
+                    Hype +{info.range[0]}~{info.range[1]}
+                  </Badge>
+                </div>
+                <p className="mt-1 text-muted-foreground">{info.desc}</p>
+                {note[k] && <p className={cn('mt-1', note[k]!.startsWith('⚠') ? 'text-warning' : 'text-foreground/80')}>{note[k]}</p>}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex justify-end">
+          <Button onClick={onRun}>
+            <Megaphone /> 미디어데이 개최{retry ? ' (다시 시도)' : ''}
+            {aiOn ? ' · AI' : ''}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 function MediaDayPanel({ game, media: m, streaming = false }: { game: GameState; media: MediaDayResult; streaming?: boolean }) {
   const speaker = (id: string) => (id === 'HOST' ? '사회자' : id === 'PROMOTER' ? '대표' : (game.fighters[id]?.nameKo ?? id));
   return (
@@ -390,6 +481,12 @@ function MediaDayPanel({ game, media: m, streaming = false }: { game: GameState;
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4 md:grid-cols-2">
+        {m.stance && !streaming && (
+          <div className="rounded-md border bg-background/40 p-2 text-xs md:col-span-2">
+            <span className="font-semibold">대표 스탠스: {STANCE_INFO[m.stance].name}</span>
+            {m.stanceEffects?.length ? <span className="text-muted-foreground"> · {m.stanceEffects.join(' · ')}</span> : null}
+          </div>
+        )}
         <div className="space-y-2 text-sm">
           {m.pressConference.map((l, i) => (
             <p key={i} className={cn(l.speakerId === 'HOST' || l.speakerId === 'PROMOTER' ? 'text-muted-foreground' : '')}>

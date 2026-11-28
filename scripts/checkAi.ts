@@ -36,6 +36,8 @@ ok(mreq.bouts.length === 4, '미디어데이 요청에 4경기');
 const mp = mediaDayPrompt(mreq);
 ok(mp.user.includes('lw-001') && mp.user.includes('카이라트'), '프롬프트에 선수 ID와 이름');
 ok(!/UFC/.test(mp.user), '프롬프트에 실존 단체명 없음');
+const mpStir = mediaDayPrompt(buildMediaDayRequest(g, g.upcomingEvents[0], 'STIR_RIVALRY', ['lw-001']));
+ok(mpStir.user.includes('트래시토크') && mpStir.user.includes('난투극'), '스탠스·난동 지시가 프롬프트에 포함');
 
 const ids = new Set(mreq.bouts.flatMap((b) => [b.fighterA.id, b.fighterB.id]));
 ok(parseMediaDayLine('H|헤드라인', { fighterIds: ids }, 0)?.t === 'headline', 'H 줄');

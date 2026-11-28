@@ -2,7 +2,8 @@
  * 받은편지함 선택지 처리. InboxEffect를 해석해 GameState에 반영합니다.
  */
 import type { GameState, ID, InboxEffect } from '../types/game';
-import { addLedger, clone, pushInbox } from './core';
+import { addLedger, clone, pushInbox, usd, weekRng } from './core';
+import { refillRankings } from './contracts';
 import { findEvent, recalcEvent } from './eventPlanner';
 
 const clamp100 = (v: number) => Math.max(0, Math.min(100, Math.round(v * 10) / 10));
@@ -40,17 +41,42 @@ export function applyEffects(s: GameState, effects: InboxEffect[], reason: strin
         if (f) f.contract = { ...f.contract, ...e.changes };
         break;
       }
-      case 'RELEASE_FIGHTER': {
+      case 'RELEASE_FIGHTER':
+        releaseToFreeAgency(s, e.fighterId);
+        break;
+      case 'RENEW_CONTRACT': {
         const f = s.fighters[e.fighterId];
         if (f) {
-          f.status = 'FREE_AGENT';
-          f.rank = null;
-          if (!s.freeAgentIds.includes(f.id)) s.freeAgentIds.push(f.id);
-          // 랭킹 빈자리 당기기
-          const ranked = Object.values(s.fighters)
-            .filter((x) => x.rank !== null && x.rank > 0 && x.weightClass === f.weightClass)
-            .sort((x, y) => x.rank! - y.rank!);
-          ranked.forEach((x, i) => (x.rank = i + 1));
+          f.contract = { ...f.contract, ...e.changes };
+          f.status = f.injury ? 'INJURED' : 'ACTIVE';
+        }
+        break;
+      }
+      case 'COUNTER_OFFER': {
+        const f = s.fighters[e.fighterId];
+        if (!f) break;
+        if (weekRng(s, `counter:${f.id}`).chance(e.successChance)) {
+          f.contract = { ...f.contract, ...e.changes };
+          f.status = f.injury ? 'INJURED' : 'ACTIVE';
+          f.morale = clamp100(f.morale - 3);
+          pushInbox(s, {
+            category: 'AGENT_DEMAND',
+            sender: `${f.nameKo} 측 에이전트`,
+            priority: 'NORMAL',
+            title: `${f.nameKo} 절충안 수락`,
+            body: `파이트머니 ${usd(f.contract.fightMoney)}, ${f.contract.fightsRemaining}경기 조건으로 재계약했습니다. 선수는 다소 아쉬워합니다 (사기 -3).`,
+            relatedFighterIds: [f.id],
+          });
+        } else {
+          releaseToFreeAgency(s, f.id);
+          pushInbox(s, {
+            category: 'AGENT_DEMAND',
+            sender: `${f.nameKo} 측 에이전트`,
+            priority: 'URGENT',
+            title: `협상 결렬: ${f.nameKo} FA 시장행`,
+            body: `에이전트가 절충안을 거절했습니다. ${f.nameKo}는 FA 시장으로 나갔습니다. 다시 데려오려면 서명 보너스를 내고 영입해야 합니다.`,
+            relatedFighterIds: [f.id],
+          });
         }
         break;
       }
@@ -68,6 +94,25 @@ export function applyEffects(s: GameState, effects: InboxEffect[], reason: strin
         }
         break;
       }
+    }
+  }
+}
+
+/** 방출·협상 결렬: FA 시장으로. 챔피언이었다면 1위가 챔피언을 승계하고 랭킹을 다시 채움 */
+export function releaseToFreeAgency(s: GameState, fighterId: ID) {
+  const f = s.fighters[fighterId];
+  if (!f || f.status === 'FREE_AGENT' || f.status === 'RETIRED') return;
+  const wasChampion = f.rank === 0;
+  f.status = 'FREE_AGENT';
+  f.rank = null;
+  // FA 요구 조건: 현재 조건 유지 + 서명 보너스
+  f.contract = { ...f.contract, fightsRemaining: 4, signingBonus: Math.max(f.contract.signingBonus, Math.round(f.contract.fightMoney / 1000) * 1000) };
+  if (!s.freeAgentIds.includes(f.id)) s.freeAgentIds.push(f.id);
+  refillRankings(s, f.weightClass);
+  if (wasChampion) {
+    const champ = Object.values(s.fighters).find((x) => x.rank === 0 && x.weightClass === f.weightClass && x.status !== 'FREE_AGENT' && x.status !== 'RETIRED');
+    if (champ) {
+      pushInbox(s, { category: 'MEDIA', sender: '홍보팀', priority: 'URGENT', title: `챔피언 공석: ${champ.nameKo} 승계`, body: `${f.nameKo}가 단체를 떠나 벨트가 공석이 되었습니다. 1위였던 ${champ.nameKo}가 챔피언으로 인정됩니다.`, relatedFighterIds: [champ.id, f.id] });
     }
   }
 }

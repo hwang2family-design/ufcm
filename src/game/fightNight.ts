@@ -8,7 +8,8 @@ import { describeChanges } from '../engine/careerEngine';
 import { deriveSeed } from '../engine/rng';
 import { clone, pushInbox, rankLabel, usd } from './core';
 import { findEvent, recalcEvent } from './eventPlanner';
-import { templateCommentary, resultLabel } from './narrativeTemplates';
+import { Phrasebook, templateCommentary, resultLabel } from './narrativeTemplates';
+import { startPendingNegotiations } from './contracts';
 
 /**
  * 대회 시작: 전 경기 시뮬레이션.
@@ -37,7 +38,9 @@ export function startFightNight(state: GameState, eventId: ID, opts: { withTempl
   recalcEvent(s, e);
 
   const sim = simulateEvent(e, s.fighters, deriveSeed(s.rngSeed, `event:${e.id}`), { keepTurnLogs: true });
-  e.bouts = sim.bouts.map((b) => (b.result && withTemplate ? { ...b, commentary: templateCommentary(b, b.result, s.fighters) } : b));
+  // 한 대회 안에서 같은 해설 문장이 반복되지 않도록 문장 장부를 공유
+  const book = new Phrasebook();
+  e.bouts = sim.bouts.map((b) => (b.result && withTemplate ? { ...b, commentary: templateCommentary(b, b.result, s.fighters, book) } : b));
   e.status = 'LIVE';
   return s;
 }
@@ -48,7 +51,8 @@ export function fillTemplateCommentary(state: GameState, eventId: ID): GameState
   if (!e || e.status !== 'LIVE' || e.bouts.every((b) => !b.result || b.commentary)) return state;
   const s = clone(state);
   const ev = findEvent(s, eventId)!;
-  for (const b of ev.bouts) if (b.result && !b.commentary) b.commentary = templateCommentary(b, b.result, s.fighters);
+  const book = new Phrasebook(ev.bouts.flatMap((b) => [...(b.commentary?.lines.map((l) => l.text) ?? []), ...(b.commentary?.socialPosts.map((p) => p.text) ?? [])]));
+  for (const b of ev.bouts) if (b.result && !b.commentary) b.commentary = templateCommentary(b, b.result, s.fighters, book);
   return s;
 }
 
@@ -140,6 +144,9 @@ export function finalizeFightNight(state: GameState, eventId: ID): GameState {
       relatedFighterIds: [a.id, t.id],
     });
   }
+
+  // 계약 경기를 모두 치른 선수는 즉시 재계약 협상 (NEGOTIATING)
+  startPendingNegotiations(s);
 
   if (s.promotion.funds < 0) s.gameOver = 'BANKRUPT';
   return s;

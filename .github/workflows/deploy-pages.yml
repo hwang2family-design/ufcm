@@ -29,6 +29,7 @@ jobs:
       - run: npm run check:roster
       - run: npm run check:engine
       - run: npm run check:ai
+      - run: npm run check:systems
       - name: Build (static export, AI 라우트 제외 · 템플릿 모드)
         run: npm run build:pages
         env:

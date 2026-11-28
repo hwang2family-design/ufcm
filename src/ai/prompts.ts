@@ -2,7 +2,7 @@
  * LLM 프롬프트 빌더 (순수 함수). 서버 라우트에서만 사용하지만 브라우저 코드와도 의존성이 없습니다.
  * 형식 규칙은 protocol.ts 의 파서와 1:1로 맞춰야 합니다.
  */
-import type { CommentaryRequest, FighterPersona, KeyMoment, MediaDayRequest } from '../types/game';
+import type { CommentaryRequest, FighterPersona, KeyMoment, MediaDayRequest, MediaStance } from '../types/game';
 import { fmtTime } from '../engine/matchSimulator';
 
 const PERSONALITY_KO = {
@@ -75,7 +75,18 @@ ${persona(b.fighterB)}`,
     )
     .join('\n\n');
 
+  const stanceGuide: Record<MediaStance, string> = {
+    PUSH_CHALLENGER: '대표가 메인 이벤트 도전자를 띄워주는 분위기. 도전자는 자신감 넘치고, 챔피언(상위 랭커)은 신경이 쓰여 날카롭게 반응합니다.',
+    STIR_RIVALRY: '대표가 트래시토크를 부추기는 분위기. 메인 이벤트 두 선수의 감정이 크게 격해지고 설전 수위가 높습니다.',
+    RESPECT_TITLE: '정통 타이틀전을 강조하는 품격 있는 분위기. 선수들은 서로를 존중하면서도 승리를 다짐합니다. 악당 성격 선수도 비교적 절제합니다.',
+    DAMAGE_CONTROL: '부상·대진 변경 악재를 수습하는 분위기. 사회자와 대표가 상황을 설명하고, 대체 투입 선수는 기회를 강조합니다.',
+  };
+  const brawlers = (req.brawlerIds ?? [])
+    .map((id) => req.bouts.flatMap((b) => [b.fighterA, b.fighterB]).find((f) => f.id === id))
+    .filter(Boolean)
+    .map((f) => `${f!.name}(${f!.id})`);
   const user = `다음 대회의 기자회견을 써 주세요.
+${req.stance ? `\n대표의 기자회견 운영 방향: ${stanceGuide[req.stance]}` : ''}${brawlers.length ? `\n돌발 상황: ${brawlers.join(', ')} 선수가 기자회견 도중 상대에게 달려들어 난투극이 벌어집니다. HOST의 괄호 묘사로 반드시 넣고, SNS 반응에도 반영하세요.` : ''}
 
 ${bouts}`;
   return { system, user };
