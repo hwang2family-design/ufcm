@@ -9,7 +9,7 @@ import { usd } from '../src/game/core';
 import { autoPlayWeek, newStats } from './autoPlayer';
 
 const seasons = Number(process.argv[2] ?? 5);
-const rosterId = (process.argv[3] ?? 'ufc-lw') as 'ufc-lw' | 'ufa-fictional';
+const rosterId = process.argv[3] ?? 'ufc';
 const verbose = seasons === 1;
 
 const results: string[] = [];

@@ -4,10 +4,11 @@
  * - 신규 선수: 원클릭 프리셋(타격 스페셜리스트·다게스탄 레슬러·주짓수 마스터·올라운더 유망주)으로 시작해
  *   로스터(소속) 또는 FA 풀에 투입
  */
-import type { Fighter, FighterStats, FighterTrait, FightingStyle, GameState, HiddenStats, ID, Personality, FighterOrigin, StatKey } from '../types/game';
+import type { Fighter, FighterStats, FighterTrait, FightingStyle, GameState, HiddenStats, ID, Personality, FighterOrigin, StatKey, WeightClass } from '../types/game';
 import { ALL_STAT_KEYS, areaOf, clamp20, HIDDEN_KEYS, overallRating, TRAITS } from '../engine/stats';
 import { clone, newId } from './core';
 import { refillRankings } from './contracts';
+import { isWeightClass, syncDivisions } from './weightClass';
 
 /** 에디터에서 다루는 선수 필드 */
 export interface FighterDraft {
@@ -33,6 +34,8 @@ export interface FighterDraft {
   wins: number;
   losses: number;
   bio: string;
+  /** 체급 (없으면 라이트급) */
+  weightClass?: WeightClass;
 }
 
 export type CreatorPreset = 'STRIKER' | 'DAGESTAN' | 'JIUJITSU' | 'PROSPECT';
@@ -162,6 +165,7 @@ export function draftOf(f: Fighter): FighterDraft {
     wins: f.record.wins,
     losses: f.record.losses,
     bio: f.bio,
+    weightClass: f.weightClass,
   };
 }
 
@@ -193,6 +197,7 @@ export function sanitizeDraft(d: FighterDraft): FighterDraft {
     fightsRemaining: int(d.fightsRemaining, 0, 12),
     wins: int(d.wins, 0, 99),
     losses: int(d.losses, 0, 99),
+    weightClass: isWeightClass(d.weightClass) ? d.weightClass : 'LIGHTWEIGHT',
   };
 }
 
@@ -223,6 +228,19 @@ export function applyFighterEdit(state: GameState, id: ID, draft: FighterDraft):
   });
   f.physical = { ...f.physical, heightCm: d.heightCm, reachCm: d.reachCm };
   f.contract = { ...f.contract, fightMoney: d.fightMoney, winBonus: d.winBonus, fightsRemaining: d.fightsRemaining };
+  // 에디터 체급 변경: 인접 여부와 관계없이 바로 옮기고 벨트·랭킹은 정리 (경기 일정이 잡힌 선수는 불가)
+  if (d.weightClass && d.weightClass !== f.weightClass) {
+    if (s.upcomingEvents.some((e) => e.bouts.some((b) => b.status !== 'CANCELLED' && (b.fighterAId === f.id || b.fighterBId === f.id)))) throw new Error('대회에 잡힌 선수는 체급을 바꿀 수 없습니다');
+    const from = f.weightClass;
+    f.titles = (f.titles ?? []).filter((t) => t !== from);
+    f.weightClass = d.weightClass;
+    f.rank = (f.titles ?? []).includes(d.weightClass) ? 0 : null;
+    if (f.status !== 'FREE_AGENT' && f.status !== 'RETIRED') {
+      refillRankings(s, from);
+      refillRankings(s, d.weightClass);
+    }
+    syncDivisions(s);
+  }
   if (recordDelta.wins || recordDelta.losses) {
     f.record = { ...f.record, wins: d.wins, losses: d.losses, decisionWins: Math.max(0, d.wins - f.record.koWins - f.record.submissionWins) };
   }
@@ -244,7 +262,7 @@ export function createCustomFighter(state: GameState, draft: FighterDraft, dest:
     nickname: d.nickname || 'Rookie',
     nationality: d.nationality,
     age: d.age,
-    weightClass: 'LIGHTWEIGHT',
+    weightClass: d.weightClass ?? 'LIGHTWEIGHT',
     style: d.style,
     personality: d.personality,
     origin: d.origin,
@@ -267,9 +285,12 @@ export function createCustomFighter(state: GameState, draft: FighterDraft, dest:
     bio: d.bio.trim() || `대표가 직접 발굴한 커스텀 파이터.`,
     personaTags: ['커스텀'],
     edited: true,
+    titles: [],
+    weightCutMisses: 0,
   };
   s.fighters[id] = f;
   if (dest === 'FA') s.freeAgentIds.push(id);
   else refillRankings(s, f.weightClass);
+  syncDivisions(s);
   return { state: s, id };
 }

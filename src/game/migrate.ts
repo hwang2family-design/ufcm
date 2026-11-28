@@ -6,18 +6,34 @@
  * v3 → v4: 경영진·스태프(staff, staffPool, staffSettings), 뉴스 기사(news), 연말 어워드(awards)
  * v4 → v5: 국면 기반 엔진(옛 15초 턴 로그는 하이라이트 표시만 보정), 중계 재생 속도 단계 변경, 계약 협상 테이블 필드(선택)
  * v5 → v6: 게임 모드(일반/샌드박스), PI 시설 레벨, 등용문 프로그램 기록 (은퇴·관전 모드·에디터 필드는 선택)
+ * v6 → v7: 3체급 구조(페더·라이트·웰터). 선수 titles·weightCutMisses(지난 계체 실패 기록에서 계산), 경기 체급,
+ *          체급별 champions·rankings·titleReigns, P4P. 옛 단일 체급 선수는 모두 라이트급
  */
-import type { BoutSlot, FightEvent, GameState } from '../types/game';
+import type { BoutSlot, FightEvent, Fighter, GameState, ID } from '../types/game';
+import { computeP4P, emptyDivisionRecord, isWeightClass, syncDivisions } from './weightClass';
 import { isLegacyStats, upgradeLegacyFighter } from '../data/legacyRoster';
 import { DEFAULT_START_DATE } from './calendar';
 import { SAVE_VERSION } from './core';
 import { initialStaff } from './staff';
 
-function upgradeEvent(e: FightEvent): FightEvent {
+function upgradeEvent(e: FightEvent, fighters: Record<ID, Fighter>): FightEvent {
   return {
     ...e,
     tier: e.tier ?? 'NUMBERED_PPV',
-    bouts: e.bouts.map((b) => ((b.slot as string) === 'UNDERCARD' ? { ...b, slot: 'MAIN_CARD' as BoutSlot } : b)),
+    bouts: e.bouts.map((b) => {
+      const slot = (b.slot as string) === 'UNDERCARD' ? ('MAIN_CARD' as BoutSlot) : b.slot;
+      return { ...b, slot, weightClass: isWeightClass(b.weightClass) ? b.weightClass : (fighters[b.fighterAId]?.weightClass ?? 'LIGHTWEIGHT') };
+    }),
+  };
+}
+
+/** v7: 체급·벨트·계체 실패 기록 */
+function upgradeFighterV7(f: Fighter, misses: Map<ID, number>): Fighter {
+  return {
+    ...f,
+    weightClass: isWeightClass(f.weightClass) ? f.weightClass : 'LIGHTWEIGHT',
+    titles: Array.isArray(f.titles) ? f.titles.filter(isWeightClass) : [],
+    weightCutMisses: typeof f.weightCutMisses === 'number' ? f.weightCutMisses : (misses.get(f.id) ?? 0),
   };
 }
 
@@ -37,10 +53,14 @@ function markLegacyHighlights<E extends GameState['upcomingEvents'][number]>(e: 
 
 export function migrateGameState(state: GameState, fromVersion: number): GameState {
   if (fromVersion >= SAVE_VERSION) return state;
+  // 지난 대회 계체 실패 기록 (v7 weightCutMisses)
+  const misses = new Map<ID, number>();
+  for (const e of [...(state.pastEvents ?? []), ...(state.upcomingEvents ?? [])])
+    for (const i of e.incidents ?? []) if (i.type === 'MISSED_WEIGHT') misses.set(i.fighterId, (misses.get(i.fighterId) ?? 0) + 1);
   const fighters = Object.fromEntries(
-    Object.entries(state.fighters).map(([id, f]) => [id, isLegacyStats((f as { stats: unknown }).stats) ? upgradeLegacyFighter(f) : f]),
+    Object.entries(state.fighters).map(([id, f]) => [id, upgradeFighterV7(isLegacyStats((f as { stats: unknown }).stats) ? upgradeLegacyFighter(f) : f, misses)]),
   );
-  return {
+  const next: GameState = {
     ...state,
     fighters,
     startDate: state.startDate ?? DEFAULT_START_DATE,
@@ -52,8 +72,15 @@ export function migrateGameState(state: GameState, fromVersion: number): GameSta
     programs: state.programs ?? [],
     promotion: { ...state.promotion, facilities: state.promotion.facilities ?? { training: 1, medical: 1, marketing: 1 } },
     settings: { ...state.settings, gameMode: state.settings?.gameMode ?? 'NORMAL', simulationSpeedMs: SPEED_V5[state.settings?.simulationSpeedMs] ?? state.settings?.simulationSpeedMs ?? 220 },
-    upcomingEvents: state.upcomingEvents.map(upgradeEvent).map(markLegacyHighlights),
-    pastEvents: state.pastEvents.map(upgradeEvent),
+    upcomingEvents: state.upcomingEvents.map((e) => upgradeEvent(e, fighters)).map(markLegacyHighlights),
+    pastEvents: state.pastEvents.map((e) => upgradeEvent(e, fighters)),
+    champions: state.champions ?? emptyDivisionRecord(() => null),
+    rankings: state.rankings ?? emptyDivisionRecord(() => []),
+    p4pRankings: state.p4pRankings ?? [],
+    titleReigns: state.titleReigns ?? emptyDivisionRecord(() => null),
     saveVersion: SAVE_VERSION,
   };
+  syncDivisions(next);
+  next.p4pRankings = computeP4P(next);
+  return next;
 }

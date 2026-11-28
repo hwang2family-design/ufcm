@@ -3,7 +3,7 @@
 import { NegotiationDialog } from './negotiation-dialog';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AlertTriangle, Briefcase, CalendarDays, ChevronRight, ClipboardList, Download, FlaskConical, HandMetal, Inbox, Newspaper, RotateCcw, Search, Settings, Sparkles, Swords, Tv, Upload, Users } from 'lucide-react';
-import type { GameMode } from '@/types/game';
+import type { GameMode, GameState } from '@/types/game';
 import { isSandbox } from '@/game/sandbox';
 import { ProgramsScreen } from './screens/programs-screen';
 import { RosterManagementScreen } from './screens/roster-management-screen';
@@ -21,6 +21,7 @@ import { FighterDialog } from './fighter-dialog';
 import { InboxScreen } from './screens/inbox-screen';
 import { RosterScreen } from './screens/roster-screen';
 import { BUILTIN_ROSTERS } from '@/data/roster';
+import { activeClasses, weightClassKo } from '@/game/weightClass';
 import { ScoutingScreen } from './screens/scouting-screen';
 import { EventScreen } from './screens/event-screen';
 import { FightNightScreen } from './screens/fight-night-screen';
@@ -113,7 +114,7 @@ function TopBar() {
         <div className="grid size-8 shrink-0 place-items-center rounded bg-primary text-sm font-black text-white">{p.shortName}</div>
         <div className="min-w-0 leading-tight">
           <div className="max-w-52 truncate text-sm font-bold" title={p.name}>{p.name}</div>
-          <div className="text-[11px] text-muted-foreground">라이트급 프로토타입</div>
+          <div className="text-[11px] text-muted-foreground">{divisionLine(game)}</div>
         </div>
       </div>
       <Stat label="오늘" value={`${weekToDateString(game.startDate, game.currentWeek)} · ${game.currentWeek}주차`} />
@@ -423,4 +424,10 @@ function Toasts() {
       ))}
     </div>
   );
+}
+
+/** 헤더 부제: 운영 체급 (예: "페더급 · 라이트급 · 웰터급") */
+function divisionLine(game: GameState): string {
+  const classes = activeClasses(game);
+  return classes.length > 1 ? classes.map(weightClassKo).join(' · ') : `${weightClassKo(classes[0] ?? 'LIGHTWEIGHT')} 프로토타입`;
 }

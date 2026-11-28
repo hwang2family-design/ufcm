@@ -50,7 +50,9 @@ export function autoBook(s: GameState, eventId: string): GameState {
     const pool = rankedList(t).filter((f) => isAvailable(t, ev, f.id, order) && (order === 0 || f.rank !== 0) && affordable(f.id) && eligibleForSlot(f, slotForOrder(order), tier, 1));
     if (pool.length < 2) break;
     const a = pool[0];
-    const b = pool.slice(1).find((x) => !rematchInfo(t.fightHistory, a.id, x.id, ev.week)?.penalty) ?? pool[1];
+    const same = pool.slice(1).filter((x) => x.weightClass === a.weightClass);
+    if (!same.length) continue;
+    const b = same.find((x) => !rematchInfo(t.fightHistory, a.id, x.id, ev.week)?.penalty) ?? same[0];
     try {
       t = setBout(t, eventId, order, a.id, b.id);
     } catch {

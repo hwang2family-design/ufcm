@@ -59,6 +59,9 @@ export const FINANCE_CONFIG = {
   /** 파이트 나이트 고정 중계권료: 평판 0 → $1,300,000, 평판 100 → $2,600,000 (11단계 경제 완화) */
   broadcastMin: 1_300_000,
   broadcastMax: 2_600_000,
+  /** 더블 챔피언 슈퍼파이트: 경기 Hype +20, PPV 판매량 ×1.25 */
+  superfightHype: 20,
+  superfightPpvMult: 1.25,
 } as const;
 
 /** 대회 등급별 경기 수: 메인 카드 5 + 프릴림 (PPV 5 / 파이트 나이트 3) */
@@ -101,7 +104,7 @@ export interface BoutHype {
 }
 
 /** 경기 하나의 기본 Hype (0~100) */
-export function calculateBoutHype(a: Fighter, b: Fighter, bout: Pick<Bout, 'isTitleFight'>): BoutHype {
+export function calculateBoutHype(a: Fighter, b: Fighter, bout: Pick<Bout, 'isTitleFight'> & { isSuperfight?: boolean }): BoutHype {
   const popAvg = (a.popularity + b.popularity) / 2;
   const popMax = Math.max(a.popularity, b.popularity);
   let matchup = popAvg * 0.4 + popMax * 0.1;
@@ -125,6 +128,8 @@ export function calculateBoutHype(a: Fighter, b: Fighter, bout: Pick<Bout, 'isTi
   if (a.popularity >= 80 && b.popularity >= 80) starPower += 5;
   // 고별전 (은퇴 재고 설득으로 약속한 마지막 경기)
   if (a.retirement?.farewellFight || b.retirement?.farewellFight) starPower += 6;
+  // 더블 챔피언 결정 슈퍼파이트
+  if (bout.isSuperfight) starPower += FINANCE_CONFIG.superfightHype;
 
   const total = clamp(matchup + rivalry + starPower, 0, 100);
   return { matchup, rivalry, starPower, total };
@@ -199,6 +204,9 @@ export function calculateSponsorship(promotion: Pick<Promotion, 'sponsors' | 'pr
   return Math.round(contracted + hype * FINANCE_CONFIG.localSponsorPerHype);
 }
 
+/** 취소되지 않은 슈퍼파이트가 있으면 PPV 판매량 +25% */
+const hasSuperfight = (bouts: Bout[]) => bouts.some((b) => b.isSuperfight && b.status !== 'CANCELLED');
+
 export function calculateRevenue(
   hype: number,
   promotion: Pick<Promotion, 'sponsors' | 'prestige' | 'facilities'>,
@@ -206,9 +214,11 @@ export function calculateRevenue(
   ppvPrice: Money,
   ticketPrice: Money,
   tier: EventTier = 'NUMBERED_PPV',
+  superfight = false,
 ): EventRevenue {
   // 파이트 나이트: PPV 대신 평판 비례 고정 중계권료
-  const ppvBuys = tier === 'FIGHT_NIGHT' ? 0 : estimatePpvBuys(hype, promotion.prestige, ppvPrice, promotion.facilities?.marketing ?? 1);
+  const ppvBuys =
+    tier === 'FIGHT_NIGHT' ? 0 : Math.round(estimatePpvBuys(hype, promotion.prestige, ppvPrice, promotion.facilities?.marketing ?? 1) * (superfight ? FINANCE_CONFIG.superfightPpvMult : 1));
   const ticketsSold = estimateTicketSales(venue, hype, promotion.prestige, ticketPrice);
   return {
     broadcast: tier === 'FIGHT_NIGHT' ? broadcastRevenue(promotion.prestige) : 0,
@@ -252,7 +262,7 @@ export function projectEventFinancials(
   const active = event.bouts.filter((b) => b.status !== 'CANCELLED');
 
   const fixed = (h: number) => {
-    const revenue = calculateRevenue(h, promotion, venue, event.ppvPrice, event.ticketPrice, event.tier);
+    const revenue = calculateRevenue(h, promotion, venue, event.ppvPrice, event.ticketPrice, event.tier, hasSuperfight(event.bouts));
     let fightPurses = 0;
     let winBonuses = 0;
     let ppvRoyalties = 0;
@@ -316,7 +326,7 @@ export function settleEvent(
 ): EventFinancials {
   const hype = event.hype.total;
   const tier = event.tier ?? 'NUMBERED_PPV';
-  const revenue = calculateRevenue(hype, promotion, venue, event.ppvPrice, event.ticketPrice, tier);
+  const revenue = calculateRevenue(hype, promotion, venue, event.ppvPrice, event.ticketPrice, tier, hasSuperfight(event.bouts));
   const payouts: FighterPayout[] = [];
   const notes: string[] = [];
 
@@ -589,13 +599,19 @@ export function updateRankings(
 ): { fighters: Record<ID, Fighter>; changes: RankingChange[] } {
   const next: Record<ID, Fighter> = { ...fighters };
   const changes: RankingChange[] = [];
-  const weightClasses = new Set(bouts.map((b) => fighters[b.fighterAId]?.weightClass).filter(Boolean));
+  // 슈퍼파이트는 게임 규칙(weightClass.ts applySuperfightResult)에서 따로 반영
+  const boutClass = (b: Bout) => b.weightClass ?? fighters[b.fighterAId]?.weightClass;
+  const weightClasses = new Set(bouts.filter((b) => !b.isSuperfight).map(boutClass).filter(Boolean));
 
   for (const wc of weightClasses) {
     const signed = Object.values(fighters).filter(
       (f) => f.weightClass === wc && f.status !== 'FREE_AGENT' && f.status !== 'RETIRED',
     );
-    let champion: ID | null = signed.find((f) => f.rank === 0)?.id ?? null;
+    // 챔피언: 이 체급 rank 0, 없으면 다른 체급에서 이 벨트를 가진 더블 챔피언
+    let champion: ID | null =
+      signed.find((f) => f.rank === 0)?.id ??
+      Object.values(fighters).find((f) => f.weightClass !== wc && f.status !== 'FREE_AGENT' && f.status !== 'RETIRED' && (f.titles ?? []).includes(wc))?.id ??
+      null;
     const list: ID[] = signed
       .filter((f) => f.rank !== null && f.rank > 0)
       .sort((x, y) => (x.rank ?? 99) - (y.rank ?? 99))
@@ -615,7 +631,7 @@ export function updateRankings(
 
     // 언더카드부터 순서대로 반영
     const ordered = bouts
-      .filter((b) => b.result && b.status !== 'CANCELLED' && fighters[b.fighterAId]?.weightClass === wc)
+      .filter((b) => b.result && b.status !== 'CANCELLED' && !b.isSuperfight && boutClass(b) === wc)
       .sort((x, y) => y.order - x.order);
 
     for (const bout of ordered) {
@@ -633,7 +649,8 @@ export function updateRankings(
         if (champion === l) {
           champion = w;
           remove(w);
-          list.unshift(l);
+          // 다른 체급에서 온 더블 챔피언이 지면 이 체급 랭킹에는 들어오지 않음
+          if (fighters[l]?.weightClass === wc) list.unshift(l);
           reasons.set(w, 'TITLE_WON');
           reasons.set(l, 'TITLE_LOST');
         } else {

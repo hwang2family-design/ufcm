@@ -8,6 +8,7 @@ import { calculateBoutHype, calculateEventHype, TIER_CARD } from '../engine/fina
 import { restLabel } from '../engine/readiness';
 import { rematchInfo } from '../engine/matchHistory';
 import { addLedger, clone, newId, pushInbox, usd } from './core';
+import { pairingClass } from './weightClass';
 import { HIERARCHY_CONFIG, prelimComplainers } from './cardHierarchy';
 
 export const MIN_WEEKS_AHEAD = 2;
@@ -131,11 +132,14 @@ export function setBout(state: GameState, eventId: ID, order: number, fighterAId
     // 드림 매치: 회복·캠프 기간은 무시 (다른 경기 중복 배정만 막음)
     if (why && !(opts.dreamMatch && !why.includes('배정') && !why.includes('출전 예정'))) throw new Error(`${s.fighters[id]?.nameKo ?? id} 선수는 출전할 수 없습니다: ${why}`);
   }
-  const champion = [fighterAId, fighterBId].some((id) => s.fighters[id].rank === 0);
   const slot = slotForOrder(order);
+  const pairing = pairingClass(s, s.fighters[fighterAId], s.fighters[fighterBId], { dreamMatch: opts.dreamMatch });
+  if ('error' in pairing) throw new Error(pairing.error);
+  const champion = [fighterAId, fighterBId].some((id) => (s.fighters[id].titles ?? []).length > 0 || s.fighters[id].rank === 0);
   if (champion && slot !== 'MAIN_EVENT' && !opts.dreamMatch) throw new Error('챔피언은 메인 이벤트(타이틀전)에만 배정할 수 있습니다');
+  if (pairing.superfight && slot !== 'MAIN_EVENT') throw new Error('슈퍼파이트는 메인 이벤트로만 잡을 수 있습니다');
   const prev = event.bouts.find((b) => b.order === order);
-  const isTitleFight = champion && slot === 'MAIN_EVENT';
+  const isTitleFight = pairing.title && slot === 'MAIN_EVENT';
   const bout: Bout = {
     id: newId(s, 'bout'),
     slot,
@@ -148,6 +152,8 @@ export function setBout(state: GameState, eventId: ID, order: number, fighterAId
     baseHype: 0,
     ...(opts.requestBonus ? { requestBonus: opts.requestBonus } : {}),
     ...(opts.dreamMatch ? { dreamMatch: true } : {}),
+    weightClass: pairing.weightClass,
+    ...(pairing.superfight && isTitleFight ? { isSuperfight: true } : {}),
     status: 'SCHEDULED',
   };
   event.bouts = event.bouts.filter((b) => b.order !== order).concat(bout).sort((a, b) => a.order - b.order);
@@ -201,7 +207,13 @@ export function validateEvent(s: GameState, event: FightEvent): string[] {
       if (why && !(b.dreamMatch && !why.includes('배정') && !why.includes('출전 예정'))) errors.push(`${s.fighters[id]?.nameKo ?? id}: ${why}`);
     }
   }
-  const champInUndercard = event.bouts.some((b) => !b.dreamMatch && b.slot !== 'MAIN_EVENT' && [b.fighterAId, b.fighterBId].some((id) => s.fighters[id]?.rank === 0));
+  const champInUndercard = event.bouts.some((b) => !b.dreamMatch && b.slot !== 'MAIN_EVENT' && [b.fighterAId, b.fighterBId].some((id) => s.fighters[id]?.rank === 0 || (s.fighters[id]?.titles ?? []).length > 0));
+  for (const b of event.bouts) {
+    if (b.dreamMatch || b.status === 'CANCELLED') continue;
+    const fa = s.fighters[b.fighterAId];
+    const fb = s.fighters[b.fighterBId];
+    if (fa && fb && fa.weightClass !== fb.weightClass && 'error' in pairingClass(s, fa, fb)) errors.push(`${fa.nameKo} vs ${fb.nameKo}: 체급이 다릅니다`);
+  }
   if (champInUndercard) errors.push('챔피언은 메인 이벤트(타이틀전)에만 배정할 수 있습니다');
   return errors;
 }

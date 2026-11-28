@@ -94,6 +94,7 @@ export function pairSlotIssue(a: Fighter, b: Fighter, slot: BoutSlot, tier: Even
   switch (slot) {
     case 'MAIN_EVENT': {
       if (!ppv) return null;
+      if (a.rank === 0 && b.rank === 0) return null; // 챔피언 대 챔피언 슈퍼파이트
       if (title) {
         const ch = a.rank === 0 ? b : a;
         return ranked(ch, 1, C.titleChallengerMaxRank) || isSuperstar(ch) ? null : `타이틀 도전자는 랭킹 1~${C.titleChallengerMaxRank}위 또는 슈퍼스타`;

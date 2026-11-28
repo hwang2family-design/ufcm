@@ -3,7 +3,8 @@
  * 계약 경기를 모두 치른 소속 선수는 바로 방출되지 않고 NEGOTIATING 상태가 되며,
  * 에이전트가 받은편지함으로 인상된 조건을 요구합니다. (수락 / 15% 삭감 절충안 / 포기)
  */
-import type { Fighter, FighterContract, GameState, InboxChoice } from '../types/game';
+import type { Fighter, FighterContract, GameState, InboxChoice, WeightClass } from '../types/game';
+import { titleHeldFromOtherClass } from './weightClass';
 import { clamp } from '../engine/rng';
 import { overallRating } from '../engine/stats';
 import { pushInbox, rankLabel, signedFighters, usd, weekRng } from './core';
@@ -126,10 +127,11 @@ export function startPendingNegotiations(s: GameState) {
 }
 
 /** 챔피언 공석이면 1위를 챔피언으로, 나머지 랭킹을 1~15로 다시 채움 */
-export function refillRankings(s: GameState, weightClass: string) {
+export function refillRankings(s: GameState, weightClass: WeightClass | string) {
   const pool = signedFighters(s).filter((x) => x.weightClass === weightClass);
   const ranked = pool.filter((x) => x.rank !== null).sort((x, y) => x.rank! - y.rank!);
-  if (!ranked.some((x) => x.rank === 0) && ranked.length) ranked[0].rank = 0;
+  // 더블 챔피언이 다른 체급에서 이 벨트를 갖고 있으면 1위를 자동 승격하지 않음
+  if (!ranked.some((x) => x.rank === 0) && ranked.length && !titleHeldFromOtherClass(s, weightClass as WeightClass)) ranked[0].rank = 0;
   const contenders = ranked.filter((x) => x.rank !== 0);
   // 빈자리는 랭킹 밖 소속 선수 중 실력·인기 순으로 채움
   const unranked = pool.filter((x) => x.rank === null).sort((x, y) => overallRating(y.stats) * 5 + y.popularity / 10 - (overallRating(x.stats) * 5 + x.popularity / 10));

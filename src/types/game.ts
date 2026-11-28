@@ -26,15 +26,8 @@ export type Rating = number;
 // 1. 파이터 & 로스터
 // ─────────────────────────────────────────────────────────────
 
-export type WeightClass =
-  | 'FLYWEIGHT'
-  | 'BANTAMWEIGHT'
-  | 'FEATHERWEIGHT'
-  | 'LIGHTWEIGHT'
-  | 'WELTERWEIGHT'
-  | 'MIDDLEWEIGHT'
-  | 'LIGHT_HEAVYWEIGHT'
-  | 'HEAVYWEIGHT';
+/** 운영 체급: 페더급(145 lb) · 라이트급(155 lb) · 웰터급(170 lb). 헬퍼는 src/game/weightClass.ts */
+export type WeightClass = 'FEATHERWEIGHT' | 'LIGHTWEIGHT' | 'WELTERWEIGHT';
 
 export type FightingStyle = 'STRIKER' | 'WRESTLER' | 'BJJ_SPECIALIST' | 'ALL_ROUNDER';
 
@@ -284,6 +277,12 @@ export interface Fighter {
   edited?: boolean;
   /** 등용문 프로그램 출신 (DWCS · Road to UFC · TUF) */
   programOrigin?: ProgramKind;
+  /** 현재 보유 중인 챔피언 벨트 (더블 챔피언이면 2개). 주 체급 벨트는 rank 0과 항상 일치 */
+  titles: WeightClass[];
+  /** 잡힌 경기를 마친 뒤 옮길 체급 (계체 실패 월장 결정) */
+  pendingWeightClass?: WeightClass;
+  /** 누적 계체 실패 횟수 (2회 이상이면 상위 체급 월장 권고) */
+  weightCutMisses: number;
 }
 
 /** 은퇴 의사 표명 / 설득 결과 */
@@ -307,6 +306,8 @@ export interface RosterFile {
   author?: string;
   organization: OrganizationInfo;
   weightClass: WeightClass;
+  /** 여러 체급 로스터면 포함된 체급 목록 (없으면 weightClass 하나) */
+  weightClasses?: WeightClass[];
   fighters: Fighter[];
   /** 외부 이미지 리소스 베이스 경로 (모드용) */
   imageBasePath?: string;
@@ -349,6 +350,10 @@ export interface Bout {
   rematchPenalty?: number;
   /** 샌드박스 [드림 매치 강제 성사]: 랭킹·계약·회복 기간을 무시하고 잡은 경기 */
   dreamMatch?: boolean;
+  /** 이 경기가 치러지는 체급 (슈퍼파이트·드림 매치는 무거운 쪽 체급) */
+  weightClass: WeightClass;
+  /** 인접 체급 챔피언끼리의 더블 챔피언 결정 슈퍼파이트 (Hype +20, PPV +25%) */
+  isSuperfight?: boolean;
   briefing?: MatchmakerBriefing;
   result?: FightResult;
   /** 경기 중계 & SNS 반응 (AI 또는 템플릿) */
@@ -801,7 +806,9 @@ export type InboxEffect =
   | { type: 'RENEW_STAFF'; staffId: ID; weeklySalary: Money; contractWeeks: number }
   | { type: 'RELEASE_STAFF'; staffId: ID }
   /** 은퇴 의사 표명에 대한 프로모터 결정 */
-  | { type: 'RETIREMENT_DECISION'; fighterId: ID; action: RetirementAction };
+  | { type: 'RETIREMENT_DECISION'; fighterId: ID; action: RetirementAction }
+  /** 체급 이동: ORDER = 즉시 이동, ADVISE = 선수 판단(확률), KEEP = 현 체급 유지 경고 */
+  | { type: 'WEIGHT_CLASS_CHANGE'; fighterId: ID; to: WeightClass; mode: 'ORDER' | 'ADVISE' | 'KEEP' };
 
 export type RetirementAction = 'APPROVE' | 'FAREWELL' | 'RAISE';
 
@@ -910,6 +917,10 @@ export interface CommentaryRequest {
   fighterB: FighterPersona;
   rounds: 3 | 5;
   isTitleFight: boolean;
+  /** 경기 체급 (없으면 라이트급) */
+  weightClass?: WeightClass;
+  /** 챔피언 대 챔피언 슈퍼파이트 */
+  isSuperfight?: boolean;
   keyMoments: KeyMoment[];
   /** 승자가 옥타곤 인터뷰에서 지목할 수 있는 선수 (라이벌·상위 랭커) */
   calloutCandidates?: FighterPersona[];
@@ -1017,6 +1028,24 @@ export interface GameState {
   awards: AwardYear[];
   /** 등용문 프로그램 시즌 기록 (DWCS · Road to UFC · TUF) */
   programs?: ProgramSeason[];
+  /** 체급별 현 챔피언 (공석이면 null). 더블 챔피언은 두 체급에 같은 ID */
+  champions: Record<WeightClass, ID | null>;
+  /** 체급별 랭킹 1~15위 ID (챔피언 제외) */
+  rankings: Record<WeightClass, ID[]>;
+  /** 3개 체급 통합 파운드 포 파운드 Top 15 */
+  p4pRankings: ID[];
+  /** 체급별 현 챔피언 재위 기록 (방어 횟수·마지막 타이틀전 주차) */
+  titleReigns: Record<WeightClass, TitleReign | null>;
+}
+
+export interface TitleReign {
+  championId: ID;
+  sinceWeek: Week;
+  defenses: number;
+  /** 이 체급 벨트를 걸고 싸운 마지막 주차 (벨트 반납 압박 계산) */
+  lastTitleFightWeek: Week;
+  /** 반납 압박 기사를 마지막으로 낸 주차 */
+  pressureNewsWeek?: Week;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -1065,6 +1094,8 @@ export interface ProgramSeason {
   offers: ProgramOffer[];
   /** RTU·TUF 우승자 */
   winnerId?: ID;
+  /** RTU·TUF 시즌 체급 (참가자 전원 같은 체급, 없으면 라이트급). DWCS는 경기마다 같은 체급끼리 */
+  weightClass?: WeightClass;
   /** TUF 코치 두 명 (라이벌 관계 톱 랭커) */
   coachIds?: [ID, ID];
   /** TUF 참가자 → 코치 */

@@ -17,7 +17,9 @@ import type { Fighter, StatKey, TrainingFocus } from '@/types/game';
 import { overallRating } from '@/engine/stats';
 import { getNextAvailableWeek, REST_CONFIG, weeksIdle } from '@/engine/readiness';
 import { weekLabel, weekToDateString } from '@/game/calendar';
-import { HiddenStatList, OriginBadge, PersonalityBadge, RankChip, Stat20, StatGrid, StyleBadge, TraitBadges } from './fighter-bits';
+import { HiddenStatList, OriginBadge, PersonalityBadge, RankChip, Stat20, StatGrid, StyleBadge, TraitBadges, WeightClassBadge } from './fighter-bits';
+import { adjacentClass, superfightEligible, WEIGHT_CLASS_CONFIG, weightClassKo, weightClassLabel } from '@/game/weightClass';
+import type { GameState, WeightClass } from '@/types/game';
 
 export function FighterDialog() {
   const id = useGameStore((s) => s.selectedFighterId);
@@ -40,6 +42,10 @@ export function FighterDialog() {
                 <span>{f.name}</span>·<span>{f.nationality}</span>·<span>{f.age}세</span>·<span>{f.physical.heightCm}cm / 리치 {f.physical.reachCm}cm</span>
               </DialogDescription>
               <div className="mt-2 flex flex-wrap gap-1.5">
+                <WeightClassBadge f={f} />
+                {(f.weightCutMisses ?? 0) > 0 && <Badge variant={f.weightCutMisses >= WEIGHT_CLASS_CONFIG.forcedMoveMisses ? 'destructive' : 'warning'}>계체 실패 {f.weightCutMisses}회</Badge>}
+                {f.pendingWeightClass && <Badge variant="info">다음 경기 후 {weightClassKo(f.pendingWeightClass)} 이동 예정</Badge>}
+                {f.rank === 0 && f.status !== 'FREE_AGENT' && superfightEligible(game, f) && <Badge className="bg-fuchsia-500/20 text-fuchsia-300">슈퍼파이트 자격</Badge>}
                 <StyleBadge style={f.style} />
                 <PersonalityBadge p={f.personality} />
                 <OriginBadge origin={f.origin} />
@@ -76,6 +82,8 @@ export function FighterDialog() {
           </div>
 
           {f.status !== 'FREE_AGENT' && f.status !== 'RETIRED' && <TrainingCamp f={f} />}
+
+          {f.status !== 'RETIRED' && <WeightClassMove game={game} f={f} />}
 
           <div className="mt-4 rounded-lg border bg-background/30 p-3">
             <h4 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase text-muted-foreground">
@@ -229,6 +237,44 @@ function TrainingCamp({ f }: { f: Fighter }) {
           <li key={n}>• {n}</li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** 체급 이동 (인접 체급만, 대회에 잡힌 선수 불가) */
+function WeightClassMove({ game, f }: { game: GameState; f: Fighter }) {
+  const change = useGameStore((s) => s.changeWeightClass);
+  const [confirm, setConfirm] = useState<WeightClass | null>(null);
+  const classes = new Set(Object.values(game.fighters).map((x) => x.weightClass));
+  const targets = (['DOWN', 'UP'] as const).map((d) => ({ d, wc: adjacentClass(f.weightClass, d) })).filter((x): x is { d: 'DOWN' | 'UP'; wc: WeightClass } => !!x.wc && classes.has(x.wc));
+  if (!targets.length) return null;
+  const booked = game.upcomingEvents.some((e) => e.bouts.some((b) => b.status !== 'CANCELLED' && (b.fighterAId === f.id || b.fighterBId === f.id)));
+  return (
+    <div className="mt-4 rounded-lg border bg-background/30 p-3 text-xs">
+      <h4 className="mb-2 font-semibold uppercase text-muted-foreground">체급 이동</h4>
+      <p className="mb-2 leading-relaxed text-muted-foreground">
+        인접 체급으로만 옮길 수 있습니다. 월장하면 계체 실패 기록이 초기화되고 맷집·체력 +1. 랭킹은 기존 위상에 따라 새 체급 #8~#15 또는 랭킹 밖으로 재배치됩니다.
+        {f.rank === 0 && ` 챔피언이 옮기면 ${weightClassKo(f.weightClass)} 벨트는 공석이 됩니다.`}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        {targets.map(({ d, wc }) =>
+          confirm === wc ? (
+            <span key={wc} className="flex items-center gap-1">
+              <Button size="sm" variant="destructive" onClick={() => (change(f.id, wc), setConfirm(null))}>
+                {weightClassLabel(wc)}으로 이동 확정
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setConfirm(null)}>
+                취소
+              </Button>
+            </span>
+          ) : (
+            <Button key={wc} size="sm" variant="outline" disabled={booked} onClick={() => setConfirm(wc)}>
+              {d === 'UP' ? '▲ 월장' : '▼ 체급 하향'}: {weightClassLabel(wc)}
+            </Button>
+          ),
+        )}
+        {booked && <span className="text-warning">대회에 잡힌 경기를 마친 뒤 옮길 수 있습니다</span>}
+      </div>
     </div>
   );
 }

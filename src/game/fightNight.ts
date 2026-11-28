@@ -18,7 +18,17 @@ import { postFightRetirements } from './retirement';
 import { isSandbox, sandboxTopUp } from './sandbox';
 import { attachProgramBouts, settleProgramBouts } from './programs';
 import { pushNews } from './news';
-import type { ViewMode } from '../types/game';
+import type { ViewMode, WeightClass } from '../types/game';
+import { applyPendingWeightClassMoves, applySuperfightResult, championOf, computeP4P, fighterForBout, syncDivisions, touchReign, WEIGHT_CLASSES, weightClassKo } from './weightClass';
+
+/** 경기 체급에 맞춘 선수 (윗 체급에서 뛰는 선수는 체격 열세 보정) */
+function boutFighters(fighters: Record<ID, Fighter>, bouts: Bout[]): Record<ID, Fighter> {
+  const out = { ...fighters };
+  for (const b of bouts) {
+    for (const id of [b.fighterAId, b.fighterBId]) if (out[id]) out[id] = fighterForBout(fighters[id], b.weightClass);
+  }
+  return out;
+}
 
 /**
  * 대회 시작: 전 경기 시뮬레이션.
@@ -46,7 +56,7 @@ export function startFightNight(state: GameState, eventId: ID, opts: { withTempl
   }
   recalcEvent(s, e);
 
-  const sim = simulateEvent(e, s.fighters, deriveSeed(s.rngSeed, `event:${e.id}`), { keepTurnLogs: true });
+  const sim = simulateEvent(e, boutFighters(s.fighters, e.bouts), deriveSeed(s.rngSeed, `event:${e.id}`), { keepTurnLogs: true });
   // 한 대회 안에서 같은 해설 문장이 반복되지 않도록 문장 장부를 공유
   const book = new Phrasebook();
   e.bouts = sim.bouts.map((b) => (b.result && withTemplate ? { ...b, commentary: templateCommentary(b, b.result, s.fighters, book, s.fightHistory) } : b));
@@ -113,7 +123,7 @@ export function declareFinishBonus(state: GameState, eventId: ID, boutId: ID, fr
   const eventSeed = deriveSeed(s.rngSeed, `event:${e.id}`);
   const covered: ID[] = [];
   const resim = (b: (typeof e.bouts)[number], from: number) => {
-    const r = simulateFight(b, s.fighters[b.fighterAId], s.fighters[b.fighterBId], { seed: boutSeed(eventSeed, e.id, b.id), keepTurnLogs: true, finishBonusFromRound: from });
+    const r = simulateFight(b, fighterForBout(s.fighters[b.fighterAId], b.weightClass), fighterForBout(s.fighters[b.fighterBId], b.weightClass), { seed: boutSeed(eventSeed, e.id, b.id), keepTurnLogs: true, finishBonusFromRound: from });
     b.result = r;
     delete b.commentary;
     covered.push(b.id);
@@ -160,6 +170,20 @@ export function finalizeFightNight(state: GameState, eventId: ID): GameState {
   const s = clone(state);
   s.fighters = done.fighters;
   s.promotion = done.promotion;
+
+  // 체급별 벨트: 슈퍼파이트 결과 반영 → 챔피언·랭킹 동기화 → 타이틀전 방어 기록
+  const champsBefore = Object.fromEntries(WEIGHT_CLASSES.map((wc) => [wc, championOf(state, wc)?.id ?? null])) as Record<WeightClass, ID | null>;
+  for (const b of done.event.bouts) {
+    if (b.isSuperfight && b.result && b.status !== 'CANCELLED') applySuperfightResult(s, b.result.winnerId, b.fighterAId, b.fighterBId, state.currentWeek);
+  }
+  syncDivisions(s);
+  for (const b of done.event.bouts) {
+    if (!b.isTitleFight || b.isSuperfight || !b.result || b.status === 'CANCELLED') continue;
+    const wc = b.weightClass ?? state.fighters[b.fighterAId].weightClass;
+    touchReign(s, wc, state.currentWeek, champsBefore[wc] !== null && champsBefore[wc] === s.champions[wc]);
+  }
+  s.p4pRankings = computeP4P(s);
+
   // 어워드용: 종료 시각과 이변 지수 (경기 전 상태 기준)
   for (const h of done.history) {
     const r = done.event.bouts.find((b) => b.id === h.boutId)?.result;
@@ -244,9 +268,18 @@ export function finalizeFightNight(state: GameState, eventId: ID): GameState {
     });
   }
 
-  const titleChange = done.rankingChanges.find((c) => c.reason === 'TITLE_WON');
-  if (titleChange) {
-    pushInbox(s, { category: 'MEDIA', sender: '홍보팀', priority: 'URGENT', title: `새 챔피언 탄생: ${s.fighters[titleChange.fighterId].nameKo}`, body: '라이트급 왕좌의 주인이 바뀌었습니다!', relatedFighterIds: [titleChange.fighterId] });
+  for (const wc of WEIGHT_CLASSES) {
+    const now = s.champions[wc];
+    if (!now || now === champsBefore[wc]) continue;
+    const prev = champsBefore[wc] ? s.fighters[champsBefore[wc]!] : null;
+    pushInbox(s, {
+      category: 'MEDIA',
+      sender: '홍보팀',
+      priority: 'URGENT',
+      title: `새 ${weightClassKo(wc)} 챔피언 탄생: ${s.fighters[now].nameKo}`,
+      body: `${weightClassKo(wc)} 왕좌의 주인이 바뀌었습니다!${prev ? ` (전 챔피언 ${prev.nameKo})` : ''}${(s.fighters[now].titles ?? []).length > 1 ? ' 두 체급 벨트를 동시에 보유한 더블 챔피언입니다.' : ''}`,
+      relatedFighterIds: [now],
+    });
   }
 
   for (const b of finished.bouts) {
@@ -281,6 +314,11 @@ export function finalizeFightNight(state: GameState, eventId: ID): GameState {
 
   // 계약 경기를 모두 치른 선수는 즉시 재계약 협상 (NEGOTIATING)
   startPendingNegotiations(s);
+
+  // 계체 실패로 월장이 결정된 선수: 경기를 마쳤으니 체급 이동
+  applyPendingWeightClassMoves(s);
+  syncDivisions(s);
+  s.p4pRankings = computeP4P(s);
 
   sandboxTopUp(s);
   if (s.promotion.funds < 0 && !isSandbox(s)) s.gameOver = 'BANKRUPT';

@@ -5,6 +5,8 @@
 import type { CommentaryRequest, FighterPersona, KeyMoment, MediaDayRequest, MediaStance } from '../types/game';
 import { fmtTime } from '../engine/matchSimulator';
 
+const DIV_KO: Record<string, string> = { FEATHERWEIGHT: '페더급', LIGHTWEIGHT: '라이트급', WELTERWEIGHT: '웰터급' };
+
 const PERSONALITY_KO = {
   TRASH_TALKER: '독설가 (상대를 깎아내리는 도발, 자기 과시)',
   VILLAIN: '악역 (관중 야유를 즐김, 위협적이고 거만함)',
@@ -121,7 +123,7 @@ CO|대상 선수 ID|콜아웃 대사
 4. 승자 성격이 신사(GENTLEMAN)가 아니고 콜아웃 후보가 있으면 마지막에 CO 한 줄 (후보 ID 중 하나만). 없으면 생략.`;
 
   const user = `경기 정보
-[${req.isTitleFight ? '라이트급 타이틀전 · ' : ''}${req.rounds}라운드]
+[${req.isSuperfight ? '챔피언 대 챔피언 슈퍼파이트 · ' : req.isTitleFight ? `${DIV_KO[req.weightClass ?? 'LIGHTWEIGHT']} 타이틀전 · ` : ''}${req.rounds}라운드]
 ${persona(req.fighterA)}
 ${persona(req.fighterB)}
 

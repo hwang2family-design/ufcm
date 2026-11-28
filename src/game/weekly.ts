@@ -22,6 +22,7 @@ import { bookedElsewhere } from './eventPlanner';
 import { REST_CONFIG, weeksIdle } from '../engine/readiness';
 import { pickCalloutTarget } from '../engine/matchHistory';
 import { weekLabelShort } from './calendar';
+import { applyPendingWeightClassMoves, computeP4P, recordWeightMiss, relinquishPressure, syncDivisions } from './weightClass';
 
 /** 훈련 캠프 리포트 주기 (주) */
 export const TRAINING_REPORT_WEEKS = 4;
@@ -114,6 +115,12 @@ export function advanceWeek(state: GameState): GameState {
   // 6. 기한 지난 결정
   expireInbox(s);
 
+  // 6-1. 체급: 예약된 체급 이동 → 챔피언·랭킹 동기화 → P4P (주간) → 더블 챔피언 벨트 반납 압박
+  applyPendingWeightClassMoves(s);
+  syncDivisions(s);
+  s.p4pRankings = computeP4P(s);
+  relinquishPressure(s);
+
   // 7. 게임 오버 (샌드박스: 자금 자동 보충, 파산 없음)
   sandboxTopUp(s);
   if (s.promotion.funds < 0 && !isSandbox(s)) {
@@ -154,6 +161,7 @@ function rollIncidents(s: GameState, ev: FightEvent) {
         hypePenalty: 0,
       };
       ev.incidents.push(incident);
+      if (type === 'MISSED_WEIGHT') recordWeightMiss(s, fid); // 누적 2회+ → 월장 명령/권고 선택지
 
       if (type === 'INJURY') {
         f.status = 'INJURED';

@@ -6,6 +6,7 @@ import { DEFAULT_START_DATE } from './calendar';
 import { createRng, deriveSeed } from '../engine/rng';
 import { generateProspect } from './contenders';
 import { initialStaff } from './staff';
+import { computeP4P, emptyDivisionRecord, syncDivisions } from './weightClass';
 
 /** 풀 카드 운영에 필요한 최소 소속 선수 수 (모자라면 육성 선수 생성) */
 export const MIN_SIGNED_FIGHTERS = 40;
@@ -71,6 +72,10 @@ export function createNewGame(seed: number = Date.now() % 2147483647, roster: Ro
     news: [],
     awards: [],
     programs: [],
+    champions: emptyDivisionRecord(() => null),
+    rankings: emptyDivisionRecord(() => []),
+    p4pRankings: [],
+    titleReigns: emptyDivisionRecord(() => null),
   };
 
   // 8~10경기 풀 카드를 돌릴 수 있도록, 소속 선수가 적은 로스터(가상 20명 등)는 육성 선수로 채움
@@ -83,6 +88,10 @@ export function createNewGame(seed: number = Date.now() % 2147483647, roster: Ro
     p.bio = `${s.promotion.shortName} 육성 선수. ${p.bio.split('. ').slice(1).join('. ')}`;
     s.fighters[p.id] = p;
   }
+
+  // 체급별 챔피언·랭킹·P4P 초기화
+  syncDivisions(s);
+  s.p4pRankings = computeP4P(s);
 
   pushInbox(s, {
     category: 'SYSTEM',

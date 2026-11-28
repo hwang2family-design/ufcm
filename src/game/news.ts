@@ -53,14 +53,14 @@ const COMMENTS: Record<NewsCategory, string[]> = {
     '{W} 저 기세면 타이틀까지 금방이다',
     '저지 채점 이해 안 되는 사람 나만 있냐',
   ],
-  TITLE: ['새 시대 개막! {W} 챔피언 축하합니다', '{L} 재대결 각이다. 이대로 못 끝내지', '벨트가 주인 찾아갔다', '{W} 방어전 상대 누가 될지 벌써 궁금함', '라이트급 역대급 시대 열렸다'],
+  TITLE: ['새 시대 개막! {W} 챔피언 축하합니다', '{L} 재대결 각이다. 이대로 못 끝내지', '벨트가 주인 찾아갔다', '{W} 방어전 상대 누가 될지 벌써 궁금함', '이 체급 역대급 시대 열렸다'],
   CALLOUT: ['{A} vs {B} 이거 성사되면 PPV 무조건 산다', '{A} 입만 살았다에 한 표', '대표님 이거 안 잡으면 직무유기임', '{B} 반응 기다리는 중 ㅋㅋ', '이 매치 성사되면 메인 이벤트급이지'],
   SIGNING: ['{F} 영입 실화냐 ㄷㄷ', '{F} 데뷔전 상대 누구일지 벌써 기대됨', '돈 많이 썼네. 이제 흥행으로 뽑아내야 함', '{F} 그라운드 가면 어떻게 될지 궁금함', '단체가 진심이구나'],
   INJURY: ['{F} 빠른 쾌유를 빕니다', '대회 카드 또 바뀌네… 매치메이커 고생한다', '대체 선수 누구 나오냐', '부상 너무 잦은 거 아님?'],
   WEIGHT_MISS: ['{F} 프로 맞냐 계체를 놓치다니', '상대 선수만 불쌍하다', '감량 관리 좀 하자…', '캐치웨이트라도 경기는 했으면'],
   AWARDS: ['{F} 올해의 파이터 인정합니다', '올해의 명경기는 진짜 두 번 봐도 소름', '내년엔 누가 받을지 벌써 기대됨', '수상자 전원 납득 가능'],
   BUSINESS: ['단체 커지는 거 보기 좋다', '티켓값만 좀 내려주세요', '이 정도면 메이저 단체 다 됐다'],
-  RETIREMENT: ['{F} 그동안 고마웠습니다. 레전드', '{F} 하이라이트 모음 다시 보러 간다', '은퇴는 번복하라고 있는 거 아님?', '박수 칠 때 떠나는 게 멋있다', '{F} 없는 라이트급 상상이 안 됨'],
+  RETIREMENT: ['{F} 그동안 고마웠습니다. 레전드', '{F} 하이라이트 모음 다시 보러 간다', '은퇴는 번복하라고 있는 거 아님?', '박수 칠 때 떠나는 게 멋있다', '{F} 없는 옥타곤 상상이 안 됨'],
   PROGRAM: ['{A} 저 친구 물건이다', '{B} 팀 분위기 살벌하네 ㅋㅋ', '이번 시즌 역대급 재미', '계약 따낸 선수들 데뷔전 기대된다', '코치 맞대결 빨리 보고 싶다', '등용문 출신이 챔피언 먹는 날이 온다'],
   BONUS: ['{F} 보너스 받을 자격 충분', '오늘 밤 명경기 인정', '대표님 지갑 여는 거 보기 좋다', '{F} 오늘 미쳤다 ㄷㄷ'],
 };
@@ -154,17 +154,19 @@ export function newsAfterEvent(s: GameState, ev: FightEvent, before: Record<ID, 
   });
 
   // 타이틀 교체 / 방어
-  const title = done.find((b) => b.isTitleFight && b.result!.winnerId);
-  if (title) {
+  // 슈퍼파이트는 weightClass.ts applySuperfightResult가 따로 기사화
+  for (const title of done.filter((b) => b.isTitleFight && !b.isSuperfight && b.result!.winnerId)) {
     const winner = title.result!.winnerId!;
     const loser = title.result!.loserId!;
-    const changed = before[winner]?.rank !== 0;
+    const div = title.weightClass ?? before[winner]?.weightClass ?? 'LIGHTWEIGHT';
+    const divKo = ({ FEATHERWEIGHT: '페더급', LIGHTWEIGHT: '라이트급', WELTERWEIGHT: '웰터급' } as const)[div];
+    const changed = !((before[winner]?.titles ?? []).includes(div) || (before[winner]?.rank === 0 && before[winner]?.weightClass === div));
     pushNews(s, {
       category: 'TITLE',
       headline: changed ? `[새 챔피언] ${josa(name(winner), '이/가')} 벨트를 빼앗았다… ${name(loser)} 왕좌에서 내려와` : `${name(winner)}, 타이틀 방어 성공… ${josa(name(loser), '을/를')} ${methodKo(title)}로 제압`,
       body: changed
-        ? `${ev.name}에서 ${josa(name(winner), '이/가')} 챔피언 ${josa(name(loser), '을/를')} ${methodKo(title)}로 꺾고 라이트급 정상에 올랐다. 전적은 ${recordText(s.fighters[winner])}. 업계는 벌써 즉시 재대결 여부에 주목하고 있다.`
-        : `챔피언 ${josa(name(winner), '이/가')} ${ev.name} 메인 이벤트에서 도전자 ${josa(name(loser), '을/를')} 상대로 벨트를 지켰다. 다음 도전자 후보로는 랭킹 상위권이 거론된다.`,
+        ? `${ev.name}에서 ${josa(name(winner), '이/가')} 챔피언 ${josa(name(loser), '을/를')} ${methodKo(title)}로 꺾고 ${divKo} 정상에 올랐다. 전적은 ${recordText(s.fighters[winner])}. 업계는 벌써 즉시 재대결 여부에 주목하고 있다.`
+        : `${divKo} 챔피언 ${josa(name(winner), '이/가')} ${ev.name} 메인 이벤트에서 도전자 ${josa(name(loser), '을/를')} 상대로 벨트를 지켰다. 다음 도전자 후보로는 랭킹 상위권이 거론된다.`,
       relatedFighterIds: [winner, loser],
       relatedEventId: ev.id,
       vars: { W: name(winner), L: name(loser) },

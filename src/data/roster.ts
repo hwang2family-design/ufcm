@@ -1,7 +1,10 @@
-import type { Fighter, RosterFile } from '../types/game';
+import type { Fighter, RosterFile, WeightClass } from '../types/game';
 import { ALL_STAT_KEYS, getStat, HIDDEN_KEYS, isHiddenShape, isStatsShape, TRAITS } from '../engine/stats';
 import { isLegacyStats, upgradeLegacyFighter } from './legacyRoster';
 import ufcRosterJson from './lightweightRoster.json';
+import featherweightRosterJson from './featherweightRoster.json';
+import welterweightRosterJson from './welterweightRoster.json';
+import crossRivalriesJson from './crossRivalries.json';
 import fictionalRosterJson from './fictionalLightweightRoster.json';
 
 export const ROSTER_SCHEMA_VERSION = 2;
@@ -10,6 +13,7 @@ const STYLES = ['STRIKER', 'WRESTLER', 'BJJ_SPECIALIST', 'ALL_ROUNDER'];
 const PERSONALITIES = ['TRASH_TALKER', 'GENTLEMAN', 'VILLAIN', 'VETERAN'];
 const ORIGINS = ['HOMEGROWN', 'RIVAL_MMA', 'CROSSOVER_BOXING', 'CROSSOVER_WRESTLING'];
 const STATUSES = ['ACTIVE', 'INJURED', 'SUSPENDED', 'FREE_AGENT', 'RETIRED'];
+const WEIGHT_CLASSES: WeightClass[] = ['FEATHERWEIGHT', 'LIGHTWEIGHT', 'WELTERWEIGHT'];
 
 const inRange = (v: unknown, min: number, max: number) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
 const isStat20 = (v: unknown) => inRange(v, 1, 20) && Number.isInteger(v);
@@ -21,8 +25,19 @@ const isStat20 = (v: unknown) => inRange(v, 1, 20) && Number.isInteger(v);
 export function upgradeRoster(data: unknown): unknown {
   const roster = data as Partial<RosterFile> | null;
   if (!roster || typeof roster !== 'object' || !Array.isArray(roster.fighters)) return data;
-  if (!roster.fighters.some((f) => isLegacyStats((f as Fighter)?.stats))) return data;
-  return { ...roster, schemaVersion: ROSTER_SCHEMA_VERSION, fighters: roster.fighters.map(upgradeLegacyFighter) };
+  const legacy = roster.fighters.some((f) => isLegacyStats((f as Fighter)?.stats));
+  const base = legacy ? roster.fighters.map(upgradeLegacyFighter) : roster.fighters;
+  // 체급 필드 보정: 체급이 없으면 로스터 기본 체급(없으면 라이트급), 챔피언은 자기 체급 벨트 보유
+  const fallback: WeightClass = WEIGHT_CLASSES.includes(roster.weightClass as WeightClass) ? (roster.weightClass as WeightClass) : 'LIGHTWEIGHT';
+  const needsWc = base.some((f) => !f || !(f as Fighter).weightClass || !Array.isArray((f as Fighter).titles) || typeof (f as Fighter).weightCutMisses !== 'number');
+  if (!legacy && !needsWc) return data;
+  const fighters = base.map((f) => {
+    if (!f || typeof f !== 'object') return f;
+    const wc = (f as Fighter).weightClass ?? fallback;
+    const titles = Array.isArray((f as Fighter).titles) ? (f as Fighter).titles : (f as Fighter).rank === 0 && (f as Fighter).status !== 'FREE_AGENT' ? [wc] : [];
+    return { ...f, weightClass: wc, titles, weightCutMisses: typeof (f as Fighter).weightCutMisses === 'number' ? (f as Fighter).weightCutMisses : 0 };
+  });
+  return { ...roster, schemaVersion: ROSTER_SCHEMA_VERSION, fighters };
 }
 
 /**
@@ -36,7 +51,8 @@ export function validateRoster(data: unknown): string[] {
   if (!Array.isArray(roster.fighters)) return ['fighters 배열이 없습니다'];
 
   const ids = new Set<string>();
-  const ranks = new Map<number, string>();
+  /** 체급별 랭킹 중복 검사 (체급:순위 → 선수) */
+  const ranks = new Map<string, string>();
 
   for (const f of roster.fighters as Partial<Fighter>[]) {
     const tag = f?.id ?? '(id 없음)';
@@ -49,6 +65,8 @@ export function validateRoster(data: unknown): string[] {
     if (!PERSONALITIES.includes(f.personality as string)) errors.push(`${tag}: 잘못된 personality ${f.personality}`);
     if (!ORIGINS.includes(f.origin as string)) errors.push(`${tag}: 잘못된 origin ${f.origin}`);
     if (!STATUSES.includes(f.status as string)) errors.push(`${tag}: 잘못된 status ${f.status}`);
+    if (!WEIGHT_CLASSES.includes(f.weightClass as WeightClass)) errors.push(`${tag}: 잘못된 weightClass ${f.weightClass}`);
+    if (f.titles !== undefined && (!Array.isArray(f.titles) || f.titles.some((t) => !WEIGHT_CLASSES.includes(t)))) errors.push(`${tag}: titles는 체급 배열이어야 합니다`);
     if (!inRange(f.age, 16, 50)) errors.push(`${tag}: age 범위 오류`);
     if (!f.physical || !inRange(f.physical.heightCm, 140, 220) || !inRange(f.physical.reachCm, 140, 230)) errors.push(`${tag}: 신장/리치 오류`);
 
@@ -67,8 +85,11 @@ export function validateRoster(data: unknown): string[] {
 
     if (f.rank !== null && f.rank !== undefined) {
       if (!Number.isInteger(f.rank) || f.rank < 0 || f.rank > 15) errors.push(`${tag}: rank는 0~15 또는 null`);
-      else if (ranks.has(f.rank)) errors.push(`${tag}: rank ${f.rank}가 ${ranks.get(f.rank)}와 중복`);
-      else ranks.set(f.rank, tag);
+      else {
+        const key = `${f.weightClass}:${f.rank}`;
+        if (ranks.has(key)) errors.push(`${tag}: ${f.weightClass} rank ${f.rank}가 ${ranks.get(key)}와 중복`);
+        else ranks.set(key, tag);
+      }
     }
 
     const r = f.record;
@@ -104,11 +125,43 @@ export interface BuiltinRoster {
   load: () => RosterFile;
 }
 
+/**
+ * 실제 UFC 3체급 통합 로스터 (페더급 55 + 라이트급 70 + 웰터급 55 = 180명).
+ * 체급별 JSON을 합치고 체급 간 원한 관계(crossRivalries.json)를 적용합니다.
+ */
+function loadUfcMultiDivision(): RosterFile {
+  const parts = [featherweightRosterJson, ufcRosterJson, welterweightRosterJson].map((j) => parseRoster(j as unknown));
+  const fighters: Fighter[] = parts.flatMap((p) => p.fighters.map((f) => ({ ...f, rivalries: { ...f.rivalries } })));
+  const byId = new Map(fighters.map((f) => [f.id, f]));
+  for (const [a, b, v] of crossRivalriesJson as [string, string, number][]) {
+    const fa = byId.get(a);
+    const fb = byId.get(b);
+    if (!fa || !fb) continue;
+    fa.rivalries[b] = Math.max(fa.rivalries[b] ?? 0, v);
+    fb.rivalries[a] = Math.max(fb.rivalries[a] ?? 0, v);
+  }
+  return parseRoster({
+    schemaVersion: ROSTER_SCHEMA_VERSION,
+    name: 'UFC 3체급 실제 로스터 (2026년 11월)',
+    author: parts[1].author,
+    organization: parts[1].organization,
+    weightClass: 'LIGHTWEIGHT',
+    weightClasses: [...WEIGHT_CLASSES],
+    fighters,
+  });
+}
+
 /** 내장 로스터 목록 (첫 번째가 기본값) */
 export const BUILTIN_ROSTERS: BuiltinRoster[] = [
   {
+    id: 'ufc',
+    name: 'UFC 3체급 (2026년 11월)',
+    description: '페더급 · 라이트급 · 웰터급 실제 선수 180명 · 챔피언 볼카노프스키 / 게이치 / 마카체프',
+    load: loadUfcMultiDivision,
+  },
+  {
     id: 'ufc-lw',
-    name: 'UFC 라이트급 (2026년 11월)',
+    name: 'UFC 라이트급 단일 체급 (2026년 11월)',
     description: '실제 선수 70명 (현역 65 · FA 5) · 챔피언 저스틴 게이치',
     load: () => parseRoster(ufcRosterJson as unknown),
   },
@@ -120,7 +173,7 @@ export const BUILTIN_ROSTERS: BuiltinRoster[] = [
   },
 ];
 
-/** 기본 내장 라이트급 로스터 */
+/** 기본 내장 로스터 (UFC 3체급) */
 export function loadDefaultRoster(): RosterFile {
   return BUILTIN_ROSTERS[0].load();
 }

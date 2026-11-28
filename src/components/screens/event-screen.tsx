@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Brain, Briefcase, FlaskConical, Loader2, Lock, Megaphone, Plus, Scale, Siren, Sparkles, Trash2, Tv, Wand2, X } from 'lucide-react';
 import { pairSlotIssue, prelimComplainers, slotRuleText } from '@/game/cardHierarchy';
 import { isSandbox } from '@/game/sandbox';
+import { activeClasses, pairingClass, WEIGHT_CLASS_INFO, weightClassLabel } from '@/game/weightClass';
 import { programStageNote } from '@/game/programs';
 import { faceoffTension, inFightWeek, pendingIncidentCards, WEIGH_IN_KO, weighInStatus, type WeighIn } from '@/game/fightWeek';
 import type { Bout, EventTier, FightEvent, Fighter, GameState, MatchmakerBriefing, MediaDayResult, MediaStance } from '@/types/game';
@@ -609,9 +610,34 @@ function BoutSlotCard({ game, event, order, bout, compact = false }: { game: Gam
   const slot = slotForOrder(order);
   const planning = event.status === 'PLANNING';
   const roster = rankedList(game).filter((f) => slot === 'MAIN_EVENT' || f.rank !== 0);
+  const classes = activeClasses(game);
+  const multi = classes.length > 1;
   // 출전 가능한 선수 먼저, 회복/캠프 중·다른 대회 배정 선수는 이유와 함께 비활성 표시
   const withReason = planning ? roster.map((f) => ({ f, why: unavailableReason(game, event, f.id, order) })) : [];
   const options = withReason.filter((x) => !x.why).map((x) => x.f);
+  // 상대 선택지: 같은 체급 (메인 이벤트는 자격 있는 챔피언 대 챔피언 슈퍼파이트 포함)
+  const compatible = (x: Fighter, otherId: string) => {
+    const o = otherId ? game.fighters[otherId] : null;
+    if (!o || o.id === x.id) return true;
+    const p = pairingClass(game, x, o);
+    return !('error' in p) && (!p.superfight || slot === 'MAIN_EVENT');
+  };
+  const optionList = (otherId: string) => {
+    const list = options.filter((f) => f.id !== otherId && compatible(f, otherId));
+    if (!multi) return list.map((f) => <option key={f.id} value={f.id}>{fighterOption(f)}</option>);
+    return classes.map((wc) => {
+      const inWc = list.filter((f) => f.weightClass === wc);
+      return inWc.length ? (
+        <optgroup key={wc} label={weightClassLabel(wc)}>
+          {inWc.map((f) => (
+            <option key={f.id} value={f.id}>
+              {fighterOption(f)}
+            </option>
+          ))}
+        </optgroup>
+      ) : null;
+    });
+  };
   const blocked = withReason.filter((x) => x.why && x.why !== '이 대회에 배정됨');
   const rematch = bout && bout.status !== 'COMPLETED' ? rematchInfo(game.fightHistory, bout.fighterAId, bout.fighterBId, event.week) : null;
   const fa = bout ? game.fighters[bout.fighterAId] : null;
@@ -645,7 +671,13 @@ function BoutSlotCard({ game, event, order, bout, compact = false }: { game: Gam
               위계 밖 배치
             </Badge>
           )}
-          {bout?.isTitleFight && <Badge className="bg-amber-400/20 text-amber-300">타이틀전</Badge>}
+          {multi && bout?.weightClass && <Badge variant="outline">{weightClassLabel(bout.weightClass)}</Badge>}
+          {bout?.isSuperfight && (
+            <Badge className="bg-fuchsia-500/20 text-fuchsia-300" title="챔피언 대 챔피언: Hype +20, PPV 구매 +25%. 승자는 두 벨트를 모두 가집니다">
+              슈퍼파이트 · 벨트 {[fa, fb].flatMap((x) => x?.titles ?? []).map((t) => WEIGHT_CLASS_INFO[t].short).join(' + ')}
+            </Badge>
+          )}
+          {bout?.isTitleFight && !bout.isSuperfight && <Badge className="bg-amber-400/20 text-amber-300">타이틀전</Badge>}
           {bout?.isShortNotice && <Badge variant="warning">긴급 대체</Badge>}
           {bout?.status === 'CANCELLED' && <Badge variant="destructive">취소됨</Badge>}
           {incident && incident.resolution === 'PENDING' && <Badge variant="destructive">돌발 상황: 받은편지함 확인</Badge>}
@@ -668,22 +700,14 @@ function BoutSlotCard({ game, event, order, bout, compact = false }: { game: Gam
           <div className="grid grid-cols-[1fr_auto_1fr_auto] items-center gap-2">
             <NativeSelect value={a} onChange={(e) => pick(e.target.value, b)}>
               <option value="">선수 선택</option>
-              {options.filter((f) => f.id !== b).map((f) => (
-                <option key={f.id} value={f.id}>
-                  {fighterOption(f)}
-                </option>
-              ))}
+              {optionList(b)}
               {a && !options.some((f) => f.id === a) && game.fighters[a] && <option value={a}>{fighterOption(game.fighters[a])}</option>}
               <BlockedOptions list={blocked} />
             </NativeSelect>
             <span className="text-sm font-black text-muted-foreground">VS</span>
             <NativeSelect value={b} onChange={(e) => pick(a, e.target.value)}>
               <option value="">선수 선택</option>
-              {options.filter((f) => f.id !== a).map((f) => (
-                <option key={f.id} value={f.id}>
-                  {fighterOption(f)}
-                </option>
-              ))}
+              {optionList(a)}
               {b && !options.some((f) => f.id === b) && game.fighters[b] && <option value={b}>{fighterOption(game.fighters[b])}</option>}
               <BlockedOptions list={blocked} />
             </NativeSelect>

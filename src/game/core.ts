@@ -6,7 +6,7 @@
 import type { Fighter, FighterPersona, GameState, ID, InboxMessage, LedgerCategory, Money, Week } from '../types/game';
 import { createRng, deriveSeed, type Rng } from '../engine/rng';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export function clone<T>(v: T): T {
   return structuredClone(v);
@@ -38,9 +38,10 @@ export const pendingDecisions = (s: Pick<GameState, 'inbox'>) => s.inbox.filter(
 export const signedFighters = (s: GameState) =>
   Object.values(s.fighters).filter((f) => f.status !== 'FREE_AGENT' && f.status !== 'RETIRED');
 
-export const rankedList = (s: GameState, weightClass = 'LIGHTWEIGHT') =>
+/** 소속 선수 랭킹 순 (weightClass를 주면 그 체급만, 없으면 전 체급) */
+export const rankedList = (s: GameState, weightClass?: Fighter['weightClass']) =>
   signedFighters(s)
-    .filter((f) => f.weightClass === weightClass)
+    .filter((f) => !weightClass || f.weightClass === weightClass)
     .sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99) || b.popularity - a.popularity);
 
 export const recordText = (f: Fighter) => `${f.record.wins}-${f.record.losses}-${f.record.draws}`;

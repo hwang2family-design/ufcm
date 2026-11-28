@@ -72,15 +72,19 @@ export function recommendSchedule(s: GameState): ScheduleRecommendation | { erro
   const start = Math.max(s.currentWeek + 4, last + 3);
   // 이미 계획된 대회의 빈 슬롯만큼은 선수를 남겨둬야 함
   const reserved = s.upcomingEvents.filter((e) => e.status === 'PLANNING').reduce((n, e) => n + (cardSize(e.tier) - e.bouts.length) * 2, 0);
-  const champ = signedFighters(s).find((f) => f.rank === 0);
+  // 체급별 챔피언 (인기 순): 도전자가 준비된 체급의 타이틀전을 우선
+  const champs = signedFighters(s).filter((f) => f.rank === 0).sort((a, b) => b.popularity - a.popularity);
   for (let w = start; w <= s.currentWeek + MAX_WEEKS_AHEAD; w++) {
     if (taken.has(w)) continue;
     const ready = readyBy(s, w);
     const free = ready.length - reserved;
+    const challengerFor = (c: Fighter) =>
+      ready.some((f) => f.id === c.id)
+        ? ready.filter((f) => f.weightClass === c.weightClass && f.rank !== null && f.rank >= 1 && f.rank <= 5 && !rematchInfo(s.fightHistory, c.id, f.id, w)?.penalty).sort((a, b) => a.rank! - b.rank!)[0]
+        : undefined;
+    const champ = champs.find((c) => challengerFor(c)) ?? champs.find((c) => ready.some((f) => f.id === c.id)) ?? champs[0];
     const champReady = champ && ready.some((f) => f.id === champ.id);
-    const challenger = champReady
-      ? ready.filter((f) => f.rank !== null && f.rank >= 1 && f.rank <= 5 && !rematchInfo(s.fightHistory, champ.id, f.id, w)?.penalty).sort((a, b) => a.rank! - b.rank!)[0]
-      : undefined;
+    const challenger = champ && champReady ? challengerFor(champ) : undefined;
     const tier: EventTier | null = challenger && free >= 22 ? 'NUMBERED_PPV' : free >= 18 ? 'FIGHT_NIGHT' : null;
     if (!tier) continue;
     const venues = s.venues.filter((v) => v.prestigeRequired <= s.promotion.prestige && (tier === 'NUMBERED_PPV' || v.capacity <= FIGHT_NIGHT_MAX_CAPACITY));
@@ -163,11 +167,17 @@ const finisher = (f: Fighter) => (f.stats.striking.punchPower + f.stats.grapplin
 function slotPool(s: GameState, ev: FightEvent, order: number, width: number, level: 0 | 1 = 0): Fighter[] {
   const slot = slotForOrder(order);
   const all = signedFighters(s).filter((f) => !unavailableReason(s, ev, f.id, order) && (order === 0 || f.rank !== 0) && eligibleForSlot(f, slot, ev.tier, level) && (level === 1 || fnBudgetOk(f, ev.tier)));
-  // 관련성: 랭커·인기·장기 미출전·유망주 고르게
-  return all
+  // 관련성: 랭커·인기·장기 미출전·유망주 고르게 (체급마다 탐색 폭만큼)
+  const scored = all
     .map((f) => ({ f, w: (f.rank !== null ? 30 - f.rank : 0) + f.popularity / 3 + weeksIdle(f, s.currentWeek) / 2 + Math.max(0, f.potential - ovr(f)) * 4 }))
-    .sort((x, y) => y.w - x.w)
-    .slice(0, width)
+    .sort((x, y) => y.w - x.w);
+  const perClass = new Map<string, number>();
+  return scored
+    .filter((x) => {
+      const n = perClass.get(x.f.weightClass) ?? 0;
+      perClass.set(x.f.weightClass, n + 1);
+      return n < width;
+    })
     .map((x) => x.f);
 }
 
@@ -184,6 +194,7 @@ export function recommendMatches(s: GameState, eventId: ID, order: number): Matc
     for (let i = 0; i < pool.length; i++) {
       for (let j = i + 1; j < pool.length; j++) {
         const [a, b] = [pool[i], pool[j]];
+        if (a.weightClass !== b.weightClass) continue; // 추천은 같은 체급끼리 (슈퍼파이트·드림매치는 직접 편성)
         if (rematchInfo(s.fightHistory, a.id, b.id, ev.week)?.penalty) continue;
         if (pairSlotIssue(a, b, slot, ev.tier, level)) continue;
         const prof = classifyMatchup(a, b, { isTitleFight: title(a, b) });
@@ -416,7 +427,7 @@ export function autoFillCard(state: GameState, eventId: ID, preset: AutoFillPres
     let b: Fighter | undefined;
     for (const lv of level === 0 ? ([0, 1] as const) : ([1] as const)) {
       for (const x of [...pool].sort((p, q) => firstScore[preset](q) - firstScore[preset](p)).slice(0, 12)) {
-        const rest = pool.filter((f) => f.id !== x.id && fresh(x, f) && !pairSlotIssue(x, f, slot, ev.tier, lv));
+        const rest = pool.filter((f) => f.id !== x.id && f.weightClass === x.weightClass && fresh(x, f) && !pairSlotIssue(x, f, slot, ev.tier, lv));
         if (!rest.length) continue;
         a = x;
         b = rest.sort((p, q) => pairScore[preset](x, q) - pairScore[preset](x, p))[0];
@@ -515,7 +526,7 @@ export function emergencyReplacements(s: GameState, ev: FightEvent, bout: Bout, 
   const before = calculateEventHype(ev, s.fighters).total;
   const crisis = staffEffects(s).crisisSkill;
   const list = signedFighters(s)
-    .filter((x) => x.status === 'ACTIVE' && !inCard.has(x.id) && x.rank !== 0 && canTakeShortNotice(x, ev.week) && !bookedElsewhere(s, ev.id, x.id))
+    .filter((x) => x.status === 'ACTIVE' && x.weightClass === (bout.weightClass ?? out.weightClass) && !inCard.has(x.id) && x.rank !== 0 && canTakeShortNotice(x, ev.week) && !bookedElsewhere(s, ev.id, x.id))
     .map((x) => {
       const trial: FightEvent = {
         ...ev,

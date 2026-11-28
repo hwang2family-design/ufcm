@@ -28,6 +28,8 @@ import { submitNegotiation, type NegotiationMode, type NegotiationOffer } from '
 import { awardNightBonuses, declareFinishBonus, fillTemplateCommentary, finalizeFightNight, setBoutCommentary, setViewMode, startFightNight } from '../game/fightNight';
 import { parseRoster } from '../data/roster';
 import { migrateGameState } from '../game/migrate';
+import { changeFighterWeightClass, weightClassLabel } from '../game/weightClass';
+import type { WeightClass } from '../types/game';
 import type { AiStatus } from '../ai/protocol';
 import { buildCommentaryRequest, buildMediaDayRequest, fetchAiStatus, generateCommentary, generateMediaDay, type MediaDayDraft } from '../ai/client';
 
@@ -142,6 +144,7 @@ interface GameStore {
   decideRetirement(fighterId: ID, action: RetirementAction): void;
   adviseRetirement(fighterId: ID): void;
   releaseFighter(fighterId: ID): void;
+  changeWeightClass(fighterId: ID, to: WeightClass): void;
   // 시설 · 모드
   upgradeFacility(key: FacilityKey): void;
   setGameMode(mode: GameMode): void;
@@ -445,6 +448,7 @@ export const useGameStore = create<GameStore>()(
           if (msg) pushToast('info', msg);
         },
         releaseFighter: (fighterId) => run((g) => releaseFighter(g, fighterId), '방출했습니다. 선수는 FA 시장으로 나갑니다'),
+        changeWeightClass: (fighterId, to) => run((g) => changeFighterWeightClass(g, fighterId, to), `${weightClassLabel(to)}으로 체급을 옮겼습니다`),
         upgradeFacility: (key) => run((g) => upgradeFacility(g, key), `${FACILITY_INFO[key].name} 시설을 업그레이드했습니다`),
         setGameMode: (mode) => run((g) => setGameMode(g, mode), mode === 'SANDBOX' ? '샌드박스 모드: 자금 무한, 초기화·드림 매치 해금' : '일반 모드로 전환했습니다'),
         sandboxReset: () => {

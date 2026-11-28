@@ -4,6 +4,7 @@ import type { Fighter, FighterOrigin, FighterTrait, FightingStyle, HiddenStatKey
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { rankLabel } from '@/game/core';
+import { WEIGHT_CLASS_INFO, weightClassLabel } from '@/game/weightClass';
 import { AREA_KO, areaAverage, getStat, HIDDEN_KEYS, HIDDEN_KO, overallRating, STAT_AREAS, STAT_GROUPS, STAT_KO, TRAIT_KO } from '@/engine/stats';
 import { useGameStore } from '@/store/gameStore';
 
@@ -23,6 +24,21 @@ export function PersonalityBadge({ p }: { p: Personality }) {
 export function OriginBadge({ origin }: { origin: FighterOrigin }) {
   if (origin === 'HOMEGROWN') return null;
   return <Badge variant={origin === 'RIVAL_MMA' ? 'success' : 'default'}>{ORIGIN_KO[origin]}</Badge>;
+}
+
+/** 체급 배지 (더블 챔피언이면 보유 벨트 체급 표시) */
+export function WeightClassBadge({ f, short = false }: { f: Pick<Fighter, 'weightClass' | 'titles'>; short?: boolean }) {
+  const belts = (f.titles ?? []).filter((t) => t !== f.weightClass);
+  return (
+    <span className="inline-flex items-center gap-1">
+      <Badge variant="outline">{short ? WEIGHT_CLASS_INFO[f.weightClass].short : weightClassLabel(f.weightClass)}</Badge>
+      {belts.map((t) => (
+        <Badge key={t} variant="warning" title={`${weightClassLabel(t)} 챔피언 (더블 챔피언)`}>
+          +{WEIGHT_CLASS_INFO[t].short} 벨트
+        </Badge>
+      ))}
+    </span>
+  );
 }
 
 export function RankChip({ rank, className }: { rank: number | null; className?: string }) {

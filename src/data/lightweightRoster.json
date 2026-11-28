@@ -128,7 +128,11 @@
         "\"나는 싸우러 왔다\"",
         "피투성이 난타전",
         "겸손하지만 자신감 넘침"
-      ]
+      ],
+      "titles": [
+        "LIGHTWEIGHT"
+      ],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-topuria",
@@ -253,7 +257,9 @@
         "\"나는 예언한다\"",
         "스페인어·영어 혼용",
         "복수심"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-tsarukyan",
@@ -375,7 +381,9 @@
         "도발적인 SNS",
         "\"벨트는 내 것\"",
         "컨디션 핑계 논란"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-oliveira",
@@ -496,7 +504,9 @@
         "\"Do Bronx!\"",
         "팬서비스",
         "겸손"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-holloway",
@@ -615,7 +625,9 @@
         "하와이 자부심",
         "경기 중 손가락질",
         "\"It's Blessed Time\""
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-pimblett",
@@ -736,7 +748,9 @@
         "독설",
         "정신건강 캠페인",
         "\"The Baddy\""
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-salkilld",
@@ -852,7 +866,9 @@
       "personaTags": [
         "과묵함",
         "호주 억양"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-nolan",
@@ -967,7 +983,9 @@
       "personaTags": [
         "장신",
         "침착함"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-saintdenis",
@@ -1086,7 +1104,9 @@
         "군인 정신",
         "프랑스 자부심",
         "말보다 행동"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-gamrot",
@@ -1201,7 +1221,9 @@
       "personaTags": [
         "성실함",
         "가족 이야기"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-ruffy",
@@ -1318,7 +1340,9 @@
       "personaTags": [
         "여유로운 미소",
         "하이라이트 KO"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-dawson",
@@ -1432,7 +1456,9 @@
       "bio": "전형적인 그라운드 장악형. 등을 잡으면 놓아주지 않는다. 2026년 10월 무패의 알리예프를 꺾었다.",
       "personaTags": [
         "담담함"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-musayev",
@@ -1546,7 +1572,9 @@
       "bio": "벨라토르 라이트급 챔피언 출신의 아제르바이잔 강타자. 2026년 8월 클라인을 꺾고 랭킹에 진입했다.",
       "personaTags": [
         "과묵함"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-fiziev",
@@ -1661,7 +1689,9 @@
       "personaTags": [
         "무에타이",
         "부상 복귀"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-moicano",
@@ -1779,7 +1809,9 @@
         "\"Money!\"",
         "독설",
         "영어 도발"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-ribovics",
@@ -1893,7 +1925,9 @@
       "bio": "아르헨티나의 난타전 전문가. 팬들이 사랑하는 전진형 타격가로 2026년 10월 킹 그린을 꺾고 15위에 진입했다.",
       "personaTags": [
         "아르헨티나 열정"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-hooker",
@@ -2008,7 +2042,9 @@
       "personaTags": [
         "뉴질랜드 유머",
         "솔직함"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-dariush",
@@ -2121,7 +2157,9 @@
       "personaTags": [
         "신앙심",
         "차분함"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-chandler",
@@ -2240,7 +2278,9 @@
         "열정적인 연설",
         "\"Iron\"",
         "맥그리거 언급"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-turner",
@@ -2352,7 +2392,9 @@
       "bio": "191cm 장신의 피니셔. 승리는 대부분 KO지만 기복이 심하다.",
       "personaTags": [
         "조용함"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-green",
@@ -2467,7 +2509,9 @@
       "personaTags": [
         "느긋한 말투",
         "쇼맨십"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-dober",
@@ -2579,7 +2623,9 @@
       "bio": "라이트급 최다 KO 기록 보유자 중 하나. 묵직한 한 방의 사우스포.",
       "personaTags": [
         "소박함"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-miller",
@@ -2692,7 +2738,9 @@
       "personaTags": [
         "전설",
         "헤비메탈"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-ferreira",
@@ -2804,7 +2852,9 @@
       "bio": "주짓수 블랙벨트에 묵직한 타격을 겸비한 노장. 부상 공백이 잦다.",
       "personaTags": [
         "과묵함"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-hernandez",
@@ -2917,7 +2967,9 @@
       "personaTags": [
         "허세",
         "자기 PR"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-klose",
@@ -3029,7 +3081,9 @@
       "bio": "판정까지 끌고 가는 성실한 압박형. 화려하진 않지만 지는 법을 잘 모른다.",
       "personaTags": [
         "성실함"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-gordon",
@@ -3142,7 +3196,9 @@
       "personaTags": [
         "회복 스토리",
         "진솔함"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-mjohnson",
@@ -3254,7 +3310,9 @@
       "bio": "핸드 스피드만큼은 여전히 수준급인 최고참 타격가.",
       "personaTags": [
         "베테랑의 여유"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-haqparast",
@@ -3366,7 +3424,9 @@
       "bio": "아프가니스탄계 독일인 사우스포 복서형.",
       "personaTags": [
         "차분함"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-rgarcia",
@@ -3478,7 +3538,9 @@
       "bio": "멕시코 출신 압박 레슬러. 끈적한 탑 게임과 체력이 강점.",
       "personaTags": [
         "가족"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-klein",
@@ -3592,7 +3654,9 @@
       "bio": "슬로바키아의 하이라이트 메이커. 강력한 왼손과 킥. 무사예프에게 패했다.",
       "personaTags": [
         "조용함"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-frevola",
@@ -3704,7 +3768,9 @@
       "bio": "롱아일랜드 출신 하드펀처. 터지면 크게 터지는 한 방.",
       "personaTags": [
         "뉴욕 억양"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-jsilva",
@@ -3816,7 +3882,9 @@
       "bio": "이름과 달리 타격전을 즐기는 브라질 베테랑.",
       "personaTags": [
         "과묵함"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-puelles",
@@ -3930,7 +3998,9 @@
       "bio": "페루의 레그락 스페셜리스트. 다리만 잡히면 끝난다.",
       "personaTags": [
         "페루 자부심"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-torres",
@@ -4047,7 +4117,9 @@
       "personaTags": [
         "멕시코 응원단",
         "도발"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-hooper",
@@ -4161,7 +4233,9 @@
       "bio": "장신 주짓수 천재. 긴 팔다리로 하체 관절기를 노린다.",
       "personaTags": [
         "순박함"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-ziam",
@@ -4273,7 +4347,9 @@
       "bio": "미소 띤 얼굴로 거리를 지배하는 프랑스 장신 타격가.",
       "personaTags": [
         "미소"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-duncan",
@@ -4385,7 +4461,9 @@
       "bio": "스코틀랜드 출신 아메리칸 탑팀 소속 타격가.",
       "personaTags": [
         "스코틀랜드 억양"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-sadykhov",
@@ -4497,7 +4575,9 @@
       "bio": "아제르바이잔 출신의 정교한 킥복서.",
       "personaTags": [
         "과묵함"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-aliev",
@@ -4611,7 +4691,9 @@
       "bio": "타지키스탄의 레슬링 유망주. 도슨에게 첫 패를 당했다.",
       "personaTags": [
         "겸손"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-mederos",
@@ -4721,7 +4803,9 @@
       },
       "lastFightWeek": null,
       "bio": "밸런스가 좋은 미국 유망주.",
-      "personaTags": []
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-costa",
@@ -4831,7 +4915,9 @@
       },
       "lastFightWeek": null,
       "bio": "페더급에서 올라온 브라질 킥 스페셜리스트. 서브미션 마무리도 가능하다.",
-      "personaTags": []
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-kfernandes",
@@ -4941,7 +5027,9 @@
       },
       "lastFightWeek": null,
       "bio": "무에타이 기반의 브라질 타격가.",
-      "personaTags": []
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-rebecki",
@@ -5051,7 +5139,9 @@
       },
       "lastFightWeek": null,
       "bio": "근육질 체형의 폴란드 파워 파이터.",
-      "personaTags": []
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-zellhuber",
@@ -5161,7 +5251,9 @@
       },
       "lastFightWeek": null,
       "bio": "멕시코의 장신 볼륨 타격가.",
-      "personaTags": []
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-padilla",
@@ -5273,7 +5365,9 @@
       "bio": "난전 속 서브미션을 노리는 \"타코\".",
       "personaTags": [
         "장난기"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-steele",
@@ -5383,7 +5477,9 @@
       },
       "lastFightWeek": null,
       "bio": "컨텐더 시리즈 출신 신예.",
-      "personaTags": []
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-campbell",
@@ -5495,7 +5591,9 @@
       "bio": "KO 아니면 패배. 피니시율이 매우 높은 하드펀처.",
       "personaTags": [
         "도발"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-mdavis",
@@ -5605,7 +5703,9 @@
       },
       "lastFightWeek": null,
       "bio": "체력과 압박이 좋은 판정형 올라운더.",
-      "personaTags": []
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-mjones",
@@ -5717,7 +5817,9 @@
       "bio": "웨일스 출신 전 케이지 워리어스 두 체급 챔피언.",
       "personaTags": [
         "웨일스 자부심"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-jalvarez",
@@ -5829,7 +5931,9 @@
       "bio": "스페인의 장신 서브미션 머신. 승리 대부분을 초크와 관절기로 따냈다.",
       "personaTags": [
         "스페인"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-bahamondes",
@@ -5944,7 +6048,9 @@
       "personaTags": [
         "칠레",
         "하이라이트 KO"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-rongzhu",
@@ -6058,7 +6164,9 @@
       "bio": "난타전을 마다하지 않는 중국의 하드펀처.",
       "personaTags": [
         "중국"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-ismagulov",
@@ -6168,7 +6276,9 @@
       },
       "lastFightWeek": null,
       "bio": "패배가 거의 없는 카자흐스탄의 판정형 올라운더.",
-      "personaTags": []
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-kutateladze",
@@ -6280,7 +6390,9 @@
       "bio": "조지아 출신의 단단한 올라운더.",
       "personaTags": [
         "조지아"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-gibsonjr",
@@ -6392,7 +6504,9 @@
       "bio": "컨텐더 시리즈를 거친 신예 KO 아티스트. 아버지도 종합격투기 선수였다.",
       "personaTags": [
         "신성"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-oki",
@@ -6505,7 +6619,9 @@
       "personaTags": [
         "신성",
         "벨기에"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-flowers",
@@ -6617,7 +6733,9 @@
       },
       "lastFightWeek": null,
       "bio": "거친 압박으로 난전을 만드는 파이터.",
-      "personaTags": []
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-holobaugh",
@@ -6729,7 +6847,9 @@
       "bio": "오랜 경력의 서브미션 베테랑.",
       "personaTags": [
         "베테랑"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-moises",
@@ -6843,7 +6963,9 @@
       "bio": "힐훅을 노리는 브라질의 그래플러.",
       "personaTags": [
         "브라질"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-brener",
@@ -6956,7 +7078,9 @@
       "personaTags": [
         "신성",
         "브라질"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-ogden",
@@ -7068,7 +7192,9 @@
       "bio": "끈적한 그래플링으로 상대 체력을 빼는 베테랑.",
       "personaTags": [
         "베테랑"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-leavitt",
@@ -7180,7 +7306,9 @@
       "bio": "슬램과 서브미션을 섞는 괴짜 그래플러.",
       "personaTags": [
         "쇼맨십"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-levy",
@@ -7290,7 +7418,9 @@
       },
       "lastFightWeek": null,
       "bio": "크라브마가 수련 배경의 침착한 올라운더.",
-      "personaTags": []
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-motta",
@@ -7402,7 +7532,9 @@
       "bio": "킥이 좋은 브라질 타격가.",
       "personaTags": [
         "브라질"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-fa-usman",
@@ -7528,7 +7660,9 @@
         "다게스탄 겸손",
         "하빕 팀",
         "\"아버지의 계획\""
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-fa-hughes",
@@ -7652,7 +7786,9 @@
       "personaTags": [
         "아일랜드 억양",
         "우스만 리매치"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-fa-davis",
@@ -7778,7 +7914,9 @@
         "돈 자랑",
         "\"MMA? 쉽지\"",
         "논란 메이커"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-fa-stevenson",
@@ -7903,7 +8041,9 @@
         "\"아무도 날 못 맞혀\"",
         "탱크 저격",
         "냉소적"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     },
     {
       "id": "ufc-fa-retherford",
@@ -8026,7 +8166,9 @@
         "성실함",
         "레슬링 철학",
         "말수 적음"
-      ]
+      ],
+      "titles": [],
+      "weightCutMisses": 0
     }
   ]
 }

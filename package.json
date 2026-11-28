@@ -16,7 +16,8 @@
     "build:pages": "node scripts/buildPages.mjs",
     "check:ai": "tsx scripts/checkAi.ts",
     "check:systems": "tsx scripts/checkSystems.ts",
-    "check:stage11": "tsx scripts/checkStage11.ts"
+    "check:stage11": "tsx scripts/checkStage11.ts",
+    "check:divisions": "tsx scripts/checkDivisions.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

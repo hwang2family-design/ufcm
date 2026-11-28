@@ -6,6 +6,7 @@ import { addLedger, clone, pushInbox, usd, weekRng } from './core';
 import { refillRankings } from './contracts';
 import { findEvent, recalcEvent } from './eventPlanner';
 import { applyRetirementDecision } from './retirement';
+import { applyWeightClassDecision, WEIGHT_CLASS_CONFIG } from './weightClass';
 
 const clamp100 = (v: number) => Math.max(0, Math.min(100, Math.round(v * 10) / 10));
 
@@ -106,6 +107,14 @@ export function applyEffects(s: GameState, effects: InboxEffect[], reason: strin
       case 'RETIREMENT_DECISION':
         applyRetirementDecision(s, e.fighterId, e.action);
         break;
+      case 'WEIGHT_CLASS_CHANGE': {
+        const f = s.fighters[e.fighterId];
+        // 권고: 야망 높은 선수일수록 현 체급 고집 (기본 55%, 야망 1당 ∓3%p)
+        const accept = f ? Math.max(0.15, Math.min(0.9, WEIGHT_CLASS_CONFIG.adviseAcceptBase - (f.hiddenStats.ambition - 10) * 0.03)) : 0;
+        const rng = weekRng(s, `wc-advise:${e.fighterId}`);
+        applyWeightClassDecision(s, e.fighterId, e.to, e.mode, () => rng.chance(accept));
+        break;
+      }
       case 'EVENT_HYPE': {
         const ev = findEvent(s, e.eventId);
         if (ev) {

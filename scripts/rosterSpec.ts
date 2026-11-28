@@ -94,13 +94,35 @@ const UFC_LW: Record<string, FighterSpec> = {
 /** 우스만 누르마고메도프의 모든 영역 평균은 16~18 (checkRoster에서 별도 확인) */
 export const AREA_RANGE_CHECKS: Record<string, Record<string, [number, number]>> = {
   'ufc-lw': { 'Usman Nurmagomedov': [16, 18] },
+  ufc: { 'Usman Nurmagomedov': [16, 18] },
 };
 
 /** 원한 수치 지정 */
 export const RIVALRY_CHECKS: Record<string, [string, string, number][]> = {
   'ufc-lw': [['Usman Nurmagomedov', 'Paul Hughes', 85]],
+  ufc: [
+    ['Usman Nurmagomedov', 'Paul Hughes', 85],
+    ['Alexander Volkanovski', 'Ilia Topuria', 70],
+    ['Colby Covington', 'Kamaru Usman', 85],
+    ['Islam Makhachev', 'Arman Tsarukyan', 55],
+  ],
 };
 
 export const ROSTER_SPEC_CHECKS: Record<string, { total: number; freeAgents: number; fighters: Record<string, FighterSpec> }> = {
   'ufc-lw': { total: 70, freeAgents: 5, fighters: UFC_LW },
+  ufc: { total: 180, freeAgents: 15, fighters: UFC_LW },
+};
+
+/** 3체급 통합 로스터: 체급 배치 (체급당 한 명, 중복 출전 금지) */
+export const DIVISION_CHECKS: Record<string, Record<string, 'FEATHERWEIGHT' | 'LIGHTWEIGHT' | 'WELTERWEIGHT'>> = {
+  ufc: {
+    'Ilia Topuria': 'LIGHTWEIGHT', 'Max Holloway': 'LIGHTWEIGHT', 'Justin Gaethje': 'LIGHTWEIGHT',
+    'Alexander Volkanovski': 'FEATHERWEIGHT', 'Diego Lopes': 'FEATHERWEIGHT', 'Movsar Evloev': 'FEATHERWEIGHT', 'Yair Rodriguez': 'FEATHERWEIGHT', 'Brian Ortega': 'FEATHERWEIGHT',
+    'Islam Makhachev': 'WELTERWEIGHT', 'Belal Muhammad': 'WELTERWEIGHT', 'Shavkat Rakhmonov': 'WELTERWEIGHT', 'Leon Edwards': 'WELTERWEIGHT',
+    'Jack Della Maddalena': 'WELTERWEIGHT', 'Kamaru Usman': 'WELTERWEIGHT', 'Ian Machado Garry': 'WELTERWEIGHT', 'Sean Brady': 'WELTERWEIGHT',
+  },
+};
+/** 체급별 인원 (현역, FA) */
+export const DIVISION_SIZE_CHECKS: Record<string, Record<string, [number, number]>> = {
+  ufc: { FEATHERWEIGHT: [50, 5], LIGHTWEIGHT: [65, 5], WELTERWEIGHT: [50, 5] },
 };

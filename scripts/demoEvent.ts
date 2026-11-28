@@ -21,6 +21,7 @@ const bout = (id: string, order: number, a: string, b: string, title = false): B
   isTitleFight: title,
   isShortNotice: false,
   baseHype: 0,
+  weightClass: 'LIGHTWEIGHT',
   status: 'SCHEDULED',
   slot: order === 0 ? 'MAIN_EVENT' : order === 1 ? 'CO_MAIN_EVENT' : 'MAIN_CARD',
   rounds: order === 0 || title ? 5 : 3,

@@ -360,9 +360,9 @@ function mediaHeadline(stance: MediaStance, roles: ReturnType<typeof mainEventRo
 // ─────────────────────────────────────────────────────────────
 
 const INTRO_TITLE = [
-  '라이트급 왕좌가 걸린 {rounds}라운드 타이틀전! 챔피언 {C}, 도전자 {D}. 운명의 케이지 문이 닫힙니다!',
+  '{div} 왕좌가 걸린 {rounds}라운드 타이틀전! 챔피언 {C}, 도전자 {D}. 운명의 케이지 문이 닫힙니다!',
   '벨트를 지키려는 자와 빼앗으려는 자! 챔피언 {C:와} 도전자 {D}의 타이틀전, 지금 시작합니다!',
-  '오늘 밤 라이트급의 주인이 정해집니다. {C} 대 {D}, 타이틀전 1라운드!',
+  '오늘 밤 {div}의 주인이 정해집니다. {C} 대 {D}, 타이틀전 1라운드!',
   '{D:이} 마침내 타이틀 샷을 받았습니다. 챔피언 {C:이} 그 꿈을 꺾을까요? 경기 시작!',
 ];
 const INTRO_RIVALRY = [
@@ -480,7 +480,7 @@ const DECISION_COLOR = ['접전이었습니다. 채점이 갈릴 수도 있었�
 const WRESTLER_DECISION = ['{W:이} 15분 내내 {L:을} 눌러놨습니다. 화끈하진 않아도 확실한 승리예요.', '레슬링이 판정을 가져갔습니다. {L:은} 결국 일어날 방법을 찾지 못했어요.'];
 const UPSET = ['이변입니다! 아무도 {W}의 승리를 예상하지 못했어요!', '언더독 {W:이} 대어를 낚았습니다! 랭킹 판도가 요동칩니다!', '{L}, 충격의 패배! 오늘 밤 최대 이변입니다!', '예상을 완전히 뒤집었습니다! {W}, 대이변!'];
 const TITLE_CHANGE = [
-  '새로운 챔피언의 탄생입니다!!! {W}, 라이트급 정상에 섭니다!',
+  '새로운 챔피언의 탄생입니다!!! {W}, {div} 정상에 섭니다!',
   '벨트의 주인이 바뀌었습니다! {L}의 시대가 끝나고 {W}의 시대가 열립니다!',
   '{W:이} 해냈습니다! 챔피언 벨트가 {W}의 허리에 감깁니다!',
   '왕좌가 무너졌습니다! 새 챔피언 {W}!',
@@ -517,6 +517,13 @@ const SOC_CALF = ['{L} 다리 괜찮냐… 카프킥 소리 집까지 들림', '
 const SOC_BLITZ = ['1라운드에 끝내버리네 ㅋㅋ 팝콘 뜯기도 전에', '{W} 1라운드 러시 예고하더니 진짜로 함'];
 const SOC_LEGLOCK = ['{W} 레그락 진짜 무섭다… 다리 꺾이는 거 보고 소리 지름', '{L} 무릎 괜찮을까… {detail} 각도 미쳤음'];
 const SOC_LOSER = ['{L} 수고했다. 다음엔 더 잘할 거야', '{L} 오늘은 아니었다', '{L} 이번 패배로 랭킹 꽤 떨어지겠네'];
+const SUPERFIGHT_INTRO = [
+  '체급의 벽을 넘는 챔피언 대 챔피언! {A:와} {B}, 벨트 두 개가 걸린 슈퍼파이트가 시작됩니다!',
+  '역사적인 밤입니다. 두 체급의 왕이 한 케이지에! {A} 대 {B}!',
+];
+const SUPERFIGHT_WIN = ['{W:이} 해냈습니다! 두 체급 동시 석권, 더블 챔피언 탄생!', '벨트 두 개! {W}, 역사에 이름을 새깁니다!'];
+const DIV_KO: Record<string, string> = { FEATHERWEIGHT: '페더급', LIGHTWEIGHT: '라이트급', WELTERWEIGHT: '웰터급' };
+
 const SOC_RIVALRY = ['이걸로 둘의 앙금이 풀릴까? 아니 재대결 가자', '{W} vs {L} 라이벌전, 기대 이상이었다'];
 const SOC_FOTN = ['올해의 경기 후보 아님? 둘 다 보너스 받아야 함', '오늘의 파이트 오브 더 나이트는 이미 정해졌다', '이런 경기 때문에 MMA를 본다'];
 const SOC_BORING = ['돈 아깝다… 15분 동안 껴안고만 있었네', '졸전… 화장실 다녀와도 그대로였음', '관중석에서 야유 나올 만했다'];
@@ -549,7 +556,9 @@ export function templateCommentary(
   const vx = (x: Fighter, extra: Vars = {}): Vars => ({ X: x.nameKo, Y: other(x.id).nameKo, XS: signature(x), ...extra });
 
   // 1. 소개
-  const champ = a.rank === 0 ? a : b.rank === 0 ? b : null;
+  const div = bout.weightClass ?? a.weightClass ?? 'LIGHTWEIGHT';
+  const holdsBelt = (x: Fighter) => (x.titles ?? []).includes(div) || (x.rank === 0 && x.weightClass === div);
+  const champ = holdsBelt(a) ? a : holdsBelt(b) ? b : null;
   const base: Vars = {
     A: a.nameKo,
     B: b.nameKo,
@@ -562,9 +571,10 @@ export function templateCommentary(
     rounds: bout.rounds,
     C: champ?.nameKo,
     D: champ ? other(champ.id).nameKo : undefined,
+    div: DIV_KO[div] ?? '라이트급',
   };
   const rivalry = rivalryOf(a, b);
-  sayAt(1, 0, 'PLAY_BY_PLAY', book.pick(rng, bout.isTitleFight && champ ? INTRO_TITLE : rivalry >= 50 ? INTRO_RIVALRY : INTRO_DEFAULT, base));
+  sayAt(1, 0, 'PLAY_BY_PLAY', book.pick(rng, bout.isSuperfight ? SUPERFIGHT_INTRO : bout.isTitleFight && champ ? INTRO_TITLE : rivalry >= 50 ? INTRO_RIVALRY : INTRO_DEFAULT, base));
 
   // 2. 프리뷰 해설: 출신 → 연승/연패 → 특성 → 스타일 비교 (최대 2줄)
   const previews: string[] = [];
@@ -685,11 +695,12 @@ export function templateCommentary(
   let callout: CommentaryResult['callout'];
   const end = (speaker: CommentaryLine['speaker'], text: string | null) => sayAt(result.endRound, result.endTimeSec, speaker, text);
   if (winner && loser) {
-    const wv: Vars = { W: winner.nameKo, L: loser.nameKo, detail: result.methodDetail, n: winner.record.streak + 1 };
-    const titleChange = bout.isTitleFight && loser.rank === 0;
-    const titleDefense = bout.isTitleFight && winner.rank === 0;
+    const wv: Vars = { W: winner.nameKo, L: loser.nameKo, detail: result.methodDetail, n: winner.record.streak + 1, div: DIV_KO[div] ?? '라이트급' };
+    const titleChange = bout.isTitleFight && holdsBelt(loser);
+    const titleDefense = bout.isTitleFight && holdsBelt(winner);
     const upset = !titleChange && isUpset(winner, loser);
-    if (titleChange) end('PLAY_BY_PLAY', book.pick(rng, TITLE_CHANGE, wv));
+    if (bout.isSuperfight) end('PLAY_BY_PLAY', book.pick(rng, SUPERFIGHT_WIN, wv));
+    else if (titleChange) end('PLAY_BY_PLAY', book.pick(rng, TITLE_CHANGE, wv));
     else if (titleDefense) end('PLAY_BY_PLAY', book.pick(rng, TITLE_DEFENSE, wv));
     if (upset) end('COLOR', book.pick(rng, UPSET, wv));
 

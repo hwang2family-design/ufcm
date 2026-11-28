@@ -10,7 +10,8 @@
  *
  * 각 프로그램은 52주에 한 번 개막할 수 있습니다.
  */
-import type { Bout, Fighter, GameState, ID, ProgramBout, ProgramKind, ProgramSeason } from '../types/game';
+import type { Bout, Fighter, GameState, ID, ProgramBout, ProgramKind, ProgramSeason, WeightClass } from '../types/game';
+import { activeClasses } from './weightClass';
 import { simulateFight, josa } from '../engine/matchSimulator';
 import { deriveSeed, type Rng } from '../engine/rng';
 import { overallRating } from '../engine/stats';
@@ -80,17 +81,18 @@ export function coachCandidates(s: GameState, finaleWeek = s.currentWeek + PROGR
   for (let i = 0; i < pool.length; i++)
     for (let j = i + 1; j < pool.length; j++) {
       const [a, b] = [pool[i], pool[j]];
+      if (a.weightClass !== b.weightClass) continue; // 코치 맞대결은 같은 체급끼리
       const rivalry = Math.max(a.rivalries[b.id] ?? 0, b.rivalries[a.id] ?? 0);
       out.push({ a, b, rivalry });
     }
   return out.sort((x, y) => y.rivalry - x.rivalry || x.a.rank! + x.b.rank! - (y.a.rank! + y.b.rank!)).slice(0, 5);
 }
 
-function makeParticipant(s: GameState, rng: Rng, kind: ProgramKind, asian = false): Fighter {
-  let p = generateProspect(s, rng, staffEffects(s).prospectBonus);
+function makeParticipant(s: GameState, rng: Rng, kind: ProgramKind, asian = false, weightClass?: WeightClass): Fighter {
+  let p = generateProspect(s, rng, staffEffects(s).prospectBonus, weightClass);
   for (let i = 0; asian && i < 6 && !['KOR', 'JPN'].includes(p.nationality); i++) {
     s.idCounter -= 1; // 버린 후보의 ID 재사용
-    p = generateProspect(s, rng, staffEffects(s).prospectBonus);
+    p = generateProspect(s, rng, staffEffects(s).prospectBonus, p.weightClass);
   }
   p.programOrigin = kind;
   p.bio = `${PROGRAM_INFO[kind].name} 참가자. ${p.bio.split('. ').slice(1).join('. ')}`;
@@ -109,12 +111,26 @@ const newProgramBout = (s: GameState, season: ProgramSeason, stage: string, week
   fighterBId: b,
 });
 
-/** 전력이 비슷한 순서로 짝짓기 (1-2, 3-4 …) */
+/** 같은 체급 안에서 전력이 비슷한 순서로 짝짓기 (1-2, 3-4 …) */
 function pairUp(ids: ID[], s: GameState): Array<[ID, ID]> {
   const sorted = [...ids].sort((a, b) => overallRating(s.fighters[b].stats) - overallRating(s.fighters[a].stats));
   const out: Array<[ID, ID]> = [];
-  for (let i = 0; i + 1 < sorted.length; i += 2) out.push([sorted[i], sorted[i + 1]]);
+  const classes = [...new Set(sorted.map((id) => s.fighters[id].weightClass))];
+  for (const wc of classes) {
+    const group = sorted.filter((id) => s.fighters[id].weightClass === wc);
+    for (let i = 0; i + 1 < group.length; i += 2) out.push([group[i], group[i + 1]]);
+  }
   return out;
+}
+
+/** RTU 시즌 체급: 초청 FA가 가장 많은 체급, 없으면 운영 체급 중 하나 */
+function pickSeasonClass(s: GameState, rng: Rng, invites: ID[]): WeightClass {
+  const classes = activeClasses(s);
+  if (classes.length <= 1) return classes[0] ?? 'LIGHTWEIGHT';
+  const count = new Map<WeightClass, number>();
+  for (const id of invites) count.set(s.fighters[id].weightClass, (count.get(s.fighters[id].weightClass) ?? 0) + 1);
+  const best = [...count.entries()].sort((a, b) => b[1] - a[1])[0];
+  return best ? best[0] : rng.pick(classes);
 }
 
 /** 토너먼트 시드 (1-8, 4-5, 2-7, 3-6) */
@@ -149,10 +165,33 @@ export function launchProgram(state: GameState, kind: ProgramKind, invitedIds: I
   };
   addLedger(s, 'OTHER', -PROGRAM_CONFIG[kind].launchCost - invites.length * PROGRAM_CONFIG.inviteCost, `${PROGRAM_INFO[kind].name} 시즌 ${season.season} 개막${invites.length ? ` (FA 초청 ${invites.length}명)` : ''}`);
 
+  // TUF 코치를 먼저 정해 시즌 체급을 맞춤
+  let coaches: [Fighter, Fighter] | null = null;
+  if (kind === 'TUF') {
+    if (opts.coachIds) {
+      const [a, b] = opts.coachIds.map((id) => s.fighters[id]);
+      if (!a || !b || a.id === b.id) throw new Error('코치 두 명을 골라 주세요');
+      if (a.weightClass !== b.weightClass) throw new Error('TUF 코치는 같은 체급이어야 합니다 (피날레 맞대결)');
+      coaches = [a, b];
+    } else {
+      const c = coachCandidates(s, s.currentWeek + PROGRAM_CONFIG.TUF.weeks)[0];
+      if (c) coaches = [c.a, c.b];
+    }
+    if (!coaches) throw new Error('피날레 주차에 맞붙을 수 있는 랭킹 1~10위 코치 후보가 없습니다');
+  }
+
   if (kind === 'RTU' || kind === 'TUF') {
+    const wc = kind === 'TUF' ? coaches![0].weightClass : pickSeasonClass(s, rng, invites);
+    if (activeClasses(s).length > 1) season.weightClass = wc;
     const need = PROGRAM_CONFIG[kind].participants;
-    const ids = [...invites];
-    while (ids.length < need) ids.push(makeParticipant(s, rng, kind, kind === 'RTU').id);
+    // 시즌 체급이 아닌 초청 FA는 제외 (초청비는 환불)
+    const ids = invites.filter((id) => s.fighters[id].weightClass === wc);
+    const dropped = invites.length - ids.length;
+    if (dropped) {
+      season.invitedIds = ids;
+      addLedger(s, 'OTHER', dropped * PROGRAM_CONFIG.inviteCost, `${PROGRAM_INFO[kind].name}: 다른 체급 초청 ${dropped}명 취소 (초청비 환불)`);
+    }
+    while (ids.length < need) ids.push(makeParticipant(s, rng, kind, kind === 'RTU', season.weightClass).id);
     season.participantIds = ids;
   }
 
@@ -163,15 +202,6 @@ export function launchProgram(state: GameState, kind: ProgramKind, invitedIds: I
 
   if (kind === 'TUF') {
     const finaleWeek = s.currentWeek + PROGRAM_CONFIG.TUF.weeks;
-    let coaches: [Fighter, Fighter] | null = null;
-    if (opts.coachIds) {
-      const [a, b] = opts.coachIds.map((id) => s.fighters[id]);
-      if (!a || !b || a.id === b.id) throw new Error('코치 두 명을 골라 주세요');
-      coaches = [a, b];
-    } else {
-      const c = coachCandidates(s, finaleWeek)[0];
-      if (c) coaches = [c.a, c.b];
-    }
     if (!coaches) throw new Error('피날레 주차에 맞붙을 수 있는 랭킹 1~10위 코치 후보가 없습니다');
     season.coachIds = [coaches[0].id, coaches[1].id];
     // 라이벌 관계가 약하면 시즌 시작과 함께 불꽃이 튐
@@ -316,7 +346,18 @@ function runDwcsWeek(s: GameState, season: ProgramSeason) {
   const fought = new Set(season.bouts.flatMap((b) => [b.fighterAId, b.fighterBId]));
   const invites = season.invitedIds.filter((id) => !fought.has(id) && s.fighters[id]?.status === 'FREE_AGENT').slice(0, n * 2);
   const ids = [...invites];
-  while (ids.length < n * 2) ids.push(makeParticipant(s, rng, 'DWCS').id);
+  // 체급별로 짝이 맞도록: 홀수로 남은 체급에 같은 체급 유망주 한 명씩, 나머지는 두 명씩 같은 체급
+  const multi = activeClasses(s).length > 1;
+  if (multi) {
+    for (const wc of new Set(invites.map((id) => s.fighters[id].weightClass))) {
+      if (invites.filter((id) => s.fighters[id].weightClass === wc).length % 2) ids.push(makeParticipant(s, rng, 'DWCS', false, wc).id);
+    }
+  }
+  while (ids.length < n * 2) {
+    const p = makeParticipant(s, rng, 'DWCS');
+    ids.push(p.id);
+    if (multi && ids.length < n * 2 + 1) ids.push(makeParticipant(s, rng, 'DWCS', false, p.weightClass).id);
+  }
   season.participantIds.push(...ids.filter((id) => !season.participantIds.includes(id)));
   const bouts = pairUp(ids, s).map(([a, b]) => newProgramBout(s, season, `${ep}주차`, s.currentWeek, a, b));
   for (const pb of bouts) {

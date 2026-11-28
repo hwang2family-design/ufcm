@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { Pencil, Save, UserPlus, X } from 'lucide-react';
-import type { FighterOrigin, FighterTrait, FightingStyle, HiddenStatKey, Personality, StatKey } from '@/types/game';
+import type { FighterOrigin, FighterTrait, FightingStyle, HiddenStatKey, Personality, StatKey, WeightClass } from '@/types/game';
+import { WEIGHT_CLASSES, weightClassLabel } from '@/game/weightClass';
 import { useGameStore } from '@/store/gameStore';
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/input';
@@ -63,6 +64,15 @@ export function FighterEditorForm({ draft, onChange }: { draft: FighterDraft; on
         </Field>
         <Field label="국적 (3자리 코드)">
           <Input value={draft.nationality} maxLength={3} onChange={(e) => set('nationality', e.target.value.toUpperCase())} />
+        </Field>
+        <Field label="체급">
+          <NativeSelect value={draft.weightClass ?? 'LIGHTWEIGHT'} onChange={(e) => set('weightClass', e.target.value as WeightClass)}>
+            {WEIGHT_CLASSES.map((x) => (
+              <option key={x} value={x}>
+                {weightClassLabel(x)}
+              </option>
+            ))}
+          </NativeSelect>
         </Field>
         <Field label="스타일">
           <NativeSelect value={draft.style} onChange={(e) => set('style', e.target.value as FightingStyle)}>

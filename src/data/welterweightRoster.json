@@ -1,0 +1,6309 @@
+{
+  "schemaVersion": 2,
+  "name": "UFC 웰터급 실제 로스터 (2026년 11월)",
+  "author": "MMA Promoter AI (scripts/buildFullRoster.ts)",
+  "organization": {
+    "name": "Ultimate Fighting Championship",
+    "shortName": "UFC"
+  },
+  "weightClass": "WELTERWEIGHT",
+  "fighters": [
+    {
+      "id": "ufc-makhachev",
+      "name": "Islam Makhachev",
+      "nameKo": "이슬람 마카체프",
+      "nickname": "Islam",
+      "nationality": "RUS",
+      "age": 35,
+      "weightClass": "WELTERWEIGHT",
+      "style": "WRESTLER",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 15,
+          "combinations": 12,
+          "kicking": 15,
+          "bodyWork": 17,
+          "clinchStriking": 16,
+          "groundAndPound": 17,
+          "punchPower": 15,
+          "kickPower": 10,
+          "headMovement": 13,
+          "blocking": 14,
+          "counterStriking": 15
+        },
+        "grappling": {
+          "takedownOffense": 19,
+          "takedownDefense": 18,
+          "chainWrestling": 19,
+          "clinchControl": 18,
+          "cageEscape": 19,
+          "topControl": 19,
+          "guardPassing": 18,
+          "guardPlay": 17,
+          "scrambling": 18,
+          "submissionOffense": 18,
+          "submissionDefense": 17
+        },
+        "mental": {
+          "aggression": 15,
+          "composure": 18,
+          "fightIQ": 18,
+          "distanceControl": 15,
+          "heart": 17,
+          "adaptability": 19,
+          "killerInstinct": 17,
+          "paceControl": 17,
+          "discipline": 16,
+          "feinting": 16,
+          "showmanship": 9
+        },
+        "physical": {
+          "footwork": 15,
+          "handSpeed": 15,
+          "explosiveness": 17,
+          "strength": 15,
+          "cardio": 16,
+          "chin": 14,
+          "bodyDurability": 17,
+          "legDurability": 17,
+          "flexibility": 18,
+          "weightCut": 12,
+          "naturalFitness": 12
+        }
+      },
+      "hiddenStats": {
+        "consistency": 19,
+        "importantMatches": 18,
+        "injuryProneness": 8,
+        "dirtiness": 3,
+        "mmaTranslation": 15,
+        "ambition": 18
+      },
+      "traits": [],
+      "potential": 17,
+      "physical": {
+        "heightCm": 178,
+        "reachCm": 179,
+        "stance": "SOUTHPAW"
+      },
+      "popularity": 94,
+      "morale": 85,
+      "rank": 0,
+      "record": {
+        "wins": 28,
+        "losses": 1,
+        "draws": 0,
+        "koWins": 5,
+        "submissionWins": 13,
+        "decisionWins": 10,
+        "streak": 16
+      },
+      "rivalries": {
+        "ufc-jdm": 45,
+        "ufc-belal": 25,
+        "ufc-garry": 40
+      },
+      "contract": {
+        "fightMoney": 800000,
+        "winBonus": 800000,
+        "ppvSharePercent": 6,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "하빕의 후계자. 라이트급 왕좌를 내려놓고 웰터급으로 올라와 델라 매달레나를 꺾고 두 체급 챔피언이 됐다.",
+      "personaTags": [
+        "\"아버지의 계획\"",
+        "다게스탄",
+        "하빕 팀"
+      ],
+      "titles": [
+        "WELTERWEIGHT"
+      ],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-jdm",
+      "name": "Jack Della Maddalena",
+      "nameKo": "잭 델라 매달레나",
+      "nickname": "JDM",
+      "nationality": "AUS",
+      "age": 30,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 18,
+          "combinations": 18,
+          "kicking": 15,
+          "bodyWork": 17,
+          "clinchStriking": 14,
+          "groundAndPound": 13,
+          "punchPower": 14,
+          "kickPower": 12,
+          "headMovement": 16,
+          "blocking": 16,
+          "counterStriking": 17
+        },
+        "grappling": {
+          "takedownOffense": 11,
+          "takedownDefense": 15,
+          "chainWrestling": 13,
+          "clinchControl": 15,
+          "cageEscape": 14,
+          "topControl": 14,
+          "guardPassing": 13,
+          "guardPlay": 12,
+          "scrambling": 14,
+          "submissionOffense": 11,
+          "submissionDefense": 14
+        },
+        "mental": {
+          "aggression": 16,
+          "composure": 14,
+          "fightIQ": 16,
+          "distanceControl": 15,
+          "heart": 17,
+          "adaptability": 14,
+          "killerInstinct": 14,
+          "paceControl": 17,
+          "discipline": 13,
+          "feinting": 16,
+          "showmanship": 9
+        },
+        "physical": {
+          "footwork": 15,
+          "handSpeed": 17,
+          "explosiveness": 14,
+          "strength": 16,
+          "cardio": 17,
+          "chin": 16,
+          "bodyDurability": 16,
+          "legDurability": 14,
+          "flexibility": 16,
+          "weightCut": 13,
+          "naturalFitness": 14
+        }
+      },
+      "hiddenStats": {
+        "consistency": 13,
+        "importantMatches": 16,
+        "injuryProneness": 7,
+        "dirtiness": 6,
+        "mmaTranslation": 15,
+        "ambition": 18
+      },
+      "traits": [],
+      "potential": 16,
+      "physical": {
+        "heightCm": 180,
+        "reachCm": 185,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 75,
+      "morale": 60,
+      "rank": 1,
+      "record": {
+        "wins": 18,
+        "losses": 3,
+        "draws": 0,
+        "koWins": 12,
+        "submissionWins": 2,
+        "decisionWins": 4,
+        "streak": -1
+      },
+      "rivalries": {
+        "ufc-makhachev": 45,
+        "ufc-belal": 50
+      },
+      "contract": {
+        "fightMoney": 300000,
+        "winBonus": 300000,
+        "ppvSharePercent": 1,
+        "fightsRemaining": 4,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "퍼스 출신의 복서형 타격가. 벨랄을 꺾고 챔피언에 올랐지만 마카체프에게 벨트를 내줬다.",
+      "personaTags": [
+        "호주",
+        "바디샷"
+      ],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-belal",
+      "name": "Belal Muhammad",
+      "nameKo": "벨랄 무하마드",
+      "nickname": "Remember The Name",
+      "nationality": "USA",
+      "age": 38,
+      "weightClass": "WELTERWEIGHT",
+      "style": "WRESTLER",
+      "personality": "VETERAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 14,
+          "combinations": 16,
+          "kicking": 13,
+          "bodyWork": 15,
+          "clinchStriking": 14,
+          "groundAndPound": 15,
+          "punchPower": 11,
+          "kickPower": 11,
+          "headMovement": 14,
+          "blocking": 15,
+          "counterStriking": 13
+        },
+        "grappling": {
+          "takedownOffense": 17,
+          "takedownDefense": 18,
+          "chainWrestling": 17,
+          "clinchControl": 18,
+          "cageEscape": 15,
+          "topControl": 18,
+          "guardPassing": 16,
+          "guardPlay": 14,
+          "scrambling": 15,
+          "submissionOffense": 15,
+          "submissionDefense": 14
+        },
+        "mental": {
+          "aggression": 16,
+          "composure": 16,
+          "fightIQ": 18,
+          "distanceControl": 16,
+          "heart": 15,
+          "adaptability": 16,
+          "killerInstinct": 15,
+          "paceControl": 17,
+          "discipline": 13,
+          "feinting": 13,
+          "showmanship": 15
+        },
+        "physical": {
+          "footwork": 13,
+          "handSpeed": 13,
+          "explosiveness": 14,
+          "strength": 16,
+          "cardio": 18,
+          "chin": 15,
+          "bodyDurability": 15,
+          "legDurability": 16,
+          "flexibility": 14,
+          "weightCut": 12,
+          "naturalFitness": 10
+        }
+      },
+      "hiddenStats": {
+        "consistency": 17,
+        "importantMatches": 13,
+        "injuryProneness": 11,
+        "dirtiness": 4,
+        "mmaTranslation": 17,
+        "ambition": 17
+      },
+      "traits": [],
+      "potential": 16,
+      "physical": {
+        "heightCm": 178,
+        "reachCm": 183,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 70,
+      "morale": 60,
+      "rank": 2,
+      "record": {
+        "wins": 24,
+        "losses": 5,
+        "draws": 0,
+        "koWins": 5,
+        "submissionWins": 1,
+        "decisionWins": 18,
+        "streak": -1
+      },
+      "rivalries": {
+        "ufc-makhachev": 25,
+        "ufc-jdm": 50,
+        "ufc-ledwards": 60,
+        "ufc-garry": 45
+      },
+      "contract": {
+        "fightMoney": 300000,
+        "winBonus": 300000,
+        "ppvSharePercent": 1,
+        "fightsRemaining": 4,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "시카고 출신의 전 챔피언. 압박과 체인 레슬링으로 상대를 질식시킨다.",
+      "personaTags": [
+        "\"Remember The Name\"",
+        "팔레스타인계"
+      ],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-shavkat",
+      "name": "Shavkat Rakhmonov",
+      "nameKo": "샤브캣 라흐모노프",
+      "nickname": "Nomad",
+      "nationality": "KAZ",
+      "age": 31,
+      "weightClass": "WELTERWEIGHT",
+      "style": "ALL_ROUNDER",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 16,
+          "combinations": 16,
+          "kicking": 17,
+          "bodyWork": 14,
+          "clinchStriking": 14,
+          "groundAndPound": 14,
+          "punchPower": 19,
+          "kickPower": 19,
+          "headMovement": 14,
+          "blocking": 14,
+          "counterStriking": 15
+        },
+        "grappling": {
+          "takedownOffense": 14,
+          "takedownDefense": 17,
+          "chainWrestling": 16,
+          "clinchControl": 14,
+          "cageEscape": 14,
+          "topControl": 16,
+          "guardPassing": 14,
+          "guardPlay": 14,
+          "scrambling": 14,
+          "submissionOffense": 17,
+          "submissionDefense": 14
+        },
+        "mental": {
+          "aggression": 15,
+          "composure": 18,
+          "fightIQ": 17,
+          "distanceControl": 16,
+          "heart": 16,
+          "adaptability": 16,
+          "killerInstinct": 19,
+          "paceControl": 16,
+          "discipline": 15,
+          "feinting": 18,
+          "showmanship": 7
+        },
+        "physical": {
+          "footwork": 17,
+          "handSpeed": 14,
+          "explosiveness": 17,
+          "strength": 16,
+          "cardio": 14,
+          "chin": 17,
+          "bodyDurability": 16,
+          "legDurability": 15,
+          "flexibility": 15,
+          "weightCut": 14,
+          "naturalFitness": 13
+        }
+      },
+      "hiddenStats": {
+        "consistency": 17,
+        "importantMatches": 11,
+        "injuryProneness": 13,
+        "dirtiness": 4,
+        "mmaTranslation": 15,
+        "ambition": 18
+      },
+      "traits": [],
+      "potential": 17,
+      "physical": {
+        "heightCm": 185,
+        "reachCm": 196,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 70,
+      "morale": 85,
+      "rank": 3,
+      "record": {
+        "wins": 19,
+        "losses": 0,
+        "draws": 0,
+        "koWins": 8,
+        "submissionWins": 11,
+        "decisionWins": 0,
+        "streak": 19
+      },
+      "rivalries": {
+        "ufc-garry": 45
+      },
+      "contract": {
+        "fightMoney": 300000,
+        "winBonus": 300000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 4,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "무패의 카자흐스탄 피니셔. 모든 승리를 KO나 서브미션으로 끝냈다.",
+      "personaTags": [
+        "무패",
+        "전원 피니시"
+      ],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-garry",
+      "name": "Ian Machado Garry",
+      "nameKo": "이안 마차도 게리",
+      "nickname": "The Future",
+      "nationality": "IRL",
+      "age": 28,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "TRASH_TALKER",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 17,
+          "combinations": 17,
+          "kicking": 17,
+          "bodyWork": 14,
+          "clinchStriking": 16,
+          "groundAndPound": 15,
+          "punchPower": 17,
+          "kickPower": 18,
+          "headMovement": 14,
+          "blocking": 14,
+          "counterStriking": 14
+        },
+        "grappling": {
+          "takedownOffense": 13,
+          "takedownDefense": 15,
+          "chainWrestling": 13,
+          "clinchControl": 14,
+          "cageEscape": 14,
+          "topControl": 12,
+          "guardPassing": 13,
+          "guardPlay": 13,
+          "scrambling": 14,
+          "submissionOffense": 13,
+          "submissionDefense": 14
+        },
+        "mental": {
+          "aggression": 16,
+          "composure": 14,
+          "fightIQ": 16,
+          "distanceControl": 18,
+          "heart": 15,
+          "adaptability": 15,
+          "killerInstinct": 16,
+          "paceControl": 14,
+          "discipline": 14,
+          "feinting": 17,
+          "showmanship": 18
+        },
+        "physical": {
+          "footwork": 17,
+          "handSpeed": 16,
+          "explosiveness": 14,
+          "strength": 13,
+          "cardio": 14,
+          "chin": 15,
+          "bodyDurability": 16,
+          "legDurability": 17,
+          "flexibility": 14,
+          "weightCut": 14,
+          "naturalFitness": 14
+        }
+      },
+      "hiddenStats": {
+        "consistency": 13,
+        "importantMatches": 11,
+        "injuryProneness": 9,
+        "dirtiness": 6,
+        "mmaTranslation": 16,
+        "ambition": 19
+      },
+      "traits": [],
+      "potential": 17,
+      "physical": {
+        "heightCm": 191,
+        "reachCm": 190,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 75,
+      "morale": 72,
+      "rank": 4,
+      "record": {
+        "wins": 16,
+        "losses": 1,
+        "draws": 0,
+        "koWins": 6,
+        "submissionWins": 1,
+        "decisionWins": 9,
+        "streak": 1
+      },
+      "rivalries": {
+        "ufc-makhachev": 40,
+        "ufc-belal": 45,
+        "ufc-shavkat": 45,
+        "ufc-prates": 40,
+        "ufc-covington": 40
+      },
+      "contract": {
+        "fightMoney": 250000,
+        "winBonus": 250000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 4,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "\"미래\"를 자처하는 더블린 출신 장신 타격가. 화려한 언변으로 늘 화제를 만든다.",
+      "personaTags": [
+        "아일랜드",
+        "\"The Future\""
+      ],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-morales",
+      "name": "Michael Morales",
+      "nameKo": "마이클 모랄레스",
+      "nickname": "Michael",
+      "nationality": "ECU",
+      "age": 27,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 16,
+          "combinations": 15,
+          "kicking": 15,
+          "bodyWork": 16,
+          "clinchStriking": 14,
+          "groundAndPound": 13,
+          "punchPower": 18,
+          "kickPower": 16,
+          "headMovement": 14,
+          "blocking": 16,
+          "counterStriking": 14
+        },
+        "grappling": {
+          "takedownOffense": 12,
+          "takedownDefense": 16,
+          "chainWrestling": 11,
+          "clinchControl": 14,
+          "cageEscape": 16,
+          "topControl": 12,
+          "guardPassing": 11,
+          "guardPlay": 14,
+          "scrambling": 15,
+          "submissionOffense": 12,
+          "submissionDefense": 15
+        },
+        "mental": {
+          "aggression": 14,
+          "composure": 13,
+          "fightIQ": 12,
+          "distanceControl": 16,
+          "heart": 14,
+          "adaptability": 13,
+          "killerInstinct": 17,
+          "paceControl": 15,
+          "discipline": 15,
+          "feinting": 14,
+          "showmanship": 7
+        },
+        "physical": {
+          "footwork": 17,
+          "handSpeed": 14,
+          "explosiveness": 17,
+          "strength": 15,
+          "cardio": 13,
+          "chin": 14,
+          "bodyDurability": 16,
+          "legDurability": 14,
+          "flexibility": 16,
+          "weightCut": 14,
+          "naturalFitness": 12
+        }
+      },
+      "hiddenStats": {
+        "consistency": 11,
+        "importantMatches": 11,
+        "injuryProneness": 7,
+        "dirtiness": 6,
+        "mmaTranslation": 15,
+        "ambition": 18
+      },
+      "traits": [],
+      "potential": 18,
+      "physical": {
+        "heightCm": 183,
+        "reachCm": 198,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 60,
+      "morale": 85,
+      "rank": 5,
+      "record": {
+        "wins": 18,
+        "losses": 0,
+        "draws": 0,
+        "koWins": 12,
+        "submissionWins": 1,
+        "decisionWins": 5,
+        "streak": 18
+      },
+      "rivalries": {
+        "ufc-brady": 30
+      },
+      "contract": {
+        "fightMoney": 200000,
+        "winBonus": 200000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 4,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "에콰도르의 무패 파워 타격가. 긴 리치와 한 방으로 정상권에 진입했다.",
+      "personaTags": [
+        "무패",
+        "에콰도르"
+      ],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-brady",
+      "name": "Sean Brady",
+      "nameKo": "션 브래디",
+      "nickname": "Sean",
+      "nationality": "USA",
+      "age": 34,
+      "weightClass": "WELTERWEIGHT",
+      "style": "BJJ_SPECIALIST",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 9,
+          "combinations": 11,
+          "kicking": 10,
+          "bodyWork": 13,
+          "clinchStriking": 14,
+          "groundAndPound": 15,
+          "punchPower": 11,
+          "kickPower": 8,
+          "headMovement": 9,
+          "blocking": 14,
+          "counterStriking": 11
+        },
+        "grappling": {
+          "takedownOffense": 16,
+          "takedownDefense": 13,
+          "chainWrestling": 16,
+          "clinchControl": 18,
+          "cageEscape": 17,
+          "topControl": 18,
+          "guardPassing": 18,
+          "guardPlay": 17,
+          "scrambling": 18,
+          "submissionOffense": 17,
+          "submissionDefense": 17
+        },
+        "mental": {
+          "aggression": 15,
+          "composure": 16,
+          "fightIQ": 15,
+          "distanceControl": 14,
+          "heart": 15,
+          "adaptability": 15,
+          "killerInstinct": 15,
+          "paceControl": 14,
+          "discipline": 12,
+          "feinting": 13,
+          "showmanship": 7
+        },
+        "physical": {
+          "footwork": 15,
+          "handSpeed": 13,
+          "explosiveness": 13,
+          "strength": 15,
+          "cardio": 15,
+          "chin": 12,
+          "bodyDurability": 15,
+          "legDurability": 13,
+          "flexibility": 16,
+          "weightCut": 14,
+          "naturalFitness": 13
+        }
+      },
+      "hiddenStats": {
+        "consistency": 11,
+        "importantMatches": 13,
+        "injuryProneness": 9,
+        "dirtiness": 5,
+        "mmaTranslation": 15,
+        "ambition": 12
+      },
+      "traits": [],
+      "potential": 15,
+      "physical": {
+        "heightCm": 178,
+        "reachCm": 183,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 45,
+      "morale": 72,
+      "rank": 6,
+      "record": {
+        "wins": 18,
+        "losses": 2,
+        "draws": 0,
+        "koWins": 4,
+        "submissionWins": 8,
+        "decisionWins": 6,
+        "streak": 1
+      },
+      "rivalries": {
+        "ufc-ledwards": 35,
+        "ufc-morales": 30
+      },
+      "contract": {
+        "fightMoney": 150000,
+        "winBonus": 150000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "필라델피아 출신 압박형 그래플러. 레온 에드워즈를 상대로 그래플링 완승을 거뒀다.",
+      "personaTags": [
+        "필라델피아"
+      ],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-ledwards",
+      "name": "Leon Edwards",
+      "nameKo": "레온 에드워즈",
+      "nickname": "Rocky",
+      "nationality": "GBR",
+      "age": 35,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 13,
+          "combinations": 13,
+          "kicking": 17,
+          "bodyWork": 14,
+          "clinchStriking": 16,
+          "groundAndPound": 13,
+          "punchPower": 13,
+          "kickPower": 18,
+          "headMovement": 16,
+          "blocking": 13,
+          "counterStriking": 17
+        },
+        "grappling": {
+          "takedownOffense": 13,
+          "takedownDefense": 15,
+          "chainWrestling": 15,
+          "clinchControl": 15,
+          "cageEscape": 15,
+          "topControl": 13,
+          "guardPassing": 13,
+          "guardPlay": 14,
+          "scrambling": 14,
+          "submissionOffense": 15,
+          "submissionDefense": 13
+        },
+        "mental": {
+          "aggression": 11,
+          "composure": 17,
+          "fightIQ": 19,
+          "distanceControl": 15,
+          "heart": 13,
+          "adaptability": 15,
+          "killerInstinct": 15,
+          "paceControl": 16,
+          "discipline": 14,
+          "feinting": 15,
+          "showmanship": 7
+        },
+        "physical": {
+          "footwork": 14,
+          "handSpeed": 15,
+          "explosiveness": 14,
+          "strength": 13,
+          "cardio": 15,
+          "chin": 13,
+          "bodyDurability": 15,
+          "legDurability": 16,
+          "flexibility": 15,
+          "weightCut": 12,
+          "naturalFitness": 13
+        }
+      },
+      "hiddenStats": {
+        "consistency": 12,
+        "importantMatches": 16,
+        "injuryProneness": 7,
+        "dirtiness": 4,
+        "mmaTranslation": 15,
+        "ambition": 14
+      },
+      "traits": [],
+      "potential": 15,
+      "physical": {
+        "heightCm": 188,
+        "reachCm": 188,
+        "stance": "SOUTHPAW"
+      },
+      "popularity": 72,
+      "morale": 60,
+      "rank": 7,
+      "record": {
+        "wins": 22,
+        "losses": 5,
+        "draws": 0,
+        "koWins": 7,
+        "submissionWins": 3,
+        "decisionWins": 12,
+        "streak": -2
+      },
+      "rivalries": {
+        "ufc-belal": 60,
+        "ufc-covington": 65,
+        "ufc-kusman": 70,
+        "ufc-brady": 35
+      },
+      "contract": {
+        "fightMoney": 300000,
+        "winBonus": 300000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "전 챔피언. 우스만을 하이킥으로 쓰러뜨린 장면은 역사에 남았다. 연패를 끊고 반등을 노린다.",
+      "personaTags": [
+        "버밍엄",
+        "자메이카 출생"
+      ],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-kusman",
+      "name": "Kamaru Usman",
+      "nameKo": "카마루 우스만",
+      "nickname": "The Nigerian Nightmare",
+      "nationality": "NGA",
+      "age": 39,
+      "weightClass": "WELTERWEIGHT",
+      "style": "WRESTLER",
+      "personality": "VETERAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 12,
+          "combinations": 12,
+          "kicking": 12,
+          "bodyWork": 15,
+          "clinchStriking": 15,
+          "groundAndPound": 17,
+          "punchPower": 16,
+          "kickPower": 12,
+          "headMovement": 14,
+          "blocking": 13,
+          "counterStriking": 13
+        },
+        "grappling": {
+          "takedownOffense": 17,
+          "takedownDefense": 17,
+          "chainWrestling": 18,
+          "clinchControl": 18,
+          "cageEscape": 15,
+          "topControl": 18,
+          "guardPassing": 15,
+          "guardPlay": 11,
+          "scrambling": 16,
+          "submissionOffense": 14,
+          "submissionDefense": 13
+        },
+        "mental": {
+          "aggression": 14,
+          "composure": 17,
+          "fightIQ": 17,
+          "distanceControl": 13,
+          "heart": 13,
+          "adaptability": 15,
+          "killerInstinct": 15,
+          "paceControl": 13,
+          "discipline": 13,
+          "feinting": 13,
+          "showmanship": 8
+        },
+        "physical": {
+          "footwork": 12,
+          "handSpeed": 11,
+          "explosiveness": 15,
+          "strength": 18,
+          "cardio": 17,
+          "chin": 15,
+          "bodyDurability": 15,
+          "legDurability": 13,
+          "flexibility": 13,
+          "weightCut": 12,
+          "naturalFitness": 12
+        }
+      },
+      "hiddenStats": {
+        "consistency": 13,
+        "importantMatches": 17,
+        "injuryProneness": 14,
+        "dirtiness": 4,
+        "mmaTranslation": 17,
+        "ambition": 16
+      },
+      "traits": [],
+      "potential": 15,
+      "physical": {
+        "heightCm": 183,
+        "reachCm": 193,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 75,
+      "morale": 72,
+      "rank": 8,
+      "record": {
+        "wins": 21,
+        "losses": 4,
+        "draws": 0,
+        "koWins": 9,
+        "submissionWins": 1,
+        "decisionWins": 11,
+        "streak": 1
+      },
+      "rivalries": {
+        "ufc-covington": 85,
+        "ufc-ledwards": 70
+      },
+      "contract": {
+        "fightMoney": 350000,
+        "winBonus": 350000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "5차 방어를 이뤄낸 전 웰터급 챔피언. 무릎 부상을 딛고 마지막 타이틀 도전을 노린다.",
+      "personaTags": [
+        "\"나이지리아의 악몽\"",
+        "전 챔피언"
+      ],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-prates",
+      "name": "Carlos Prates",
+      "nameKo": "카를로스 프라치스",
+      "nickname": "The Nightmare",
+      "nationality": "BRA",
+      "age": 32,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "VILLAIN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 13,
+          "combinations": 13,
+          "kicking": 18,
+          "bodyWork": 13,
+          "clinchStriking": 17,
+          "groundAndPound": 14,
+          "punchPower": 18,
+          "kickPower": 17,
+          "headMovement": 15,
+          "blocking": 13,
+          "counterStriking": 13
+        },
+        "grappling": {
+          "takedownOffense": 13,
+          "takedownDefense": 14,
+          "chainWrestling": 14,
+          "clinchControl": 14,
+          "cageEscape": 14,
+          "topControl": 14,
+          "guardPassing": 13,
+          "guardPlay": 15,
+          "scrambling": 15,
+          "submissionOffense": 13,
+          "submissionDefense": 13
+        },
+        "mental": {
+          "aggression": 14,
+          "composure": 14,
+          "fightIQ": 14,
+          "distanceControl": 15,
+          "heart": 14,
+          "adaptability": 13,
+          "killerInstinct": 17,
+          "paceControl": 14,
+          "discipline": 13,
+          "feinting": 17,
+          "showmanship": 13
+        },
+        "physical": {
+          "footwork": 15,
+          "handSpeed": 15,
+          "explosiveness": 16,
+          "strength": 13,
+          "cardio": 12,
+          "chin": 15,
+          "bodyDurability": 15,
+          "legDurability": 14,
+          "flexibility": 13,
+          "weightCut": 12,
+          "naturalFitness": 12
+        }
+      },
+      "hiddenStats": {
+        "consistency": 11,
+        "importantMatches": 13,
+        "injuryProneness": 8,
+        "dirtiness": 7,
+        "mmaTranslation": 17,
+        "ambition": 14
+      },
+      "traits": [],
+      "potential": 15,
+      "physical": {
+        "heightCm": 185,
+        "reachCm": 196,
+        "stance": "SWITCH"
+      },
+      "popularity": 55,
+      "morale": 60,
+      "rank": 9,
+      "record": {
+        "wins": 22,
+        "losses": 7,
+        "draws": 0,
+        "koWins": 15,
+        "submissionWins": 2,
+        "decisionWins": 5,
+        "streak": -1
+      },
+      "rivalries": {
+        "ufc-garry": 40
+      },
+      "contract": {
+        "fightMoney": 150000,
+        "winBonus": 150000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "파이팅 너드 소속의 무에타이 파이터. 팔꿈치와 니킥이 날카롭다.",
+      "personaTags": [
+        "파이팅 너드"
+      ],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-buckley",
+      "name": "Joaquin Buckley",
+      "nameKo": "호아킨 버클리",
+      "nickname": "New Mansa",
+      "nationality": "USA",
+      "age": 32,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "TRASH_TALKER",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 14,
+          "combinations": 13,
+          "kicking": 15,
+          "bodyWork": 15,
+          "clinchStriking": 15,
+          "groundAndPound": 15,
+          "punchPower": 18,
+          "kickPower": 14,
+          "headMovement": 13,
+          "blocking": 14,
+          "counterStriking": 13
+        },
+        "grappling": {
+          "takedownOffense": 14,
+          "takedownDefense": 15,
+          "chainWrestling": 15,
+          "clinchControl": 15,
+          "cageEscape": 14,
+          "topControl": 13,
+          "guardPassing": 15,
+          "guardPlay": 14,
+          "scrambling": 13,
+          "submissionOffense": 13,
+          "submissionDefense": 15
+        },
+        "mental": {
+          "aggression": 16,
+          "composure": 14,
+          "fightIQ": 14,
+          "distanceControl": 12,
+          "heart": 16,
+          "adaptability": 15,
+          "killerInstinct": 19,
+          "paceControl": 15,
+          "discipline": 12,
+          "feinting": 15,
+          "showmanship": 16
+        },
+        "physical": {
+          "footwork": 13,
+          "handSpeed": 14,
+          "explosiveness": 18,
+          "strength": 15,
+          "cardio": 13,
+          "chin": 16,
+          "bodyDurability": 15,
+          "legDurability": 15,
+          "flexibility": 13,
+          "weightCut": 13,
+          "naturalFitness": 13
+        }
+      },
+      "hiddenStats": {
+        "consistency": 13,
+        "importantMatches": 13,
+        "injuryProneness": 9,
+        "dirtiness": 6,
+        "mmaTranslation": 15,
+        "ambition": 12
+      },
+      "traits": [],
+      "potential": 15,
+      "physical": {
+        "heightCm": 178,
+        "reachCm": 193,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 55,
+      "morale": 60,
+      "rank": 10,
+      "record": {
+        "wins": 21,
+        "losses": 7,
+        "draws": 0,
+        "koWins": 15,
+        "submissionWins": 0,
+        "decisionWins": 6,
+        "streak": -1
+      },
+      "rivalries": {
+        "ufc-covington": 55,
+        "ufc-holland": 30
+      },
+      "contract": {
+        "fightMoney": 130000,
+        "winBonus": 130000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "역대급 백스핀 킥 KO로 이름을 알린 파워 펀처. 콜비에게 거침없이 도발했다.",
+      "personaTags": [
+        "세인트루이스"
+      ],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-bonfim",
+      "name": "Gabriel Bonfim",
+      "nameKo": "가브리엘 봉핌",
+      "nickname": "Marretinha",
+      "nationality": "BRA",
+      "age": 28,
+      "weightClass": "WELTERWEIGHT",
+      "style": "BJJ_SPECIALIST",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 10,
+          "combinations": 10,
+          "kicking": 13,
+          "bodyWork": 14,
+          "clinchStriking": 13,
+          "groundAndPound": 15,
+          "punchPower": 10,
+          "kickPower": 13,
+          "headMovement": 12,
+          "blocking": 11,
+          "counterStriking": 12
+        },
+        "grappling": {
+          "takedownOffense": 12,
+          "takedownDefense": 11,
+          "chainWrestling": 13,
+          "clinchControl": 15,
+          "cageEscape": 13,
+          "topControl": 16,
+          "guardPassing": 17,
+          "guardPlay": 19,
+          "scrambling": 14,
+          "submissionOffense": 17,
+          "submissionDefense": 16
+        },
+        "mental": {
+          "aggression": 13,
+          "composure": 12,
+          "fightIQ": 13,
+          "distanceControl": 15,
+          "heart": 14,
+          "adaptability": 12,
+          "killerInstinct": 15,
+          "paceControl": 13,
+          "discipline": 14,
+          "feinting": 15,
+          "showmanship": 7
+        },
+        "physical": {
+          "footwork": 14,
+          "handSpeed": 14,
+          "explosiveness": 14,
+          "strength": 15,
+          "cardio": 13,
+          "chin": 13,
+          "bodyDurability": 15,
+          "legDurability": 15,
+          "flexibility": 18,
+          "weightCut": 14,
+          "naturalFitness": 13
+        }
+      },
+      "hiddenStats": {
+        "consistency": 11,
+        "importantMatches": 12,
+        "injuryProneness": 8,
+        "dirtiness": 6,
+        "mmaTranslation": 15,
+        "ambition": 15
+      },
+      "traits": [],
+      "potential": 17,
+      "physical": {
+        "heightCm": 185,
+        "reachCm": 188,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 35,
+      "morale": 85,
+      "rank": 11,
+      "record": {
+        "wins": 18,
+        "losses": 1,
+        "draws": 0,
+        "koWins": 5,
+        "submissionWins": 11,
+        "decisionWins": 2,
+        "streak": 3
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 90000,
+        "winBonus": 90000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "빠른 서브미션 피니시를 자랑하는 브라질 유망주.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-neal",
+      "name": "Geoff Neal",
+      "nameKo": "제프 닐",
+      "nickname": "Handz of Steel",
+      "nationality": "USA",
+      "age": 36,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 17,
+          "combinations": 15,
+          "kicking": 12,
+          "bodyWork": 15,
+          "clinchStriking": 15,
+          "groundAndPound": 13,
+          "punchPower": 18,
+          "kickPower": 11,
+          "headMovement": 14,
+          "blocking": 14,
+          "counterStriking": 14
+        },
+        "grappling": {
+          "takedownOffense": 15,
+          "takedownDefense": 14,
+          "chainWrestling": 15,
+          "clinchControl": 15,
+          "cageEscape": 15,
+          "topControl": 15,
+          "guardPassing": 13,
+          "guardPlay": 15,
+          "scrambling": 13,
+          "submissionOffense": 13,
+          "submissionDefense": 15
+        },
+        "mental": {
+          "aggression": 13,
+          "composure": 16,
+          "fightIQ": 17,
+          "distanceControl": 15,
+          "heart": 15,
+          "adaptability": 15,
+          "killerInstinct": 15,
+          "paceControl": 15,
+          "discipline": 14,
+          "feinting": 13,
+          "showmanship": 7
+        },
+        "physical": {
+          "footwork": 13,
+          "handSpeed": 14,
+          "explosiveness": 14,
+          "strength": 15,
+          "cardio": 11,
+          "chin": 12,
+          "bodyDurability": 13,
+          "legDurability": 13,
+          "flexibility": 14,
+          "weightCut": 14,
+          "naturalFitness": 13
+        }
+      },
+      "hiddenStats": {
+        "consistency": 13,
+        "importantMatches": 11,
+        "injuryProneness": 9,
+        "dirtiness": 5,
+        "mmaTranslation": 17,
+        "ambition": 12
+      },
+      "traits": [],
+      "potential": 15,
+      "physical": {
+        "heightCm": 180,
+        "reachCm": 190,
+        "stance": "SOUTHPAW"
+      },
+      "popularity": 40,
+      "morale": 72,
+      "rank": 12,
+      "record": {
+        "wins": 16,
+        "losses": 6,
+        "draws": 0,
+        "koWins": 9,
+        "submissionWins": 1,
+        "decisionWins": 6,
+        "streak": 1
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 110000,
+        "winBonus": 110000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "사우스포 복싱이 날카로운 텍사스 타격가.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-holland",
+      "name": "Kevin Holland",
+      "nameKo": "케빈 홀랜드",
+      "nickname": "Trailblazer",
+      "nationality": "USA",
+      "age": 33,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "TRASH_TALKER",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 12,
+          "combinations": 12,
+          "kicking": 14,
+          "bodyWork": 15,
+          "clinchStriking": 14,
+          "groundAndPound": 14,
+          "punchPower": 11,
+          "kickPower": 12,
+          "headMovement": 13,
+          "blocking": 13,
+          "counterStriking": 11
+        },
+        "grappling": {
+          "takedownOffense": 10,
+          "takedownDefense": 10,
+          "chainWrestling": 10,
+          "clinchControl": 13,
+          "cageEscape": 13,
+          "topControl": 13,
+          "guardPassing": 14,
+          "guardPlay": 15,
+          "scrambling": 15,
+          "submissionOffense": 15,
+          "submissionDefense": 15
+        },
+        "mental": {
+          "aggression": 15,
+          "composure": 16,
+          "fightIQ": 16,
+          "distanceControl": 17,
+          "heart": 15,
+          "adaptability": 14,
+          "killerInstinct": 14,
+          "paceControl": 13,
+          "discipline": 13,
+          "feinting": 13,
+          "showmanship": 19
+        },
+        "physical": {
+          "footwork": 16,
+          "handSpeed": 13,
+          "explosiveness": 14,
+          "strength": 13,
+          "cardio": 13,
+          "chin": 12,
+          "bodyDurability": 15,
+          "legDurability": 13,
+          "flexibility": 16,
+          "weightCut": 13,
+          "naturalFitness": 12
+        }
+      },
+      "hiddenStats": {
+        "consistency": 11,
+        "importantMatches": 13,
+        "injuryProneness": 8,
+        "dirtiness": 6,
+        "mmaTranslation": 15,
+        "ambition": 12
+      },
+      "traits": [],
+      "potential": 14,
+      "physical": {
+        "heightCm": 191,
+        "reachCm": 206,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 65,
+      "morale": 72,
+      "rank": 13,
+      "record": {
+        "wins": 28,
+        "losses": 13,
+        "draws": 0,
+        "koWins": 11,
+        "submissionWins": 10,
+        "decisionWins": 7,
+        "streak": 1
+      },
+      "rivalries": {
+        "ufc-buckley": 30
+      },
+      "contract": {
+        "fightMoney": 150000,
+        "winBonus": 150000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "옥타곤의 수다쟁이. 미들급과 웰터급을 오가며 어떤 대타 제안도 수락한다.",
+      "personaTags": [
+        "입담",
+        "대타 전문"
+      ],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-covington",
+      "name": "Colby Covington",
+      "nameKo": "콜비 코빙턴",
+      "nickname": "Chaos",
+      "nationality": "USA",
+      "age": 38,
+      "weightClass": "WELTERWEIGHT",
+      "style": "WRESTLER",
+      "personality": "VILLAIN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 13,
+          "combinations": 14,
+          "kicking": 12,
+          "bodyWork": 14,
+          "clinchStriking": 14,
+          "groundAndPound": 16,
+          "punchPower": 13,
+          "kickPower": 10,
+          "headMovement": 11,
+          "blocking": 13,
+          "counterStriking": 11
+        },
+        "grappling": {
+          "takedownOffense": 18,
+          "takedownDefense": 16,
+          "chainWrestling": 17,
+          "clinchControl": 16,
+          "cageEscape": 16,
+          "topControl": 18,
+          "guardPassing": 13,
+          "guardPlay": 11,
+          "scrambling": 15,
+          "submissionOffense": 12,
+          "submissionDefense": 15
+        },
+        "mental": {
+          "aggression": 15,
+          "composure": 16,
+          "fightIQ": 17,
+          "distanceControl": 13,
+          "heart": 15,
+          "adaptability": 13,
+          "killerInstinct": 14,
+          "paceControl": 17,
+          "discipline": 12,
+          "feinting": 11,
+          "showmanship": 19
+        },
+        "physical": {
+          "footwork": 13,
+          "handSpeed": 13,
+          "explosiveness": 13,
+          "strength": 15,
+          "cardio": 19,
+          "chin": 12,
+          "bodyDurability": 13,
+          "legDurability": 13,
+          "flexibility": 14,
+          "weightCut": 13,
+          "naturalFitness": 10
+        }
+      },
+      "hiddenStats": {
+        "consistency": 13,
+        "importantMatches": 11,
+        "injuryProneness": 12,
+        "dirtiness": 10,
+        "mmaTranslation": 15,
+        "ambition": 16
+      },
+      "traits": [],
+      "potential": 15,
+      "physical": {
+        "heightCm": 180,
+        "reachCm": 183,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 75,
+      "morale": 60,
+      "rank": 14,
+      "record": {
+        "wins": 17,
+        "losses": 5,
+        "draws": 0,
+        "koWins": 4,
+        "submissionWins": 1,
+        "decisionWins": 12,
+        "streak": -2
+      },
+      "rivalries": {
+        "ufc-garry": 40,
+        "ufc-kusman": 85,
+        "ufc-ledwards": 65,
+        "ufc-buckley": 55,
+        "ufc-burns": 40
+      },
+      "contract": {
+        "fightMoney": 300000,
+        "winBonus": 300000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "웰터급 최고의 악역. 독설과 무한 압박 레슬링으로 상대를 괴롭힌다.",
+      "personaTags": [
+        "\"Chaos\"",
+        "정치 발언",
+        "독설"
+      ],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-medic",
+      "name": "Uros Medic",
+      "nameKo": "우로시 메디치",
+      "nickname": "The Doctor",
+      "nationality": "SRB",
+      "age": 32,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 16,
+          "combinations": 15,
+          "kicking": 15,
+          "bodyWork": 12,
+          "clinchStriking": 14,
+          "groundAndPound": 13,
+          "punchPower": 18,
+          "kickPower": 13,
+          "headMovement": 14,
+          "blocking": 13,
+          "counterStriking": 12
+        },
+        "grappling": {
+          "takedownOffense": 10,
+          "takedownDefense": 13,
+          "chainWrestling": 9,
+          "clinchControl": 11,
+          "cageEscape": 14,
+          "topControl": 10,
+          "guardPassing": 12,
+          "guardPlay": 11,
+          "scrambling": 13,
+          "submissionOffense": 11,
+          "submissionDefense": 13
+        },
+        "mental": {
+          "aggression": 12,
+          "composure": 15,
+          "fightIQ": 15,
+          "distanceControl": 14,
+          "heart": 13,
+          "adaptability": 14,
+          "killerInstinct": 14,
+          "paceControl": 12,
+          "discipline": 13,
+          "feinting": 13,
+          "showmanship": 7
+        },
+        "physical": {
+          "footwork": 14,
+          "handSpeed": 14,
+          "explosiveness": 14,
+          "strength": 13,
+          "cardio": 12,
+          "chin": 14,
+          "bodyDurability": 12,
+          "legDurability": 12,
+          "flexibility": 13,
+          "weightCut": 14,
+          "naturalFitness": 14
+        }
+      },
+      "hiddenStats": {
+        "consistency": 12,
+        "importantMatches": 11,
+        "injuryProneness": 7,
+        "dirtiness": 4,
+        "mmaTranslation": 15,
+        "ambition": 12
+      },
+      "traits": [],
+      "potential": 14,
+      "physical": {
+        "heightCm": 185,
+        "reachCm": 185,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 35,
+      "morale": 72,
+      "rank": 15,
+      "record": {
+        "wins": 11,
+        "losses": 2,
+        "draws": 0,
+        "koWins": 9,
+        "submissionWins": 1,
+        "decisionWins": 1,
+        "streak": 2
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 80000,
+        "winBonus": 80000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "알래스카에서 활동하는 세르비아계 피니셔.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-wonderboy",
+      "name": "Stephen Thompson",
+      "nameKo": "스티븐 톰슨",
+      "nickname": "Wonderboy",
+      "nationality": "USA",
+      "age": 43,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "VETERAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 13,
+          "combinations": 12,
+          "kicking": 18,
+          "bodyWork": 12,
+          "clinchStriking": 13,
+          "groundAndPound": 14,
+          "punchPower": 14,
+          "kickPower": 16,
+          "headMovement": 13,
+          "blocking": 14,
+          "counterStriking": 16
+        },
+        "grappling": {
+          "takedownOffense": 13,
+          "takedownDefense": 12,
+          "chainWrestling": 12,
+          "clinchControl": 14,
+          "cageEscape": 12,
+          "topControl": 14,
+          "guardPassing": 14,
+          "guardPlay": 12,
+          "scrambling": 12,
+          "submissionOffense": 12,
+          "submissionDefense": 12
+        },
+        "mental": {
+          "aggression": 12,
+          "composure": 17,
+          "fightIQ": 16,
+          "distanceControl": 18,
+          "heart": 14,
+          "adaptability": 13,
+          "killerInstinct": 14,
+          "paceControl": 15,
+          "discipline": 12,
+          "feinting": 14,
+          "showmanship": 10
+        },
+        "physical": {
+          "footwork": 17,
+          "handSpeed": 8,
+          "explosiveness": 9,
+          "strength": 12,
+          "cardio": 12,
+          "chin": 10,
+          "bodyDurability": 13,
+          "legDurability": 13,
+          "flexibility": 12,
+          "weightCut": 12,
+          "naturalFitness": 9
+        }
+      },
+      "hiddenStats": {
+        "consistency": 11,
+        "importantMatches": 13,
+        "injuryProneness": 10,
+        "dirtiness": 6,
+        "mmaTranslation": 15,
+        "ambition": 12
+      },
+      "traits": [],
+      "potential": 14,
+      "physical": {
+        "heightCm": 183,
+        "reachCm": 191,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 60,
+      "morale": 60,
+      "rank": null,
+      "record": {
+        "wins": 17,
+        "losses": 8,
+        "draws": 1,
+        "koWins": 8,
+        "submissionWins": 0,
+        "decisionWins": 9,
+        "streak": -1
+      },
+      "rivalries": {
+        "ufc-burns": 25
+      },
+      "contract": {
+        "fightMoney": 150000,
+        "winBonus": 150000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "가라테 스탠스의 레전드. 은퇴를 앞둔 마지막 시즌.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-burns",
+      "name": "Gilbert Burns",
+      "nameKo": "길버트 번스",
+      "nickname": "Durinho",
+      "nationality": "BRA",
+      "age": 39,
+      "weightClass": "WELTERWEIGHT",
+      "style": "BJJ_SPECIALIST",
+      "personality": "VETERAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 10,
+          "combinations": 11,
+          "kicking": 10,
+          "bodyWork": 14,
+          "clinchStriking": 14,
+          "groundAndPound": 12,
+          "punchPower": 15,
+          "kickPower": 10,
+          "headMovement": 9,
+          "blocking": 10,
+          "counterStriking": 12
+        },
+        "grappling": {
+          "takedownOffense": 12,
+          "takedownDefense": 9,
+          "chainWrestling": 13,
+          "clinchControl": 12,
+          "cageEscape": 14,
+          "topControl": 15,
+          "guardPassing": 16,
+          "guardPlay": 16,
+          "scrambling": 14,
+          "submissionOffense": 17,
+          "submissionDefense": 15
+        },
+        "mental": {
+          "aggression": 12,
+          "composure": 14,
+          "fightIQ": 16,
+          "distanceControl": 14,
+          "heart": 14,
+          "adaptability": 12,
+          "killerInstinct": 15,
+          "paceControl": 14,
+          "discipline": 13,
+          "feinting": 13,
+          "showmanship": 10
+        },
+        "physical": {
+          "footwork": 12,
+          "handSpeed": 12,
+          "explosiveness": 11,
+          "strength": 14,
+          "cardio": 9,
+          "chin": 11,
+          "bodyDurability": 12,
+          "legDurability": 12,
+          "flexibility": 17,
+          "weightCut": 14,
+          "naturalFitness": 12
+        }
+      },
+      "hiddenStats": {
+        "consistency": 13,
+        "importantMatches": 11,
+        "injuryProneness": 9,
+        "dirtiness": 6,
+        "mmaTranslation": 15,
+        "ambition": 10
+      },
+      "traits": [],
+      "potential": 14,
+      "physical": {
+        "heightCm": 178,
+        "reachCm": 180,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 50,
+      "morale": 60,
+      "rank": null,
+      "record": {
+        "wins": 22,
+        "losses": 9,
+        "draws": 0,
+        "koWins": 6,
+        "submissionWins": 9,
+        "decisionWins": 7,
+        "streak": -3
+      },
+      "rivalries": {
+        "ufc-covington": 40,
+        "ufc-wonderboy": 25
+      },
+      "contract": {
+        "fightMoney": 130000,
+        "winBonus": 130000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "주짓수 세계 챔피언 출신. 연패 탈출이 시급하다.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-luque",
+      "name": "Vicente Luque",
+      "nameKo": "비센테 루케",
+      "nickname": "The Silent Assassin",
+      "nationality": "BRA",
+      "age": 34,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 11,
+          "combinations": 11,
+          "kicking": 11,
+          "bodyWork": 14,
+          "clinchStriking": 14,
+          "groundAndPound": 14,
+          "punchPower": 13,
+          "kickPower": 10,
+          "headMovement": 7,
+          "blocking": 11,
+          "counterStriking": 11
+        },
+        "grappling": {
+          "takedownOffense": 13,
+          "takedownDefense": 10,
+          "chainWrestling": 12,
+          "clinchControl": 13,
+          "cageEscape": 13,
+          "topControl": 15,
+          "guardPassing": 14,
+          "guardPlay": 18,
+          "scrambling": 15,
+          "submissionOffense": 18,
+          "submissionDefense": 14
+        },
+        "mental": {
+          "aggression": 15,
+          "composure": 14,
+          "fightIQ": 15,
+          "distanceControl": 12,
+          "heart": 17,
+          "adaptability": 14,
+          "killerInstinct": 14,
+          "paceControl": 14,
+          "discipline": 10,
+          "feinting": 12,
+          "showmanship": 9
+        },
+        "physical": {
+          "footwork": 12,
+          "handSpeed": 12,
+          "explosiveness": 14,
+          "strength": 12,
+          "cardio": 12,
+          "chin": 13,
+          "bodyDurability": 12,
+          "legDurability": 12,
+          "flexibility": 17,
+          "weightCut": 14,
+          "naturalFitness": 12
+        }
+      },
+      "hiddenStats": {
+        "consistency": 13,
+        "importantMatches": 12,
+        "injuryProneness": 7,
+        "dirtiness": 4,
+        "mmaTranslation": 16,
+        "ambition": 14
+      },
+      "traits": [],
+      "potential": 14,
+      "physical": {
+        "heightCm": 180,
+        "reachCm": 191,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 40,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 23,
+        "losses": 11,
+        "draws": 1,
+        "koWins": 11,
+        "submissionWins": 9,
+        "decisionWins": 3,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 90000,
+        "winBonus": 90000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "난타전과 다스 초크를 함께 쓰는 피니셔.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-drodriguez",
+      "name": "Daniel Rodriguez",
+      "nameKo": "대니얼 로드리게스",
+      "nickname": "D-Rod",
+      "nationality": "USA",
+      "age": 39,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "VETERAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 16,
+          "combinations": 16,
+          "kicking": 12,
+          "bodyWork": 15,
+          "clinchStriking": 14,
+          "groundAndPound": 14,
+          "punchPower": 12,
+          "kickPower": 12,
+          "headMovement": 15,
+          "blocking": 13,
+          "counterStriking": 13
+        },
+        "grappling": {
+          "takedownOffense": 14,
+          "takedownDefense": 14,
+          "chainWrestling": 14,
+          "clinchControl": 12,
+          "cageEscape": 14,
+          "topControl": 12,
+          "guardPassing": 12,
+          "guardPlay": 12,
+          "scrambling": 14,
+          "submissionOffense": 13,
+          "submissionDefense": 13
+        },
+        "mental": {
+          "aggression": 14,
+          "composure": 14,
+          "fightIQ": 14,
+          "distanceControl": 14,
+          "heart": 12,
+          "adaptability": 12,
+          "killerInstinct": 12,
+          "paceControl": 14,
+          "discipline": 13,
+          "feinting": 12,
+          "showmanship": 9
+        },
+        "physical": {
+          "footwork": 10,
+          "handSpeed": 12,
+          "explosiveness": 9,
+          "strength": 13,
+          "cardio": 14,
+          "chin": 11,
+          "bodyDurability": 14,
+          "legDurability": 14,
+          "flexibility": 13,
+          "weightCut": 12,
+          "naturalFitness": 10
+        }
+      },
+      "hiddenStats": {
+        "consistency": 11,
+        "importantMatches": 11,
+        "injuryProneness": 9,
+        "dirtiness": 5,
+        "mmaTranslation": 15,
+        "ambition": 12
+      },
+      "traits": [],
+      "potential": 14,
+      "physical": {
+        "heightCm": 185,
+        "reachCm": 188,
+        "stance": "SOUTHPAW"
+      },
+      "popularity": 25,
+      "morale": 60,
+      "rank": null,
+      "record": {
+        "wins": 19,
+        "losses": 5,
+        "draws": 0,
+        "koWins": 9,
+        "submissionWins": 2,
+        "decisionWins": 8,
+        "streak": -1
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 60000,
+        "winBonus": 60000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "사우스포 복서형 베테랑.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-rbrown",
+      "name": "Randy Brown",
+      "nameKo": "랜디 브라운",
+      "nickname": "Rude Boy",
+      "nationality": "JAM",
+      "age": 35,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 15,
+          "combinations": 14,
+          "kicking": 16,
+          "bodyWork": 13,
+          "clinchStriking": 14,
+          "groundAndPound": 13,
+          "punchPower": 15,
+          "kickPower": 12,
+          "headMovement": 14,
+          "blocking": 14,
+          "counterStriking": 14
+        },
+        "grappling": {
+          "takedownOffense": 9,
+          "takedownDefense": 12,
+          "chainWrestling": 9,
+          "clinchControl": 10,
+          "cageEscape": 14,
+          "topControl": 9,
+          "guardPassing": 11,
+          "guardPlay": 10,
+          "scrambling": 13,
+          "submissionOffense": 11,
+          "submissionDefense": 12
+        },
+        "mental": {
+          "aggression": 12,
+          "composure": 15,
+          "fightIQ": 16,
+          "distanceControl": 15,
+          "heart": 13,
+          "adaptability": 14,
+          "killerInstinct": 12,
+          "paceControl": 12,
+          "discipline": 13,
+          "feinting": 14,
+          "showmanship": 9
+        },
+        "physical": {
+          "footwork": 15,
+          "handSpeed": 14,
+          "explosiveness": 11,
+          "strength": 13,
+          "cardio": 13,
+          "chin": 12,
+          "bodyDurability": 14,
+          "legDurability": 12,
+          "flexibility": 12,
+          "weightCut": 13,
+          "naturalFitness": 13
+        }
+      },
+      "hiddenStats": {
+        "consistency": 11,
+        "importantMatches": 13,
+        "injuryProneness": 7,
+        "dirtiness": 4,
+        "mmaTranslation": 15,
+        "ambition": 12
+      },
+      "traits": [],
+      "potential": 14,
+      "physical": {
+        "heightCm": 191,
+        "reachCm": 198,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 30,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 20,
+        "losses": 6,
+        "draws": 0,
+        "koWins": 7,
+        "submissionWins": 7,
+        "decisionWins": 6,
+        "streak": 1
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 70000,
+        "winBonus": 70000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "자메이카 출신의 장신 타격가.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-magny",
+      "name": "Neil Magny",
+      "nameKo": "닐 매그니",
+      "nickname": "The Haitian Sensation",
+      "nationality": "USA",
+      "age": 38,
+      "weightClass": "WELTERWEIGHT",
+      "style": "ALL_ROUNDER",
+      "personality": "VETERAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 14,
+          "combinations": 15,
+          "kicking": 14,
+          "bodyWork": 15,
+          "clinchStriking": 12,
+          "groundAndPound": 12,
+          "punchPower": 12,
+          "kickPower": 12,
+          "headMovement": 12,
+          "blocking": 14,
+          "counterStriking": 13
+        },
+        "grappling": {
+          "takedownOffense": 14,
+          "takedownDefense": 15,
+          "chainWrestling": 14,
+          "clinchControl": 12,
+          "cageEscape": 14,
+          "topControl": 13,
+          "guardPassing": 14,
+          "guardPlay": 14,
+          "scrambling": 12,
+          "submissionOffense": 14,
+          "submissionDefense": 12
+        },
+        "mental": {
+          "aggression": 13,
+          "composure": 14,
+          "fightIQ": 16,
+          "distanceControl": 16,
+          "heart": 14,
+          "adaptability": 15,
+          "killerInstinct": 12,
+          "paceControl": 14,
+          "discipline": 11,
+          "feinting": 13,
+          "showmanship": 8
+        },
+        "physical": {
+          "footwork": 13,
+          "handSpeed": 11,
+          "explosiveness": 10,
+          "strength": 13,
+          "cardio": 18,
+          "chin": 11,
+          "bodyDurability": 12,
+          "legDurability": 14,
+          "flexibility": 12,
+          "weightCut": 14,
+          "naturalFitness": 11
+        }
+      },
+      "hiddenStats": {
+        "consistency": 16,
+        "importantMatches": 12,
+        "injuryProneness": 9,
+        "dirtiness": 6,
+        "mmaTranslation": 17,
+        "ambition": 12
+      },
+      "traits": [],
+      "potential": 14,
+      "physical": {
+        "heightCm": 191,
+        "reachCm": 203,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 35,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 30,
+        "losses": 14,
+        "draws": 0,
+        "koWins": 9,
+        "submissionWins": 4,
+        "decisionWins": 17,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 80000,
+        "winBonus": 80000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "웰터급 최다승 기록 보유자. 꾸준함의 대명사.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-ponzinibbio",
+      "name": "Santiago Ponzinibbio",
+      "nameKo": "산티아고 폰지니비오",
+      "nickname": "Gente Boa",
+      "nationality": "ARG",
+      "age": 39,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "VETERAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 14,
+          "combinations": 17,
+          "kicking": 14,
+          "bodyWork": 13,
+          "clinchStriking": 14,
+          "groundAndPound": 11,
+          "punchPower": 12,
+          "kickPower": 12,
+          "headMovement": 14,
+          "blocking": 12,
+          "counterStriking": 13
+        },
+        "grappling": {
+          "takedownOffense": 11,
+          "takedownDefense": 14,
+          "chainWrestling": 9,
+          "clinchControl": 10,
+          "cageEscape": 14,
+          "topControl": 11,
+          "guardPassing": 10,
+          "guardPlay": 10,
+          "scrambling": 11,
+          "submissionOffense": 9,
+          "submissionDefense": 13
+        },
+        "mental": {
+          "aggression": 13,
+          "composure": 15,
+          "fightIQ": 16,
+          "distanceControl": 13,
+          "heart": 13,
+          "adaptability": 14,
+          "killerInstinct": 14,
+          "paceControl": 14,
+          "discipline": 13,
+          "feinting": 14,
+          "showmanship": 8
+        },
+        "physical": {
+          "footwork": 13,
+          "handSpeed": 11,
+          "explosiveness": 11,
+          "strength": 12,
+          "cardio": 15,
+          "chin": 12,
+          "bodyDurability": 12,
+          "legDurability": 12,
+          "flexibility": 14,
+          "weightCut": 13,
+          "naturalFitness": 11
+        }
+      },
+      "hiddenStats": {
+        "consistency": 11,
+        "importantMatches": 13,
+        "injuryProneness": 11,
+        "dirtiness": 5,
+        "mmaTranslation": 16,
+        "ambition": 12
+      },
+      "traits": [],
+      "potential": 13,
+      "physical": {
+        "heightCm": 183,
+        "reachCm": 185,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 25,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 30,
+        "losses": 8,
+        "draws": 0,
+        "koWins": 15,
+        "submissionWins": 1,
+        "decisionWins": 14,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 60000,
+        "winBonus": 60000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "압박형 볼륨 타격가인 아르헨티나 베테랑.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-chiesa",
+      "name": "Michael Chiesa",
+      "nameKo": "마이클 키에사",
+      "nickname": "Maverick",
+      "nationality": "USA",
+      "age": 38,
+      "weightClass": "WELTERWEIGHT",
+      "style": "BJJ_SPECIALIST",
+      "personality": "VETERAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 8,
+          "combinations": 9,
+          "kicking": 9,
+          "bodyWork": 12,
+          "clinchStriking": 12,
+          "groundAndPound": 13,
+          "punchPower": 9,
+          "kickPower": 7,
+          "headMovement": 9,
+          "blocking": 12,
+          "counterStriking": 10
+        },
+        "grappling": {
+          "takedownOffense": 15,
+          "takedownDefense": 13,
+          "chainWrestling": 16,
+          "clinchControl": 16,
+          "cageEscape": 14,
+          "topControl": 16,
+          "guardPassing": 14,
+          "guardPlay": 14,
+          "scrambling": 14,
+          "submissionOffense": 16,
+          "submissionDefense": 14
+        },
+        "mental": {
+          "aggression": 13,
+          "composure": 16,
+          "fightIQ": 16,
+          "distanceControl": 14,
+          "heart": 12,
+          "adaptability": 12,
+          "killerInstinct": 12,
+          "paceControl": 13,
+          "discipline": 11,
+          "feinting": 10,
+          "showmanship": 10
+        },
+        "physical": {
+          "footwork": 10,
+          "handSpeed": 10,
+          "explosiveness": 11,
+          "strength": 15,
+          "cardio": 13,
+          "chin": 10,
+          "bodyDurability": 14,
+          "legDurability": 13,
+          "flexibility": 17,
+          "weightCut": 12,
+          "naturalFitness": 12
+        }
+      },
+      "hiddenStats": {
+        "consistency": 11,
+        "importantMatches": 11,
+        "injuryProneness": 9,
+        "dirtiness": 4,
+        "mmaTranslation": 17,
+        "ambition": 12
+      },
+      "traits": [],
+      "potential": 13,
+      "physical": {
+        "heightCm": 185,
+        "reachCm": 191,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 30,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 19,
+        "losses": 6,
+        "draws": 0,
+        "koWins": 2,
+        "submissionWins": 10,
+        "decisionWins": 7,
+        "streak": 1
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 70000,
+        "winBonus": 70000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "TUF 우승자 출신의 그래플러.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-fakhretdinov",
+      "name": "Rinat Fakhretdinov",
+      "nameKo": "리나트 파흐레트디노프",
+      "nickname": "Gladiator",
+      "nationality": "RUS",
+      "age": 34,
+      "weightClass": "WELTERWEIGHT",
+      "style": "BJJ_SPECIALIST",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 7,
+          "combinations": 7,
+          "kicking": 7,
+          "bodyWork": 12,
+          "clinchStriking": 14,
+          "groundAndPound": 15,
+          "punchPower": 9,
+          "kickPower": 9,
+          "headMovement": 10,
+          "blocking": 11,
+          "counterStriking": 10
+        },
+        "grappling": {
+          "takedownOffense": 16,
+          "takedownDefense": 11,
+          "chainWrestling": 15,
+          "clinchControl": 14,
+          "cageEscape": 13,
+          "topControl": 18,
+          "guardPassing": 15,
+          "guardPlay": 16,
+          "scrambling": 16,
+          "submissionOffense": 15,
+          "submissionDefense": 16
+        },
+        "mental": {
+          "aggression": 12,
+          "composure": 15,
+          "fightIQ": 15,
+          "distanceControl": 13,
+          "heart": 14,
+          "adaptability": 12,
+          "killerInstinct": 12,
+          "paceControl": 12,
+          "discipline": 13,
+          "feinting": 10,
+          "showmanship": 9
+        },
+        "physical": {
+          "footwork": 12,
+          "handSpeed": 14,
+          "explosiveness": 14,
+          "strength": 13,
+          "cardio": 13,
+          "chin": 13,
+          "bodyDurability": 13,
+          "legDurability": 13,
+          "flexibility": 17,
+          "weightCut": 12,
+          "naturalFitness": 12
+        }
+      },
+      "hiddenStats": {
+        "consistency": 11,
+        "importantMatches": 12,
+        "injuryProneness": 9,
+        "dirtiness": 6,
+        "mmaTranslation": 17,
+        "ambition": 12
+      },
+      "traits": [],
+      "potential": 14,
+      "physical": {
+        "heightCm": 180,
+        "reachCm": 183,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 25,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 23,
+        "losses": 2,
+        "draws": 1,
+        "koWins": 5,
+        "submissionWins": 13,
+        "decisionWins": 5,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 60000,
+        "winBonus": 60000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "기요틴 초크 스페셜리스트.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-hafez",
+      "name": "Bassil Hafez",
+      "nameKo": "바실 하페즈",
+      "nickname": "Bassil",
+      "nationality": "USA",
+      "age": 34,
+      "weightClass": "WELTERWEIGHT",
+      "style": "WRESTLER",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 11,
+          "combinations": 10,
+          "kicking": 8,
+          "bodyWork": 13,
+          "clinchStriking": 11,
+          "groundAndPound": 13,
+          "punchPower": 13,
+          "kickPower": 10,
+          "headMovement": 10,
+          "blocking": 11,
+          "counterStriking": 11
+        },
+        "grappling": {
+          "takedownOffense": 16,
+          "takedownDefense": 13,
+          "chainWrestling": 16,
+          "clinchControl": 16,
+          "cageEscape": 13,
+          "topControl": 14,
+          "guardPassing": 11,
+          "guardPlay": 9,
+          "scrambling": 14,
+          "submissionOffense": 10,
+          "submissionDefense": 13
+        },
+        "mental": {
+          "aggression": 11,
+          "composure": 14,
+          "fightIQ": 13,
+          "distanceControl": 11,
+          "heart": 12,
+          "adaptability": 11,
+          "killerInstinct": 13,
+          "paceControl": 13,
+          "discipline": 10,
+          "feinting": 12,
+          "showmanship": 8
+        },
+        "physical": {
+          "footwork": 13,
+          "handSpeed": 13,
+          "explosiveness": 13,
+          "strength": 13,
+          "cardio": 14,
+          "chin": 13,
+          "bodyDurability": 11,
+          "legDurability": 12,
+          "flexibility": 13,
+          "weightCut": 14,
+          "naturalFitness": 12
+        }
+      },
+      "hiddenStats": {
+        "consistency": 13,
+        "importantMatches": 13,
+        "injuryProneness": 7,
+        "dirtiness": 5,
+        "mmaTranslation": 16,
+        "ambition": 14
+      },
+      "traits": [],
+      "potential": 13,
+      "physical": {
+        "heightCm": 180,
+        "reachCm": 185,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 15,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 10,
+        "losses": 4,
+        "draws": 1,
+        "koWins": 3,
+        "submissionWins": 2,
+        "decisionWins": 5,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 40000,
+        "winBonus": 40000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "터프한 레슬러.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-gorimbo",
+      "name": "Themba Gorimbo",
+      "nameKo": "템바 고림보",
+      "nickname": "The Answer",
+      "nationality": "ZWE",
+      "age": 34,
+      "weightClass": "WELTERWEIGHT",
+      "style": "ALL_ROUNDER",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 12,
+          "combinations": 10,
+          "kicking": 11,
+          "bodyWork": 12,
+          "clinchStriking": 14,
+          "groundAndPound": 15,
+          "punchPower": 14,
+          "kickPower": 11,
+          "headMovement": 12,
+          "blocking": 13,
+          "counterStriking": 12
+        },
+        "grappling": {
+          "takedownOffense": 15,
+          "takedownDefense": 16,
+          "chainWrestling": 17,
+          "clinchControl": 14,
+          "cageEscape": 13,
+          "topControl": 16,
+          "guardPassing": 12,
+          "guardPlay": 11,
+          "scrambling": 14,
+          "submissionOffense": 11,
+          "submissionDefense": 12
+        },
+        "mental": {
+          "aggression": 12,
+          "composure": 15,
+          "fightIQ": 14,
+          "distanceControl": 14,
+          "heart": 14,
+          "adaptability": 15,
+          "killerInstinct": 14,
+          "paceControl": 14,
+          "discipline": 11,
+          "feinting": 12,
+          "showmanship": 9
+        },
+        "physical": {
+          "footwork": 13,
+          "handSpeed": 12,
+          "explosiveness": 13,
+          "strength": 14,
+          "cardio": 13,
+          "chin": 14,
+          "bodyDurability": 12,
+          "legDurability": 12,
+          "flexibility": 13,
+          "weightCut": 14,
+          "naturalFitness": 13
+        }
+      },
+      "hiddenStats": {
+        "consistency": 11,
+        "importantMatches": 13,
+        "injuryProneness": 7,
+        "dirtiness": 6,
+        "mmaTranslation": 15,
+        "ambition": 12
+      },
+      "traits": [],
+      "potential": 14,
+      "physical": {
+        "heightCm": 180,
+        "reachCm": 191,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 35,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 14,
+        "losses": 5,
+        "draws": 0,
+        "koWins": 4,
+        "submissionWins": 6,
+        "decisionWins": 4,
+        "streak": 1
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 50000,
+        "winBonus": 50000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "짐바브웨 출신. 단돈 7달러로 미국에 건너온 사연으로 사랑받는다.",
+      "personaTags": [
+        "인간 승리"
+      ],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-malott",
+      "name": "Mike Malott",
+      "nameKo": "마이크 말롯",
+      "nickname": "Proper",
+      "nationality": "CAN",
+      "age": 34,
+      "weightClass": "WELTERWEIGHT",
+      "style": "ALL_ROUNDER",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 12,
+          "combinations": 13,
+          "kicking": 14,
+          "bodyWork": 14,
+          "clinchStriking": 14,
+          "groundAndPound": 14,
+          "punchPower": 17,
+          "kickPower": 14,
+          "headMovement": 14,
+          "blocking": 14,
+          "counterStriking": 13
+        },
+        "grappling": {
+          "takedownOffense": 14,
+          "takedownDefense": 14,
+          "chainWrestling": 12,
+          "clinchControl": 14,
+          "cageEscape": 12,
+          "topControl": 13,
+          "guardPassing": 14,
+          "guardPlay": 14,
+          "scrambling": 12,
+          "submissionOffense": 12,
+          "submissionDefense": 13
+        },
+        "mental": {
+          "aggression": 14,
+          "composure": 14,
+          "fightIQ": 15,
+          "distanceControl": 13,
+          "heart": 14,
+          "adaptability": 14,
+          "killerInstinct": 14,
+          "paceControl": 12,
+          "discipline": 12,
+          "feinting": 13,
+          "showmanship": 8
+        },
+        "physical": {
+          "footwork": 14,
+          "handSpeed": 14,
+          "explosiveness": 14,
+          "strength": 14,
+          "cardio": 13,
+          "chin": 13,
+          "bodyDurability": 12,
+          "legDurability": 14,
+          "flexibility": 14,
+          "weightCut": 14,
+          "naturalFitness": 14
+        }
+      },
+      "hiddenStats": {
+        "consistency": 12,
+        "importantMatches": 11,
+        "injuryProneness": 9,
+        "dirtiness": 4,
+        "mmaTranslation": 16,
+        "ambition": 14
+      },
+      "traits": [],
+      "potential": 14,
+      "physical": {
+        "heightCm": 185,
+        "reachCm": 188,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 30,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 12,
+        "losses": 2,
+        "draws": 1,
+        "koWins": 6,
+        "submissionWins": 4,
+        "decisionWins": 2,
+        "streak": 1
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 70000,
+        "winBonus": 70000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "캐나다 출신 올라운드 피니셔.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-radtke",
+      "name": "Charles Radtke",
+      "nameKo": "찰스 래트키",
+      "nickname": "Chuck Buffalo",
+      "nationality": "USA",
+      "age": 34,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 15,
+          "combinations": 13,
+          "kicking": 14,
+          "bodyWork": 12,
+          "clinchStriking": 11,
+          "groundAndPound": 10,
+          "punchPower": 15,
+          "kickPower": 13,
+          "headMovement": 10,
+          "blocking": 13,
+          "counterStriking": 13
+        },
+        "grappling": {
+          "takedownOffense": 10,
+          "takedownDefense": 13,
+          "chainWrestling": 8,
+          "clinchControl": 10,
+          "cageEscape": 12,
+          "topControl": 9,
+          "guardPassing": 11,
+          "guardPlay": 10,
+          "scrambling": 10,
+          "submissionOffense": 9,
+          "submissionDefense": 11
+        },
+        "mental": {
+          "aggression": 15,
+          "composure": 12,
+          "fightIQ": 15,
+          "distanceControl": 13,
+          "heart": 16,
+          "adaptability": 11,
+          "killerInstinct": 15,
+          "paceControl": 12,
+          "discipline": 9,
+          "feinting": 11,
+          "showmanship": 9
+        },
+        "physical": {
+          "footwork": 14,
+          "handSpeed": 13,
+          "explosiveness": 13,
+          "strength": 11,
+          "cardio": 12,
+          "chin": 13,
+          "bodyDurability": 11,
+          "legDurability": 13,
+          "flexibility": 13,
+          "weightCut": 14,
+          "naturalFitness": 14
+        }
+      },
+      "hiddenStats": {
+        "consistency": 13,
+        "importantMatches": 11,
+        "injuryProneness": 7,
+        "dirtiness": 6,
+        "mmaTranslation": 15,
+        "ambition": 12
+      },
+      "traits": [],
+      "potential": 13,
+      "physical": {
+        "heightCm": 180,
+        "reachCm": 185,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 15,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 11,
+        "losses": 5,
+        "draws": 0,
+        "koWins": 8,
+        "submissionWins": 2,
+        "decisionWins": 1,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 40000,
+        "winBonus": 40000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "공격적인 난타전 스타일.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-ruziboev",
+      "name": "Nursulton Ruziboev",
+      "nameKo": "누르술톤 루지보예프",
+      "nickname": "Black Wolf",
+      "nationality": "UZB",
+      "age": 32,
+      "weightClass": "WELTERWEIGHT",
+      "style": "ALL_ROUNDER",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 13,
+          "combinations": 14,
+          "kicking": 13,
+          "bodyWork": 14,
+          "clinchStriking": 12,
+          "groundAndPound": 13,
+          "punchPower": 15,
+          "kickPower": 12,
+          "headMovement": 14,
+          "blocking": 12,
+          "counterStriking": 12
+        },
+        "grappling": {
+          "takedownOffense": 12,
+          "takedownDefense": 13,
+          "chainWrestling": 12,
+          "clinchControl": 12,
+          "cageEscape": 12,
+          "topControl": 14,
+          "guardPassing": 13,
+          "guardPlay": 12,
+          "scrambling": 14,
+          "submissionOffense": 14,
+          "submissionDefense": 13
+        },
+        "mental": {
+          "aggression": 13,
+          "composure": 14,
+          "fightIQ": 13,
+          "distanceControl": 14,
+          "heart": 12,
+          "adaptability": 13,
+          "killerInstinct": 15,
+          "paceControl": 14,
+          "discipline": 11,
+          "feinting": 13,
+          "showmanship": 9
+        },
+        "physical": {
+          "footwork": 14,
+          "handSpeed": 12,
+          "explosiveness": 14,
+          "strength": 12,
+          "cardio": 10,
+          "chin": 12,
+          "bodyDurability": 12,
+          "legDurability": 13,
+          "flexibility": 12,
+          "weightCut": 12,
+          "naturalFitness": 13
+        }
+      },
+      "hiddenStats": {
+        "consistency": 13,
+        "importantMatches": 11,
+        "injuryProneness": 8,
+        "dirtiness": 5,
+        "mmaTranslation": 15,
+        "ambition": 12
+      },
+      "traits": [],
+      "potential": 14,
+      "physical": {
+        "heightCm": 193,
+        "reachCm": 198,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 20,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 36,
+        "losses": 9,
+        "draws": 2,
+        "koWins": 18,
+        "submissionWins": 15,
+        "decisionWins": 3,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 50000,
+        "winBonus": 50000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "우즈베키스탄 출신 장신 피니셔.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-jmatthews",
+      "name": "Jake Matthews",
+      "nameKo": "제이크 매튜스",
+      "nickname": "The Celtic Kid",
+      "nationality": "AUS",
+      "age": 31,
+      "weightClass": "WELTERWEIGHT",
+      "style": "ALL_ROUNDER",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 9,
+          "combinations": 11,
+          "kicking": 11,
+          "bodyWork": 12,
+          "clinchStriking": 14,
+          "groundAndPound": 12,
+          "punchPower": 10,
+          "kickPower": 10,
+          "headMovement": 11,
+          "blocking": 11,
+          "counterStriking": 12
+        },
+        "grappling": {
+          "takedownOffense": 13,
+          "takedownDefense": 11,
+          "chainWrestling": 12,
+          "clinchControl": 13,
+          "cageEscape": 12,
+          "topControl": 14,
+          "guardPassing": 14,
+          "guardPlay": 16,
+          "scrambling": 13,
+          "submissionOffense": 18,
+          "submissionDefense": 14
+        },
+        "mental": {
+          "aggression": 14,
+          "composure": 12,
+          "fightIQ": 15,
+          "distanceControl": 12,
+          "heart": 14,
+          "adaptability": 13,
+          "killerInstinct": 14,
+          "paceControl": 14,
+          "discipline": 11,
+          "feinting": 12,
+          "showmanship": 7
+        },
+        "physical": {
+          "footwork": 14,
+          "handSpeed": 14,
+          "explosiveness": 14,
+          "strength": 14,
+          "cardio": 12,
+          "chin": 11,
+          "bodyDurability": 12,
+          "legDurability": 14,
+          "flexibility": 17,
+          "weightCut": 13,
+          "naturalFitness": 12
+        }
+      },
+      "hiddenStats": {
+        "consistency": 11,
+        "importantMatches": 12,
+        "injuryProneness": 9,
+        "dirtiness": 4,
+        "mmaTranslation": 15,
+        "ambition": 14
+      },
+      "traits": [],
+      "potential": 14,
+      "physical": {
+        "heightCm": 180,
+        "reachCm": 185,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 25,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 20,
+        "losses": 6,
+        "draws": 0,
+        "koWins": 6,
+        "submissionWins": 7,
+        "decisionWins": 7,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 60000,
+        "winBonus": 60000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "10대에 데뷔한 호주의 베테랑 올라운더.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-lijingliang",
+      "name": "Li Jingliang",
+      "nameKo": "리징량",
+      "nickname": "The Leech",
+      "nationality": "CHN",
+      "age": 37,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "VETERAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 13,
+          "combinations": 14,
+          "kicking": 14,
+          "bodyWork": 13,
+          "clinchStriking": 11,
+          "groundAndPound": 12,
+          "punchPower": 16,
+          "kickPower": 13,
+          "headMovement": 11,
+          "blocking": 11,
+          "counterStriking": 11
+        },
+        "grappling": {
+          "takedownOffense": 10,
+          "takedownDefense": 11,
+          "chainWrestling": 8,
+          "clinchControl": 12,
+          "cageEscape": 13,
+          "topControl": 9,
+          "guardPassing": 10,
+          "guardPlay": 9,
+          "scrambling": 10,
+          "submissionOffense": 9,
+          "submissionDefense": 13
+        },
+        "mental": {
+          "aggression": 16,
+          "composure": 12,
+          "fightIQ": 15,
+          "distanceControl": 11,
+          "heart": 14,
+          "adaptability": 11,
+          "killerInstinct": 14,
+          "paceControl": 11,
+          "discipline": 10,
+          "feinting": 11,
+          "showmanship": 9
+        },
+        "physical": {
+          "footwork": 11,
+          "handSpeed": 10,
+          "explosiveness": 10,
+          "strength": 11,
+          "cardio": 11,
+          "chin": 13,
+          "bodyDurability": 13,
+          "legDurability": 11,
+          "flexibility": 11,
+          "weightCut": 14,
+          "naturalFitness": 13
+        }
+      },
+      "hiddenStats": {
+        "consistency": 13,
+        "importantMatches": 12,
+        "injuryProneness": 10,
+        "dirtiness": 6,
+        "mmaTranslation": 15,
+        "ambition": 11
+      },
+      "traits": [],
+      "potential": 12,
+      "physical": {
+        "heightCm": 183,
+        "reachCm": 180,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 35,
+      "morale": 60,
+      "rank": null,
+      "record": {
+        "wins": 19,
+        "losses": 9,
+        "draws": 0,
+        "koWins": 10,
+        "submissionWins": 3,
+        "decisionWins": 6,
+        "streak": -1
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 60000,
+        "winBonus": 60000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "중국 웰터급의 간판. 거친 난타전을 즐긴다.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-salikhov",
+      "name": "Muslim Salikhov",
+      "nameKo": "무슬림 살리호프",
+      "nickname": "King of Kung Fu",
+      "nationality": "RUS",
+      "age": 41,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "VETERAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 11,
+          "combinations": 12,
+          "kicking": 17,
+          "bodyWork": 11,
+          "clinchStriking": 11,
+          "groundAndPound": 12,
+          "punchPower": 11,
+          "kickPower": 16,
+          "headMovement": 12,
+          "blocking": 11,
+          "counterStriking": 13
+        },
+        "grappling": {
+          "takedownOffense": 13,
+          "takedownDefense": 11,
+          "chainWrestling": 13,
+          "clinchControl": 12,
+          "cageEscape": 11,
+          "topControl": 11,
+          "guardPassing": 11,
+          "guardPlay": 13,
+          "scrambling": 11,
+          "submissionOffense": 11,
+          "submissionDefense": 11
+        },
+        "mental": {
+          "aggression": 11,
+          "composure": 13,
+          "fightIQ": 15,
+          "distanceControl": 15,
+          "heart": 12,
+          "adaptability": 13,
+          "killerInstinct": 12,
+          "paceControl": 13,
+          "discipline": 10,
+          "feinting": 13,
+          "showmanship": 8
+        },
+        "physical": {
+          "footwork": 10,
+          "handSpeed": 9,
+          "explosiveness": 8,
+          "strength": 13,
+          "cardio": 9,
+          "chin": 9,
+          "bodyDurability": 13,
+          "legDurability": 13,
+          "flexibility": 11,
+          "weightCut": 14,
+          "naturalFitness": 11
+        }
+      },
+      "hiddenStats": {
+        "consistency": 11,
+        "importantMatches": 11,
+        "injuryProneness": 9,
+        "dirtiness": 4,
+        "mmaTranslation": 17,
+        "ambition": 12
+      },
+      "traits": [],
+      "potential": 13,
+      "physical": {
+        "heightCm": 180,
+        "reachCm": 180,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 20,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 19,
+        "losses": 6,
+        "draws": 0,
+        "koWins": 13,
+        "submissionWins": 1,
+        "decisionWins": 5,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 50000,
+        "winBonus": 50000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "산타 세계 챔피언 출신. 회전 킥이 위협적이다.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-jousset",
+      "name": "Kevin Jousset",
+      "nameKo": "케빈 주세",
+      "nickname": "Jousset",
+      "nationality": "FRA",
+      "age": 32,
+      "weightClass": "WELTERWEIGHT",
+      "style": "BJJ_SPECIALIST",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 11,
+          "combinations": 10,
+          "kicking": 9,
+          "bodyWork": 12,
+          "clinchStriking": 13,
+          "groundAndPound": 11,
+          "punchPower": 10,
+          "kickPower": 11,
+          "headMovement": 9,
+          "blocking": 12,
+          "counterStriking": 10
+        },
+        "grappling": {
+          "takedownOffense": 12,
+          "takedownDefense": 10,
+          "chainWrestling": 13,
+          "clinchControl": 13,
+          "cageEscape": 11,
+          "topControl": 14,
+          "guardPassing": 16,
+          "guardPlay": 17,
+          "scrambling": 13,
+          "submissionOffense": 17,
+          "submissionDefense": 14
+        },
+        "mental": {
+          "aggression": 11,
+          "composure": 14,
+          "fightIQ": 13,
+          "distanceControl": 13,
+          "heart": 13,
+          "adaptability": 13,
+          "killerInstinct": 13,
+          "paceControl": 13,
+          "discipline": 12,
+          "feinting": 12,
+          "showmanship": 8
+        },
+        "physical": {
+          "footwork": 13,
+          "handSpeed": 13,
+          "explosiveness": 11,
+          "strength": 13,
+          "cardio": 13,
+          "chin": 10,
+          "bodyDurability": 13,
+          "legDurability": 13,
+          "flexibility": 16,
+          "weightCut": 12,
+          "naturalFitness": 12
+        }
+      },
+      "hiddenStats": {
+        "consistency": 11,
+        "importantMatches": 11,
+        "injuryProneness": 7,
+        "dirtiness": 4,
+        "mmaTranslation": 17,
+        "ambition": 13
+      },
+      "traits": [],
+      "potential": 13,
+      "physical": {
+        "heightCm": 183,
+        "reachCm": 188,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 15,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 10,
+        "losses": 3,
+        "draws": 0,
+        "koWins": 2,
+        "submissionWins": 5,
+        "decisionWins": 3,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 40000,
+        "winBonus": 40000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "프랑스 출신 그래플러.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-morono",
+      "name": "Alex Morono",
+      "nameKo": "알렉스 모로노",
+      "nickname": "The Great White",
+      "nationality": "USA",
+      "age": 35,
+      "weightClass": "WELTERWEIGHT",
+      "style": "ALL_ROUNDER",
+      "personality": "VETERAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 13,
+          "combinations": 13,
+          "kicking": 12,
+          "bodyWork": 12,
+          "clinchStriking": 13,
+          "groundAndPound": 13,
+          "punchPower": 13,
+          "kickPower": 11,
+          "headMovement": 13,
+          "blocking": 13,
+          "counterStriking": 13
+        },
+        "grappling": {
+          "takedownOffense": 11,
+          "takedownDefense": 14,
+          "chainWrestling": 13,
+          "clinchControl": 13,
+          "cageEscape": 13,
+          "topControl": 11,
+          "guardPassing": 12,
+          "guardPlay": 13,
+          "scrambling": 13,
+          "submissionOffense": 11,
+          "submissionDefense": 13
+        },
+        "mental": {
+          "aggression": 13,
+          "composure": 13,
+          "fightIQ": 15,
+          "distanceControl": 11,
+          "heart": 11,
+          "adaptability": 13,
+          "killerInstinct": 11,
+          "paceControl": 11,
+          "discipline": 12,
+          "feinting": 12,
+          "showmanship": 9
+        },
+        "physical": {
+          "footwork": 13,
+          "handSpeed": 13,
+          "explosiveness": 11,
+          "strength": 13,
+          "cardio": 11,
+          "chin": 11,
+          "bodyDurability": 11,
+          "legDurability": 13,
+          "flexibility": 11,
+          "weightCut": 12,
+          "naturalFitness": 14
+        }
+      },
+      "hiddenStats": {
+        "consistency": 12,
+        "importantMatches": 13,
+        "injuryProneness": 8,
+        "dirtiness": 4,
+        "mmaTranslation": 15,
+        "ambition": 13
+      },
+      "traits": [],
+      "potential": 13,
+      "physical": {
+        "heightCm": 180,
+        "reachCm": 183,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 18,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 24,
+        "losses": 10,
+        "draws": 0,
+        "koWins": 7,
+        "submissionWins": 8,
+        "decisionWins": 9,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 45000,
+        "winBonus": 45000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "어떤 상대와도 싸우는 텍사스 베테랑.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-zaleski",
+      "name": "Elizeu Zaleski dos Santos",
+      "nameKo": "엘리제우 잘레스키",
+      "nickname": "Capoeira",
+      "nationality": "BRA",
+      "age": 39,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "VETERAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 13,
+          "combinations": 14,
+          "kicking": 16,
+          "bodyWork": 15,
+          "clinchStriking": 13,
+          "groundAndPound": 11,
+          "punchPower": 12,
+          "kickPower": 16,
+          "headMovement": 11,
+          "blocking": 13,
+          "counterStriking": 12
+        },
+        "grappling": {
+          "takedownOffense": 13,
+          "takedownDefense": 13,
+          "chainWrestling": 11,
+          "clinchControl": 11,
+          "cageEscape": 13,
+          "topControl": 13,
+          "guardPassing": 13,
+          "guardPlay": 11,
+          "scrambling": 12,
+          "submissionOffense": 12,
+          "submissionDefense": 11
+        },
+        "mental": {
+          "aggression": 11,
+          "composure": 15,
+          "fightIQ": 14,
+          "distanceControl": 13,
+          "heart": 11,
+          "adaptability": 11,
+          "killerInstinct": 11,
+          "paceControl": 16,
+          "discipline": 12,
+          "feinting": 13,
+          "showmanship": 8
+        },
+        "physical": {
+          "footwork": 12,
+          "handSpeed": 11,
+          "explosiveness": 10,
+          "strength": 13,
+          "cardio": 13,
+          "chin": 11,
+          "bodyDurability": 13,
+          "legDurability": 13,
+          "flexibility": 12,
+          "weightCut": 14,
+          "naturalFitness": 10
+        }
+      },
+      "hiddenStats": {
+        "consistency": 11,
+        "importantMatches": 13,
+        "injuryProneness": 11,
+        "dirtiness": 4,
+        "mmaTranslation": 16,
+        "ambition": 12
+      },
+      "traits": [],
+      "potential": 13,
+      "physical": {
+        "heightCm": 180,
+        "reachCm": 185,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 18,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 26,
+        "losses": 8,
+        "draws": 0,
+        "koWins": 10,
+        "submissionWins": 3,
+        "decisionWins": 13,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 45000,
+        "winBonus": 45000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "카포에이라 기반의 브라질 베테랑.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-rowe",
+      "name": "Philip Rowe",
+      "nameKo": "필립 로우",
+      "nickname": "The Fluke",
+      "nationality": "USA",
+      "age": 35,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 13,
+          "combinations": 15,
+          "kicking": 15,
+          "bodyWork": 12,
+          "clinchStriking": 11,
+          "groundAndPound": 11,
+          "punchPower": 17,
+          "kickPower": 12,
+          "headMovement": 13,
+          "blocking": 13,
+          "counterStriking": 13
+        },
+        "grappling": {
+          "takedownOffense": 10,
+          "takedownDefense": 12,
+          "chainWrestling": 9,
+          "clinchControl": 10,
+          "cageEscape": 11,
+          "topControl": 10,
+          "guardPassing": 11,
+          "guardPlay": 11,
+          "scrambling": 12,
+          "submissionOffense": 9,
+          "submissionDefense": 13
+        },
+        "mental": {
+          "aggression": 11,
+          "composure": 13,
+          "fightIQ": 13,
+          "distanceControl": 16,
+          "heart": 11,
+          "adaptability": 11,
+          "killerInstinct": 15,
+          "paceControl": 11,
+          "discipline": 12,
+          "feinting": 11,
+          "showmanship": 9
+        },
+        "physical": {
+          "footwork": 14,
+          "handSpeed": 11,
+          "explosiveness": 13,
+          "strength": 13,
+          "cardio": 12,
+          "chin": 11,
+          "bodyDurability": 11,
+          "legDurability": 11,
+          "flexibility": 13,
+          "weightCut": 12,
+          "naturalFitness": 13
+        }
+      },
+      "hiddenStats": {
+        "consistency": 12,
+        "importantMatches": 11,
+        "injuryProneness": 7,
+        "dirtiness": 6,
+        "mmaTranslation": 16,
+        "ambition": 12
+      },
+      "traits": [],
+      "potential": 13,
+      "physical": {
+        "heightCm": 191,
+        "reachCm": 198,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 15,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 11,
+        "losses": 4,
+        "draws": 0,
+        "koWins": 8,
+        "submissionWins": 2,
+        "decisionWins": 1,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 40000,
+        "winBonus": 40000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "긴 리치의 피니셔.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-jwells",
+      "name": "Jeremiah Wells",
+      "nameKo": "제러마이아 웰스",
+      "nickname": "Jeremiah",
+      "nationality": "USA",
+      "age": 39,
+      "weightClass": "WELTERWEIGHT",
+      "style": "ALL_ROUNDER",
+      "personality": "VETERAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 12,
+          "combinations": 11,
+          "kicking": 11,
+          "bodyWork": 11,
+          "clinchStriking": 13,
+          "groundAndPound": 11,
+          "punchPower": 16,
+          "kickPower": 11,
+          "headMovement": 13,
+          "blocking": 11,
+          "counterStriking": 11
+        },
+        "grappling": {
+          "takedownOffense": 13,
+          "takedownDefense": 14,
+          "chainWrestling": 13,
+          "clinchControl": 13,
+          "cageEscape": 13,
+          "topControl": 13,
+          "guardPassing": 12,
+          "guardPlay": 11,
+          "scrambling": 11,
+          "submissionOffense": 13,
+          "submissionDefense": 11
+        },
+        "mental": {
+          "aggression": 13,
+          "composure": 13,
+          "fightIQ": 15,
+          "distanceControl": 11,
+          "heart": 13,
+          "adaptability": 13,
+          "killerInstinct": 13,
+          "paceControl": 12,
+          "discipline": 10,
+          "feinting": 11,
+          "showmanship": 10
+        },
+        "physical": {
+          "footwork": 12,
+          "handSpeed": 9,
+          "explosiveness": 13,
+          "strength": 13,
+          "cardio": 8,
+          "chin": 12,
+          "bodyDurability": 13,
+          "legDurability": 11,
+          "flexibility": 13,
+          "weightCut": 12,
+          "naturalFitness": 11
+        }
+      },
+      "hiddenStats": {
+        "consistency": 11,
+        "importantMatches": 12,
+        "injuryProneness": 11,
+        "dirtiness": 6,
+        "mmaTranslation": 15,
+        "ambition": 12
+      },
+      "traits": [],
+      "potential": 13,
+      "physical": {
+        "heightCm": 175,
+        "reachCm": 183,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 12,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 12,
+        "losses": 4,
+        "draws": 1,
+        "koWins": 6,
+        "submissionWins": 5,
+        "decisionWins": 1,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 35000,
+        "winBonus": 35000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "파워 있는 베테랑.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-abubakar",
+      "name": "Abubakar Nurmagomedov",
+      "nameKo": "아부바카르 누르마고메도프",
+      "nickname": "Abubakar",
+      "nationality": "RUS",
+      "age": 36,
+      "weightClass": "WELTERWEIGHT",
+      "style": "WRESTLER",
+      "personality": "VETERAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 7,
+          "combinations": 7,
+          "kicking": 8,
+          "bodyWork": 11,
+          "clinchStriking": 11,
+          "groundAndPound": 15,
+          "punchPower": 9,
+          "kickPower": 6,
+          "headMovement": 7,
+          "blocking": 12,
+          "counterStriking": 8
+        },
+        "grappling": {
+          "takedownOffense": 14,
+          "takedownDefense": 11,
+          "chainWrestling": 16,
+          "clinchControl": 14,
+          "cageEscape": 15,
+          "topControl": 16,
+          "guardPassing": 16,
+          "guardPlay": 14,
+          "scrambling": 16,
+          "submissionOffense": 15,
+          "submissionDefense": 15
+        },
+        "mental": {
+          "aggression": 13,
+          "composure": 15,
+          "fightIQ": 15,
+          "distanceControl": 11,
+          "heart": 13,
+          "adaptability": 11,
+          "killerInstinct": 11,
+          "paceControl": 11,
+          "discipline": 10,
+          "feinting": 11,
+          "showmanship": 10
+        },
+        "physical": {
+          "footwork": 10,
+          "handSpeed": 12,
+          "explosiveness": 10,
+          "strength": 13,
+          "cardio": 12,
+          "chin": 10,
+          "bodyDurability": 11,
+          "legDurability": 12,
+          "flexibility": 14,
+          "weightCut": 14,
+          "naturalFitness": 11
+        }
+      },
+      "hiddenStats": {
+        "consistency": 11,
+        "importantMatches": 12,
+        "injuryProneness": 9,
+        "dirtiness": 6,
+        "mmaTranslation": 17,
+        "ambition": 12
+      },
+      "traits": [],
+      "potential": 13,
+      "physical": {
+        "heightCm": 180,
+        "reachCm": 183,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 25,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 18,
+        "losses": 5,
+        "draws": 1,
+        "koWins": 4,
+        "submissionWins": 7,
+        "decisionWins": 7,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 40000,
+        "winBonus": 40000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "하빕의 사촌. 다게스탄 레슬링 계보.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-oelliott",
+      "name": "Oban Elliott",
+      "nameKo": "오반 엘리엇",
+      "nickname": "The Welsh Gangster",
+      "nationality": "GBR",
+      "age": 28,
+      "weightClass": "WELTERWEIGHT",
+      "style": "ALL_ROUNDER",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 11,
+          "combinations": 11,
+          "kicking": 13,
+          "bodyWork": 11,
+          "clinchStriking": 13,
+          "groundAndPound": 13,
+          "punchPower": 13,
+          "kickPower": 11,
+          "headMovement": 11,
+          "blocking": 13,
+          "counterStriking": 11
+        },
+        "grappling": {
+          "takedownOffense": 13,
+          "takedownDefense": 12,
+          "chainWrestling": 13,
+          "clinchControl": 11,
+          "cageEscape": 11,
+          "topControl": 13,
+          "guardPassing": 11,
+          "guardPlay": 11,
+          "scrambling": 12,
+          "submissionOffense": 12,
+          "submissionDefense": 12
+        },
+        "mental": {
+          "aggression": 13,
+          "composure": 12,
+          "fightIQ": 11,
+          "distanceControl": 11,
+          "heart": 13,
+          "adaptability": 12,
+          "killerInstinct": 11,
+          "paceControl": 11,
+          "discipline": 10,
+          "feinting": 11,
+          "showmanship": 9
+        },
+        "physical": {
+          "footwork": 12,
+          "handSpeed": 12,
+          "explosiveness": 14,
+          "strength": 11,
+          "cardio": 12,
+          "chin": 11,
+          "bodyDurability": 12,
+          "legDurability": 12,
+          "flexibility": 11,
+          "weightCut": 12,
+          "naturalFitness": 13
+        }
+      },
+      "hiddenStats": {
+        "consistency": 11,
+        "importantMatches": 11,
+        "injuryProneness": 7,
+        "dirtiness": 6,
+        "mmaTranslation": 17,
+        "ambition": 17
+      },
+      "traits": [],
+      "potential": 13,
+      "physical": {
+        "heightCm": 180,
+        "reachCm": 183,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 25,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 12,
+        "losses": 3,
+        "draws": 0,
+        "koWins": 4,
+        "submissionWins": 2,
+        "decisionWins": 6,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 40000,
+        "winBonus": 40000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "웨일스 출신의 젊은 올라운더.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-pparsons",
+      "name": "Preston Parsons",
+      "nameKo": "프레스턴 파슨스",
+      "nickname": "Preston",
+      "nationality": "USA",
+      "age": 30,
+      "weightClass": "WELTERWEIGHT",
+      "style": "BJJ_SPECIALIST",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 8,
+          "combinations": 10,
+          "kicking": 11,
+          "bodyWork": 13,
+          "clinchStriking": 11,
+          "groundAndPound": 12,
+          "punchPower": 8,
+          "kickPower": 9,
+          "headMovement": 8,
+          "blocking": 11,
+          "counterStriking": 10
+        },
+        "grappling": {
+          "takedownOffense": 10,
+          "takedownDefense": 8,
+          "chainWrestling": 11,
+          "clinchControl": 13,
+          "cageEscape": 13,
+          "topControl": 13,
+          "guardPassing": 13,
+          "guardPlay": 15,
+          "scrambling": 12,
+          "submissionOffense": 16,
+          "submissionDefense": 15
+        },
+        "mental": {
+          "aggression": 13,
+          "composure": 13,
+          "fightIQ": 12,
+          "distanceControl": 13,
+          "heart": 11,
+          "adaptability": 11,
+          "killerInstinct": 13,
+          "paceControl": 12,
+          "discipline": 12,
+          "feinting": 13,
+          "showmanship": 9
+        },
+        "physical": {
+          "footwork": 13,
+          "handSpeed": 12,
+          "explosiveness": 11,
+          "strength": 11,
+          "cardio": 11,
+          "chin": 10,
+          "bodyDurability": 12,
+          "legDurability": 12,
+          "flexibility": 15,
+          "weightCut": 14,
+          "naturalFitness": 12
+        }
+      },
+      "hiddenStats": {
+        "consistency": 13,
+        "importantMatches": 13,
+        "injuryProneness": 9,
+        "dirtiness": 6,
+        "mmaTranslation": 15,
+        "ambition": 13
+      },
+      "traits": [],
+      "potential": 13,
+      "physical": {
+        "heightCm": 183,
+        "reachCm": 188,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 12,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 12,
+        "losses": 4,
+        "draws": 0,
+        "koWins": 4,
+        "submissionWins": 6,
+        "decisionWins": 2,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 30000,
+        "winBonus": 30000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "서브미션 지향의 그래플러.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-khaos",
+      "name": "Khaos Williams",
+      "nameKo": "카오스 윌리엄스",
+      "nickname": "The Oxford Hitman",
+      "nationality": "USA",
+      "age": 31,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 16,
+          "combinations": 13,
+          "kicking": 11,
+          "bodyWork": 12,
+          "clinchStriking": 13,
+          "groundAndPound": 13,
+          "punchPower": 17,
+          "kickPower": 11,
+          "headMovement": 14,
+          "blocking": 11,
+          "counterStriking": 15
+        },
+        "grappling": {
+          "takedownOffense": 11,
+          "takedownDefense": 11,
+          "chainWrestling": 13,
+          "clinchControl": 11,
+          "cageEscape": 11,
+          "topControl": 11,
+          "guardPassing": 11,
+          "guardPlay": 11,
+          "scrambling": 11,
+          "submissionOffense": 11,
+          "submissionDefense": 12
+        },
+        "mental": {
+          "aggression": 13,
+          "composure": 12,
+          "fightIQ": 12,
+          "distanceControl": 12,
+          "heart": 12,
+          "adaptability": 11,
+          "killerInstinct": 13,
+          "paceControl": 12,
+          "discipline": 12,
+          "feinting": 13,
+          "showmanship": 7
+        },
+        "physical": {
+          "footwork": 13,
+          "handSpeed": 13,
+          "explosiveness": 15,
+          "strength": 11,
+          "cardio": 10,
+          "chin": 13,
+          "bodyDurability": 12,
+          "legDurability": 11,
+          "flexibility": 11,
+          "weightCut": 12,
+          "naturalFitness": 14
+        }
+      },
+      "hiddenStats": {
+        "consistency": 13,
+        "importantMatches": 12,
+        "injuryProneness": 9,
+        "dirtiness": 4,
+        "mmaTranslation": 17,
+        "ambition": 14
+      },
+      "traits": [],
+      "potential": 13,
+      "physical": {
+        "heightCm": 180,
+        "reachCm": 190,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 20,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 14,
+        "losses": 4,
+        "draws": 0,
+        "koWins": 10,
+        "submissionWins": 0,
+        "decisionWins": 4,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 40000,
+        "winBonus": 40000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "원펀치 KO의 주인공.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-charris",
+      "name": "Carlston Harris",
+      "nameKo": "칼스턴 해리스",
+      "nickname": "Moçambique",
+      "nationality": "GUY",
+      "age": 38,
+      "weightClass": "WELTERWEIGHT",
+      "style": "ALL_ROUNDER",
+      "personality": "VETERAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 13,
+          "combinations": 13,
+          "kicking": 11,
+          "bodyWork": 11,
+          "clinchStriking": 12,
+          "groundAndPound": 12,
+          "punchPower": 11,
+          "kickPower": 12,
+          "headMovement": 11,
+          "blocking": 13,
+          "counterStriking": 13
+        },
+        "grappling": {
+          "takedownOffense": 12,
+          "takedownDefense": 14,
+          "chainWrestling": 11,
+          "clinchControl": 12,
+          "cageEscape": 12,
+          "topControl": 13,
+          "guardPassing": 13,
+          "guardPlay": 11,
+          "scrambling": 13,
+          "submissionOffense": 13,
+          "submissionDefense": 13
+        },
+        "mental": {
+          "aggression": 11,
+          "composure": 15,
+          "fightIQ": 16,
+          "distanceControl": 11,
+          "heart": 13,
+          "adaptability": 14,
+          "killerInstinct": 11,
+          "paceControl": 13,
+          "discipline": 10,
+          "feinting": 12,
+          "showmanship": 10
+        },
+        "physical": {
+          "footwork": 11,
+          "handSpeed": 9,
+          "explosiveness": 9,
+          "strength": 13,
+          "cardio": 11,
+          "chin": 10,
+          "bodyDurability": 13,
+          "legDurability": 11,
+          "flexibility": 11,
+          "weightCut": 14,
+          "naturalFitness": 12
+        }
+      },
+      "hiddenStats": {
+        "consistency": 13,
+        "importantMatches": 12,
+        "injuryProneness": 9,
+        "dirtiness": 4,
+        "mmaTranslation": 17,
+        "ambition": 10
+      },
+      "traits": [],
+      "potential": 13,
+      "physical": {
+        "heightCm": 183,
+        "reachCm": 193,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 12,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 19,
+        "losses": 6,
+        "draws": 0,
+        "koWins": 10,
+        "submissionWins": 6,
+        "decisionWins": 3,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 35000,
+        "winBonus": 35000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "가이아나 출신의 베테랑.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-djsantos",
+      "name": "Djorden Santos",
+      "nameKo": "조르덴 산투스",
+      "nickname": "Djorden",
+      "nationality": "BRA",
+      "age": 28,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 13,
+          "combinations": 15,
+          "kicking": 12,
+          "bodyWork": 13,
+          "clinchStriking": 12,
+          "groundAndPound": 12,
+          "punchPower": 12,
+          "kickPower": 13,
+          "headMovement": 13,
+          "blocking": 12,
+          "counterStriking": 12
+        },
+        "grappling": {
+          "takedownOffense": 8,
+          "takedownDefense": 13,
+          "chainWrestling": 8,
+          "clinchControl": 10,
+          "cageEscape": 13,
+          "topControl": 10,
+          "guardPassing": 9,
+          "guardPlay": 10,
+          "scrambling": 12,
+          "submissionOffense": 8,
+          "submissionDefense": 12
+        },
+        "mental": {
+          "aggression": 11,
+          "composure": 10,
+          "fightIQ": 10,
+          "distanceControl": 12,
+          "heart": 13,
+          "adaptability": 12,
+          "killerInstinct": 13,
+          "paceControl": 11,
+          "discipline": 12,
+          "feinting": 11,
+          "showmanship": 8
+        },
+        "physical": {
+          "footwork": 12,
+          "handSpeed": 13,
+          "explosiveness": 12,
+          "strength": 13,
+          "cardio": 12,
+          "chin": 13,
+          "bodyDurability": 13,
+          "legDurability": 11,
+          "flexibility": 13,
+          "weightCut": 12,
+          "naturalFitness": 13
+        }
+      },
+      "hiddenStats": {
+        "consistency": 13,
+        "importantMatches": 11,
+        "injuryProneness": 8,
+        "dirtiness": 6,
+        "mmaTranslation": 16,
+        "ambition": 15
+      },
+      "traits": [],
+      "potential": 13,
+      "physical": {
+        "heightCm": 185,
+        "reachCm": 190,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 12,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 12,
+        "losses": 2,
+        "draws": 0,
+        "koWins": 8,
+        "submissionWins": 1,
+        "decisionWins": 3,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 30000,
+        "winBonus": 30000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "브라질의 젊은 타격가.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-dalby",
+      "name": "Nicolas Dalby",
+      "nameKo": "니콜라스 달비",
+      "nickname": "Danish Dynamite",
+      "nationality": "DNK",
+      "age": 41,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "VETERAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 14,
+          "combinations": 17,
+          "kicking": 12,
+          "bodyWork": 14,
+          "clinchStriking": 13,
+          "groundAndPound": 10,
+          "punchPower": 10,
+          "kickPower": 11,
+          "headMovement": 13,
+          "blocking": 13,
+          "counterStriking": 11
+        },
+        "grappling": {
+          "takedownOffense": 8,
+          "takedownDefense": 13,
+          "chainWrestling": 10,
+          "clinchControl": 11,
+          "cageEscape": 13,
+          "topControl": 10,
+          "guardPassing": 8,
+          "guardPlay": 9,
+          "scrambling": 12,
+          "submissionOffense": 8,
+          "submissionDefense": 13
+        },
+        "mental": {
+          "aggression": 11,
+          "composure": 15,
+          "fightIQ": 15,
+          "distanceControl": 12,
+          "heart": 12,
+          "adaptability": 11,
+          "killerInstinct": 13,
+          "paceControl": 15,
+          "discipline": 10,
+          "feinting": 12,
+          "showmanship": 10
+        },
+        "physical": {
+          "footwork": 12,
+          "handSpeed": 8,
+          "explosiveness": 9,
+          "strength": 11,
+          "cardio": 13,
+          "chin": 9,
+          "bodyDurability": 13,
+          "legDurability": 11,
+          "flexibility": 11,
+          "weightCut": 12,
+          "naturalFitness": 9
+        }
+      },
+      "hiddenStats": {
+        "consistency": 11,
+        "importantMatches": 12,
+        "injuryProneness": 11,
+        "dirtiness": 6,
+        "mmaTranslation": 15,
+        "ambition": 10
+      },
+      "traits": [],
+      "potential": 12,
+      "physical": {
+        "heightCm": 183,
+        "reachCm": 188,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 15,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 23,
+        "losses": 5,
+        "draws": 1,
+        "koWins": 8,
+        "submissionWins": 3,
+        "decisionWins": 12,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 35000,
+        "winBonus": 35000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "덴마크의 베테랑.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-twaters",
+      "name": "Trey Waters",
+      "nameKo": "트레이 워터스",
+      "nickname": "Trey",
+      "nationality": "USA",
+      "age": 31,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 14,
+          "combinations": 14,
+          "kicking": 14,
+          "bodyWork": 13,
+          "clinchStriking": 12,
+          "groundAndPound": 12,
+          "punchPower": 14,
+          "kickPower": 11,
+          "headMovement": 12,
+          "blocking": 12,
+          "counterStriking": 13
+        },
+        "grappling": {
+          "takedownOffense": 8,
+          "takedownDefense": 11,
+          "chainWrestling": 9,
+          "clinchControl": 10,
+          "cageEscape": 11,
+          "topControl": 11,
+          "guardPassing": 9,
+          "guardPlay": 11,
+          "scrambling": 11,
+          "submissionOffense": 10,
+          "submissionDefense": 11
+        },
+        "mental": {
+          "aggression": 12,
+          "composure": 14,
+          "fightIQ": 12,
+          "distanceControl": 15,
+          "heart": 13,
+          "adaptability": 11,
+          "killerInstinct": 11,
+          "paceControl": 13,
+          "discipline": 11,
+          "feinting": 13,
+          "showmanship": 7
+        },
+        "physical": {
+          "footwork": 15,
+          "handSpeed": 11,
+          "explosiveness": 12,
+          "strength": 12,
+          "cardio": 11,
+          "chin": 11,
+          "bodyDurability": 13,
+          "legDurability": 13,
+          "flexibility": 11,
+          "weightCut": 12,
+          "naturalFitness": 12
+        }
+      },
+      "hiddenStats": {
+        "consistency": 13,
+        "importantMatches": 13,
+        "injuryProneness": 7,
+        "dirtiness": 4,
+        "mmaTranslation": 17,
+        "ambition": 14
+      },
+      "traits": [],
+      "potential": 13,
+      "physical": {
+        "heightCm": 188,
+        "reachCm": 196,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 12,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 9,
+        "losses": 2,
+        "draws": 0,
+        "koWins": 5,
+        "submissionWins": 2,
+        "decisionWins": 2,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 30000,
+        "winBonus": 30000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "긴 리치의 타격가.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-brahimaj",
+      "name": "Ramiz Brahimaj",
+      "nameKo": "라미즈 브라히마이",
+      "nickname": "Ramiz",
+      "nationality": "USA",
+      "age": 33,
+      "weightClass": "WELTERWEIGHT",
+      "style": "BJJ_SPECIALIST",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 10,
+          "combinations": 10,
+          "kicking": 11,
+          "bodyWork": 12,
+          "clinchStriking": 13,
+          "groundAndPound": 11,
+          "punchPower": 10,
+          "kickPower": 11,
+          "headMovement": 9,
+          "blocking": 9,
+          "counterStriking": 9
+        },
+        "grappling": {
+          "takedownOffense": 10,
+          "takedownDefense": 8,
+          "chainWrestling": 11,
+          "clinchControl": 12,
+          "cageEscape": 13,
+          "topControl": 14,
+          "guardPassing": 14,
+          "guardPlay": 17,
+          "scrambling": 13,
+          "submissionOffense": 16,
+          "submissionDefense": 13
+        },
+        "mental": {
+          "aggression": 11,
+          "composure": 14,
+          "fightIQ": 12,
+          "distanceControl": 11,
+          "heart": 11,
+          "adaptability": 13,
+          "killerInstinct": 13,
+          "paceControl": 11,
+          "discipline": 11,
+          "feinting": 11,
+          "showmanship": 9
+        },
+        "physical": {
+          "footwork": 13,
+          "handSpeed": 11,
+          "explosiveness": 13,
+          "strength": 13,
+          "cardio": 13,
+          "chin": 12,
+          "bodyDurability": 11,
+          "legDurability": 12,
+          "flexibility": 14,
+          "weightCut": 12,
+          "naturalFitness": 12
+        }
+      },
+      "hiddenStats": {
+        "consistency": 11,
+        "importantMatches": 12,
+        "injuryProneness": 9,
+        "dirtiness": 5,
+        "mmaTranslation": 15,
+        "ambition": 12
+      },
+      "traits": [],
+      "potential": 13,
+      "physical": {
+        "heightCm": 178,
+        "reachCm": 183,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 10,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 11,
+        "losses": 5,
+        "draws": 0,
+        "koWins": 1,
+        "submissionWins": 9,
+        "decisionWins": 1,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 30000,
+        "winBonus": 30000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "서브미션 스페셜리스트.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-spatterson",
+      "name": "Sam Patterson",
+      "nameKo": "샘 패터슨",
+      "nickname": "The Future",
+      "nationality": "GBR",
+      "age": 29,
+      "weightClass": "WELTERWEIGHT",
+      "style": "BJJ_SPECIALIST",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 10,
+          "combinations": 9,
+          "kicking": 11,
+          "bodyWork": 12,
+          "clinchStriking": 11,
+          "groundAndPound": 11,
+          "punchPower": 9,
+          "kickPower": 11,
+          "headMovement": 11,
+          "blocking": 11,
+          "counterStriking": 9
+        },
+        "grappling": {
+          "takedownOffense": 12,
+          "takedownDefense": 9,
+          "chainWrestling": 11,
+          "clinchControl": 13,
+          "cageEscape": 13,
+          "topControl": 14,
+          "guardPassing": 15,
+          "guardPlay": 16,
+          "scrambling": 15,
+          "submissionOffense": 16,
+          "submissionDefense": 13
+        },
+        "mental": {
+          "aggression": 11,
+          "composure": 11,
+          "fightIQ": 11,
+          "distanceControl": 13,
+          "heart": 13,
+          "adaptability": 11,
+          "killerInstinct": 11,
+          "paceControl": 11,
+          "discipline": 12,
+          "feinting": 11,
+          "showmanship": 8
+        },
+        "physical": {
+          "footwork": 12,
+          "handSpeed": 13,
+          "explosiveness": 11,
+          "strength": 12,
+          "cardio": 13,
+          "chin": 11,
+          "bodyDurability": 11,
+          "legDurability": 13,
+          "flexibility": 14,
+          "weightCut": 14,
+          "naturalFitness": 12
+        }
+      },
+      "hiddenStats": {
+        "consistency": 12,
+        "importantMatches": 12,
+        "injuryProneness": 7,
+        "dirtiness": 5,
+        "mmaTranslation": 17,
+        "ambition": 12
+      },
+      "traits": [],
+      "potential": 14,
+      "physical": {
+        "heightCm": 191,
+        "reachCm": 196,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 15,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 13,
+        "losses": 2,
+        "draws": 1,
+        "koWins": 3,
+        "submissionWins": 8,
+        "decisionWins": 2,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 35000,
+        "winBonus": 35000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "장신 그래플러.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-lazzez",
+      "name": "Mounir Lazzez",
+      "nameKo": "무니르 라제즈",
+      "nickname": "Mounir",
+      "nationality": "TUN",
+      "age": 37,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "VETERAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 11,
+          "combinations": 11,
+          "kicking": 14,
+          "bodyWork": 12,
+          "clinchStriking": 11,
+          "groundAndPound": 12,
+          "punchPower": 13,
+          "kickPower": 14,
+          "headMovement": 12,
+          "blocking": 11,
+          "counterStriking": 13
+        },
+        "grappling": {
+          "takedownOffense": 11,
+          "takedownDefense": 12,
+          "chainWrestling": 13,
+          "clinchControl": 12,
+          "cageEscape": 13,
+          "topControl": 11,
+          "guardPassing": 11,
+          "guardPlay": 11,
+          "scrambling": 11,
+          "submissionOffense": 12,
+          "submissionDefense": 11
+        },
+        "mental": {
+          "aggression": 13,
+          "composure": 14,
+          "fightIQ": 15,
+          "distanceControl": 12,
+          "heart": 12,
+          "adaptability": 12,
+          "killerInstinct": 11,
+          "paceControl": 13,
+          "discipline": 12,
+          "feinting": 14,
+          "showmanship": 10
+        },
+        "physical": {
+          "footwork": 12,
+          "handSpeed": 10,
+          "explosiveness": 11,
+          "strength": 11,
+          "cardio": 12,
+          "chin": 11,
+          "bodyDurability": 13,
+          "legDurability": 14,
+          "flexibility": 11,
+          "weightCut": 13,
+          "naturalFitness": 11
+        }
+      },
+      "hiddenStats": {
+        "consistency": 13,
+        "importantMatches": 11,
+        "injuryProneness": 10,
+        "dirtiness": 4,
+        "mmaTranslation": 15,
+        "ambition": 12
+      },
+      "traits": [],
+      "potential": 13,
+      "physical": {
+        "heightCm": 180,
+        "reachCm": 185,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 12,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 13,
+        "losses": 4,
+        "draws": 0,
+        "koWins": 7,
+        "submissionWins": 1,
+        "decisionWins": 5,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 30000,
+        "winBonus": 30000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "튀니지 출신 킥복서.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-bbattle",
+      "name": "Bryan Battle",
+      "nameKo": "브라이언 배틀",
+      "nickname": "Bryan",
+      "nationality": "USA",
+      "age": 31,
+      "weightClass": "WELTERWEIGHT",
+      "style": "ALL_ROUNDER",
+      "personality": "GENTLEMAN",
+      "origin": "HOMEGROWN",
+      "stats": {
+        "striking": {
+          "boxing": 12,
+          "combinations": 12,
+          "kicking": 12,
+          "bodyWork": 11,
+          "clinchStriking": 12,
+          "groundAndPound": 13,
+          "punchPower": 13,
+          "kickPower": 13,
+          "headMovement": 11,
+          "blocking": 13,
+          "counterStriking": 13
+        },
+        "grappling": {
+          "takedownOffense": 12,
+          "takedownDefense": 13,
+          "chainWrestling": 11,
+          "clinchControl": 12,
+          "cageEscape": 13,
+          "topControl": 13,
+          "guardPassing": 11,
+          "guardPlay": 11,
+          "scrambling": 13,
+          "submissionOffense": 11,
+          "submissionDefense": 11
+        },
+        "mental": {
+          "aggression": 13,
+          "composure": 13,
+          "fightIQ": 14,
+          "distanceControl": 15,
+          "heart": 11,
+          "adaptability": 13,
+          "killerInstinct": 13,
+          "paceControl": 13,
+          "discipline": 12,
+          "feinting": 11,
+          "showmanship": 7
+        },
+        "physical": {
+          "footwork": 12,
+          "handSpeed": 11,
+          "explosiveness": 13,
+          "strength": 12,
+          "cardio": 12,
+          "chin": 11,
+          "bodyDurability": 13,
+          "legDurability": 13,
+          "flexibility": 11,
+          "weightCut": 14,
+          "naturalFitness": 12
+        }
+      },
+      "hiddenStats": {
+        "consistency": 12,
+        "importantMatches": 12,
+        "injuryProneness": 8,
+        "dirtiness": 6,
+        "mmaTranslation": 15,
+        "ambition": 13
+      },
+      "traits": [],
+      "potential": 13,
+      "physical": {
+        "heightCm": 185,
+        "reachCm": 196,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 20,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 12,
+        "losses": 2,
+        "draws": 0,
+        "koWins": 4,
+        "submissionWins": 4,
+        "decisionWins": 4,
+        "streak": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 40000,
+        "winBonus": 40000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 3,
+        "signingBonus": 0
+      },
+      "status": "ACTIVE",
+      "injury": null,
+      "scouting": {
+        "isScouted": true,
+        "scoutingCost": 0
+      },
+      "lastFightWeek": null,
+      "bio": "TUF 우승자 출신의 올라운더.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-fa-jjackson",
+      "name": "Jason Jackson",
+      "nameKo": "제이슨 잭슨",
+      "nickname": "The Ass-Kicking Machine",
+      "nationality": "JAM",
+      "age": 35,
+      "weightClass": "WELTERWEIGHT",
+      "style": "ALL_ROUNDER",
+      "personality": "GENTLEMAN",
+      "origin": "RIVAL_MMA",
+      "stats": {
+        "striking": {
+          "boxing": 13,
+          "combinations": 11,
+          "kicking": 11,
+          "bodyWork": 13,
+          "clinchStriking": 13,
+          "groundAndPound": 15,
+          "punchPower": 14,
+          "kickPower": 12,
+          "headMovement": 12,
+          "blocking": 13,
+          "counterStriking": 11
+        },
+        "grappling": {
+          "takedownOffense": 18,
+          "takedownDefense": 18,
+          "chainWrestling": 16,
+          "clinchControl": 16,
+          "cageEscape": 17,
+          "topControl": 17,
+          "guardPassing": 13,
+          "guardPlay": 12,
+          "scrambling": 16,
+          "submissionOffense": 14,
+          "submissionDefense": 15
+        },
+        "mental": {
+          "aggression": 13,
+          "composure": 15,
+          "fightIQ": 16,
+          "distanceControl": 17,
+          "heart": 13,
+          "adaptability": 16,
+          "killerInstinct": 15,
+          "paceControl": 15,
+          "discipline": 14,
+          "feinting": 12,
+          "showmanship": 8
+        },
+        "physical": {
+          "footwork": 13,
+          "handSpeed": 15,
+          "explosiveness": 14,
+          "strength": 16,
+          "cardio": 14,
+          "chin": 15,
+          "bodyDurability": 14,
+          "legDurability": 15,
+          "flexibility": 13,
+          "weightCut": 13,
+          "naturalFitness": 12
+        }
+      },
+      "hiddenStats": {
+        "consistency": 13,
+        "importantMatches": 11,
+        "injuryProneness": 8,
+        "dirtiness": 4,
+        "mmaTranslation": 15,
+        "ambition": 14
+      },
+      "traits": [],
+      "potential": 15,
+      "physical": {
+        "heightCm": 185,
+        "reachCm": 196,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 40,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 19,
+        "losses": 5,
+        "draws": 0,
+        "koWins": 8,
+        "submissionWins": 1,
+        "decisionWins": 10,
+        "streak": 0
+      },
+      "externalCareer": {
+        "sport": "MMA",
+        "organization": "Bellator",
+        "title": "벨라토르 웰터급 챔피언",
+        "wins": 19,
+        "losses": 5,
+        "draws": 0
+      },
+      "rivalries": {
+        "ufc-fa-storley": 40
+      },
+      "contract": {
+        "fightMoney": 150000,
+        "winBonus": 100000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 4,
+        "signingBonus": 400000
+      },
+      "status": "FREE_AGENT",
+      "injury": null,
+      "scouting": {
+        "isScouted": false,
+        "scoutingCost": 50000
+      },
+      "lastFightWeek": null,
+      "bio": "벨라토르 웰터급 챔피언 출신. 레슬링과 긴 리치를 겸비했다.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-fa-storley",
+      "name": "Logan Storley",
+      "nameKo": "로건 스토얼리",
+      "nickname": "Logan",
+      "nationality": "USA",
+      "age": 33,
+      "weightClass": "WELTERWEIGHT",
+      "style": "WRESTLER",
+      "personality": "GENTLEMAN",
+      "origin": "RIVAL_MMA",
+      "stats": {
+        "striking": {
+          "boxing": 10,
+          "combinations": 12,
+          "kicking": 9,
+          "bodyWork": 12,
+          "clinchStriking": 14,
+          "groundAndPound": 16,
+          "punchPower": 12,
+          "kickPower": 11,
+          "headMovement": 13,
+          "blocking": 13,
+          "counterStriking": 12
+        },
+        "grappling": {
+          "takedownOffense": 15,
+          "takedownDefense": 16,
+          "chainWrestling": 17,
+          "clinchControl": 15,
+          "cageEscape": 14,
+          "topControl": 17,
+          "guardPassing": 13,
+          "guardPlay": 10,
+          "scrambling": 14,
+          "submissionOffense": 13,
+          "submissionDefense": 12
+        },
+        "mental": {
+          "aggression": 12,
+          "composure": 16,
+          "fightIQ": 14,
+          "distanceControl": 12,
+          "heart": 13,
+          "adaptability": 12,
+          "killerInstinct": 12,
+          "paceControl": 13,
+          "discipline": 11,
+          "feinting": 11,
+          "showmanship": 9
+        },
+        "physical": {
+          "footwork": 14,
+          "handSpeed": 12,
+          "explosiveness": 13,
+          "strength": 15,
+          "cardio": 14,
+          "chin": 13,
+          "bodyDurability": 12,
+          "legDurability": 12,
+          "flexibility": 13,
+          "weightCut": 14,
+          "naturalFitness": 14
+        }
+      },
+      "hiddenStats": {
+        "consistency": 13,
+        "importantMatches": 11,
+        "injuryProneness": 7,
+        "dirtiness": 5,
+        "mmaTranslation": 17,
+        "ambition": 14
+      },
+      "traits": [],
+      "potential": 14,
+      "physical": {
+        "heightCm": 178,
+        "reachCm": 183,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 25,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 17,
+        "losses": 3,
+        "draws": 0,
+        "koWins": 7,
+        "submissionWins": 1,
+        "decisionWins": 9,
+        "streak": 0
+      },
+      "externalCareer": {
+        "sport": "MMA",
+        "organization": "Bellator",
+        "title": "벨라토르 웰터급 잠정 챔피언",
+        "wins": 17,
+        "losses": 3,
+        "draws": 0
+      },
+      "rivalries": {
+        "ufc-fa-jjackson": 40
+      },
+      "contract": {
+        "fightMoney": 90000,
+        "winBonus": 70000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 4,
+        "signingBonus": 200000
+      },
+      "status": "FREE_AGENT",
+      "injury": null,
+      "scouting": {
+        "isScouted": false,
+        "scoutingCost": 40000
+      },
+      "lastFightWeek": null,
+      "bio": "NCAA 올아메리칸 출신의 레슬러. 벨라토르 잠정 챔피언을 지냈다.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-fa-magomedkerimov",
+      "name": "Magomed Magomedkerimov",
+      "nameKo": "마고메드 마고메드케리모프",
+      "nickname": "Magomed",
+      "nationality": "RUS",
+      "age": 36,
+      "weightClass": "WELTERWEIGHT",
+      "style": "BJJ_SPECIALIST",
+      "personality": "VETERAN",
+      "origin": "RIVAL_MMA",
+      "stats": {
+        "striking": {
+          "boxing": 10,
+          "combinations": 8,
+          "kicking": 7,
+          "bodyWork": 13,
+          "clinchStriking": 12,
+          "groundAndPound": 14,
+          "punchPower": 10,
+          "kickPower": 7,
+          "headMovement": 9,
+          "blocking": 13,
+          "counterStriking": 10
+        },
+        "grappling": {
+          "takedownOffense": 15,
+          "takedownDefense": 12,
+          "chainWrestling": 16,
+          "clinchControl": 17,
+          "cageEscape": 16,
+          "topControl": 16,
+          "guardPassing": 15,
+          "guardPlay": 14,
+          "scrambling": 15,
+          "submissionOffense": 15,
+          "submissionDefense": 15
+        },
+        "mental": {
+          "aggression": 12,
+          "composure": 14,
+          "fightIQ": 16,
+          "distanceControl": 13,
+          "heart": 13,
+          "adaptability": 14,
+          "killerInstinct": 14,
+          "paceControl": 14,
+          "discipline": 12,
+          "feinting": 12,
+          "showmanship": 9
+        },
+        "physical": {
+          "footwork": 13,
+          "handSpeed": 14,
+          "explosiveness": 12,
+          "strength": 15,
+          "cardio": 15,
+          "chin": 13,
+          "bodyDurability": 13,
+          "legDurability": 14,
+          "flexibility": 15,
+          "weightCut": 14,
+          "naturalFitness": 13
+        }
+      },
+      "hiddenStats": {
+        "consistency": 13,
+        "importantMatches": 13,
+        "injuryProneness": 11,
+        "dirtiness": 4,
+        "mmaTranslation": 15,
+        "ambition": 12
+      },
+      "traits": [],
+      "potential": 14,
+      "physical": {
+        "heightCm": 185,
+        "reachCm": 188,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 25,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 33,
+        "losses": 7,
+        "draws": 0,
+        "koWins": 8,
+        "submissionWins": 15,
+        "decisionWins": 10,
+        "streak": 0
+      },
+      "externalCareer": {
+        "sport": "MMA",
+        "organization": "PFL",
+        "title": "PFL 웰터급 시즌 우승",
+        "wins": 33,
+        "losses": 7,
+        "draws": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 90000,
+        "winBonus": 70000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 4,
+        "signingBonus": 200000
+      },
+      "status": "FREE_AGENT",
+      "injury": null,
+      "scouting": {
+        "isScouted": false,
+        "scoutingCost": 40000
+      },
+      "lastFightWeek": null,
+      "bio": "PFL 웰터급 우승자 출신의 다게스탄 그래플러.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-fa-koreshkov",
+      "name": "Andrey Koreshkov",
+      "nameKo": "안드레이 코레쉬코프",
+      "nickname": "Spartan",
+      "nationality": "RUS",
+      "age": 35,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "VETERAN",
+      "origin": "RIVAL_MMA",
+      "stats": {
+        "striking": {
+          "boxing": 14,
+          "combinations": 16,
+          "kicking": 13,
+          "bodyWork": 14,
+          "clinchStriking": 14,
+          "groundAndPound": 13,
+          "punchPower": 15,
+          "kickPower": 12,
+          "headMovement": 13,
+          "blocking": 14,
+          "counterStriking": 12
+        },
+        "grappling": {
+          "takedownOffense": 11,
+          "takedownDefense": 13,
+          "chainWrestling": 11,
+          "clinchControl": 11,
+          "cageEscape": 14,
+          "topControl": 11,
+          "guardPassing": 12,
+          "guardPlay": 12,
+          "scrambling": 11,
+          "submissionOffense": 9,
+          "submissionDefense": 12
+        },
+        "mental": {
+          "aggression": 13,
+          "composure": 14,
+          "fightIQ": 17,
+          "distanceControl": 15,
+          "heart": 13,
+          "adaptability": 15,
+          "killerInstinct": 12,
+          "paceControl": 12,
+          "discipline": 11,
+          "feinting": 14,
+          "showmanship": 8
+        },
+        "physical": {
+          "footwork": 15,
+          "handSpeed": 12,
+          "explosiveness": 12,
+          "strength": 12,
+          "cardio": 14,
+          "chin": 13,
+          "bodyDurability": 13,
+          "legDurability": 12,
+          "flexibility": 13,
+          "weightCut": 14,
+          "naturalFitness": 12
+        }
+      },
+      "hiddenStats": {
+        "consistency": 11,
+        "importantMatches": 12,
+        "injuryProneness": 7,
+        "dirtiness": 4,
+        "mmaTranslation": 17,
+        "ambition": 13
+      },
+      "traits": [],
+      "potential": 14,
+      "physical": {
+        "heightCm": 185,
+        "reachCm": 188,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 20,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 27,
+        "losses": 4,
+        "draws": 0,
+        "koWins": 10,
+        "submissionWins": 4,
+        "decisionWins": 13,
+        "streak": 0
+      },
+      "externalCareer": {
+        "sport": "MMA",
+        "organization": "ONE · Bellator",
+        "title": "전 벨라토르 웰터급 챔피언",
+        "wins": 27,
+        "losses": 4,
+        "draws": 0
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 70000,
+        "winBonus": 50000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 4,
+        "signingBonus": 120000
+      },
+      "status": "FREE_AGENT",
+      "injury": null,
+      "scouting": {
+        "isScouted": false,
+        "scoutingCost": 30000
+      },
+      "lastFightWeek": null,
+      "bio": "전 벨라토르 웰터급 챔피언. ONE을 거쳐 새로운 무대를 찾는다.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    },
+    {
+      "id": "ufc-fa-cooper",
+      "name": "Ray Cooper III",
+      "nameKo": "레이 쿠퍼 3세",
+      "nickname": "Bradda Boy",
+      "nationality": "USA",
+      "age": 33,
+      "weightClass": "WELTERWEIGHT",
+      "style": "STRIKER",
+      "personality": "GENTLEMAN",
+      "origin": "RIVAL_MMA",
+      "stats": {
+        "striking": {
+          "boxing": 12,
+          "combinations": 12,
+          "kicking": 12,
+          "bodyWork": 12,
+          "clinchStriking": 12,
+          "groundAndPound": 17,
+          "punchPower": 18,
+          "kickPower": 13,
+          "headMovement": 10,
+          "blocking": 11,
+          "counterStriking": 13
+        },
+        "grappling": {
+          "takedownOffense": 12,
+          "takedownDefense": 14,
+          "chainWrestling": 14,
+          "clinchControl": 12,
+          "cageEscape": 14,
+          "topControl": 14,
+          "guardPassing": 13,
+          "guardPlay": 12,
+          "scrambling": 12,
+          "submissionOffense": 12,
+          "submissionDefense": 12
+        },
+        "mental": {
+          "aggression": 16,
+          "composure": 14,
+          "fightIQ": 15,
+          "distanceControl": 13,
+          "heart": 17,
+          "adaptability": 14,
+          "killerInstinct": 17,
+          "paceControl": 12,
+          "discipline": 10,
+          "feinting": 12,
+          "showmanship": 9
+        },
+        "physical": {
+          "footwork": 12,
+          "handSpeed": 13,
+          "explosiveness": 16,
+          "strength": 14,
+          "cardio": 12,
+          "chin": 16,
+          "bodyDurability": 14,
+          "legDurability": 12,
+          "flexibility": 12,
+          "weightCut": 12,
+          "naturalFitness": 14
+        }
+      },
+      "hiddenStats": {
+        "consistency": 11,
+        "importantMatches": 11,
+        "injuryProneness": 9,
+        "dirtiness": 6,
+        "mmaTranslation": 15,
+        "ambition": 13
+      },
+      "traits": [],
+      "potential": 14,
+      "physical": {
+        "heightCm": 178,
+        "reachCm": 183,
+        "stance": "ORTHODOX"
+      },
+      "popularity": 25,
+      "morale": 72,
+      "rank": null,
+      "record": {
+        "wins": 26,
+        "losses": 9,
+        "draws": 1,
+        "koWins": 18,
+        "submissionWins": 3,
+        "decisionWins": 5,
+        "streak": 0
+      },
+      "externalCareer": {
+        "sport": "MMA",
+        "organization": "PFL",
+        "title": "PFL 웰터급 2회 우승",
+        "wins": 26,
+        "losses": 9,
+        "draws": 1
+      },
+      "rivalries": {},
+      "contract": {
+        "fightMoney": 80000,
+        "winBonus": 60000,
+        "ppvSharePercent": 0,
+        "fightsRemaining": 4,
+        "signingBonus": 150000
+      },
+      "status": "FREE_AGENT",
+      "injury": null,
+      "scouting": {
+        "isScouted": false,
+        "scoutingCost": 30000
+      },
+      "lastFightWeek": null,
+      "bio": "하와이 출신 PFL 2회 우승자. 강력한 그라운드 앤 파운드가 무기.",
+      "personaTags": [],
+      "titles": [],
+      "weightCutMisses": 0
+    }
+  ]
+}

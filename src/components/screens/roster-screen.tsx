@@ -4,7 +4,14 @@ import { useMemo, useState } from "react";
 import { Brain, Crown, RotateCcw, UserPlus } from "lucide-react";
 import { FighterCreatorDialog } from "../fighter-editor";
 import { isSandbox } from "@/game/sandbox";
-import type { Fighter, FightEvent } from "@/types/game";
+import type { Fighter, FightEvent, WeightClass } from "@/types/game";
+import {
+  activeClasses,
+  championOf,
+  WEIGHT_CLASS_INFO,
+  weightClassKo,
+  weightClassLabel,
+} from "@/game/weightClass";
 import { useGameStore } from "@/store/gameStore";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/input";
@@ -27,6 +34,7 @@ import {
   Stat20,
   StyleBadge,
   TraitBadges,
+  WeightClassBadge,
 } from "../fighter-bits";
 
 type SortKey =
@@ -106,14 +114,30 @@ export function RosterScreen() {
   const [filter, setFilter] = useState<QuickFilter>("ALL");
   const [creating, setCreating] = useState(false);
   const sandboxReset = useGameStore((s) => s.sandboxReset);
-  const roster = rankedList(game);
-  const champ = roster.find((f) => f.rank === 0);
+  const classes = activeClasses(game);
+  const [divisionPick, setDivision] = useState<WeightClass | "ALL">(
+    classes.includes("LIGHTWEIGHT") ? "LIGHTWEIGHT" : (classes[0] ?? "LIGHTWEIGHT"),
+  );
+  const division =
+    divisionPick === "ALL" || classes.includes(divisionPick)
+      ? divisionPick
+      : (classes[0] ?? "LIGHTWEIGHT");
+  const multi = classes.length > 1;
+  const roster = rankedList(game, division === "ALL" ? undefined : division);
+  const champ = division === "ALL" ? null : championOf(game, division);
   const lastEventId = game.pastEvents[0]?.id;
   const changes = lastEventId
     ? game.rankingChanges.filter(
-        (c) => c.eventId === lastEventId && c.previousRank !== c.newRank,
+        (c) =>
+          c.eventId === lastEventId &&
+          c.previousRank !== c.newRank &&
+          (division === "ALL" || game.fighters[c.fighterId]?.weightClass === division),
       )
     : [];
+  const p4p = (game.p4pRankings ?? [])
+    .map((id) => game.fighters[id])
+    .filter(Boolean)
+    .slice(0, 15);
 
   const rows: Row[] = useMemo(
     () =>
@@ -141,7 +165,7 @@ export function RosterScreen() {
         booked: bookedElsewhere(game, "", f.id),
       })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [game],
+    [game, division],
   );
 
   const isAvail = (r: Row) => r.f.status === "ACTIVE" && r.restLeft === 0;
@@ -219,7 +243,31 @@ export function RosterScreen() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-bold">로스터 & 랭킹 · 라이트급</h1>
+        <h1 className="text-lg font-bold">
+          로스터 & 랭킹 ·{" "}
+          {division === "ALL" ? "전 체급" : weightClassLabel(division)}
+        </h1>
+        {multi && (
+          <div className="flex flex-wrap gap-1">
+            {classes.map((wc) => (
+              <Button
+                key={wc}
+                size="sm"
+                variant={division === wc ? "default" : "outline"}
+                onClick={() => setDivision(wc)}
+              >
+                {weightClassLabel(wc)}
+              </Button>
+            ))}
+            <Button
+              size="sm"
+              variant={division === "ALL" ? "default" : "outline"}
+              onClick={() => setDivision("ALL")}
+            >
+              전체
+            </Button>
+          </div>
+        )}
         <div className="ml-auto flex gap-2">
           {isSandbox(game) && (
             <Button variant="outline" size="sm" onClick={sandboxReset} title="샌드박스: 소속 선수 전원의 회복 기간과 부상을 즉시 초기화">
@@ -434,6 +482,9 @@ export function RosterScreen() {
                       <TD>
                         <div className="flex items-center gap-2">
                           <span className="font-medium">{f.nameKo}</span>
+                          {multi && (division === "ALL" || (f.titles ?? []).length > 1) && (
+                            <WeightClassBadge f={f} short />
+                          )}
                           <OriginBadge origin={f.origin} />
                         </div>
                       </TD>
@@ -529,7 +580,13 @@ export function RosterScreen() {
             <Card className="border-amber-400/40">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-amber-300">
-                  <Crown className="size-4" /> 라이트급 챔피언
+                  <Crown className="size-4" /> {division === "ALL" ? "" : weightClassKo(division)} 챔피언
+                  {(champ.titles ?? []).length > 1 && (
+                    <Badge variant="warning">
+                      더블 챔피언 ·{" "}
+                      {(champ.titles ?? []).map((t) => WEIGHT_CLASS_INFO[t].short).join(" / ")}
+                    </Badge>
+                  )}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
@@ -540,10 +597,41 @@ export function RosterScreen() {
                   <div className="text-xs text-muted-foreground">
                     “{champ.nickname}” · {recordText(champ)} ·{" "}
                     {champ.record.streak}연승
+                    {division !== "ALL" && game.titleReigns?.[division] && (
+                      <> · 방어 {game.titleReigns[division]!.defenses}회</>
+                    )}
                   </div>
                 </button>
                 <AreaSummary f={champ} />
                 <TraitBadges traits={champ.traits} />
+              </CardContent>
+            </Card>
+          )}
+          {multi && p4p.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>P4P 랭킹 Top 15</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ol className="space-y-1 text-sm">
+                  {p4p.map((f, i) => (
+                    <li key={f.id}>
+                      <button
+                        className="flex w-full items-center gap-2 text-left hover:underline"
+                        onClick={() => select(f.id)}
+                      >
+                        <span className="w-5 text-right tabular text-muted-foreground">
+                          {i + 1}
+                        </span>
+                        <span className="truncate font-medium">{f.nameKo}</span>
+                        <span className="ml-auto flex items-center gap-1">
+                          <RankChip rank={f.rank} />
+                          <WeightClassBadge f={f} short />
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
               </CardContent>
             </Card>
           )}

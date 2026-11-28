@@ -98,6 +98,8 @@ export function classifyMatchup(a: Fighter, b: Fighter, opts: { isTitleFight?: b
   });
   const r = rival(a, b);
   if (isTitle) {
+    if (a.rank === 0 && b.rank === 0 && a.weightClass !== b.weightClass)
+      return make('TITLE_FIGHT', `챔피언 대 챔피언 슈퍼파이트: ${a.nameKo} vs ${b.nameKo}, 승자는 두 체급 벨트를 동시에 가짐`);
     const champ = a.rank === 0 ? a : b.rank === 0 ? b : null;
     const ch = champ === a ? b : a;
     return make('TITLE_FIGHT', champ ? `챔피언 ${champ.nameKo}의 방어전, 도전자 ${ch.nameKo}${r >= ARCHETYPE_CONFIG.grudgeRivalry ? ' (악연까지 얽힌 타이틀전)' : ''}` : `${a.nameKo} vs ${b.nameKo} 잠정 타이틀전`);

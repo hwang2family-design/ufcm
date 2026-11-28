@@ -158,6 +158,8 @@ export function buildCommentaryRequest(game: GameState, bout: Bout): CommentaryR
     fighterB: toPersona(b),
     rounds: bout.rounds,
     isTitleFight: bout.isTitleFight,
+    weightClass: bout.weightClass,
+    isSuperfight: bout.isSuperfight,
     keyMoments: r.keyMoments.slice(0, 80),
     calloutCandidates: candidates,
     result: {

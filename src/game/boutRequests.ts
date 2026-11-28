@@ -235,6 +235,7 @@ export function previewBoutRequest(s: GameState, req: BoutRequest): RequestPrevi
     baseHype: 0,
     requestBonus: REQUEST_CONFIG.acceptHype,
     ...(rm?.penalty ? { rematchPenalty: rm.penalty } : {}),
+    weightClass: f.weightClass,
     status: 'SCHEDULED' as const,
   };
   const after = calculateEventHype({ ...event, bouts: [...event.bouts, bout] }, s.fighters);

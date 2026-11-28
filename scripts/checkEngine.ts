@@ -118,6 +118,7 @@ for (let e = 0; e < 40; e++) {
     rounds: o === 0 ? 5 : 3,
     isShortNotice: false,
     baseHype: 0,
+    weightClass: 'LIGHTWEIGHT',
     status: 'SCHEDULED',
   }));
   let event: FightEvent = {

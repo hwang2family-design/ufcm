@@ -4,7 +4,8 @@
  * - FA 노장 정리: 38세 이상 FA 시장 선수는 나이·자기 관리·야망에 따라 은퇴
  *   (소속 선수는 강제 은퇴 없음 → game/retirement.ts의 성향 기반 은퇴 고민·설득)
  */
-import type { Fighter, FighterTrait, FightingStyle, GameState, Personality, StatKey } from '../types/game';
+import type { Fighter, FighterTrait, FightingStyle, GameState, Personality, StatKey, WeightClass } from '../types/game';
+import { activeClasses } from './weightClass';
 import type { Rng } from '../engine/rng';
 import { clamp } from '../engine/rng';
 import { ALL_STAT_KEYS, areaOf, getStat, overallRating } from '../engine/stats';
@@ -84,7 +85,10 @@ const STYLE_BIO: Record<FightingStyle, string[]> = {
 };
 
 /** 컨텐더 시리즈 유망주 1명 생성 (FA, 미스카우팅). quality = 수석 스카우트 보너스 (0~1.5) */
-export function generateProspect(s: GameState, rng: Rng, quality = 0): Fighter {
+export function generateProspect(s: GameState, rng: Rng, quality = 0, weightClass?: WeightClass): Fighter {
+  // 체급: 지정이 없으면 단체가 운영하는 체급 중 하나
+  const classes = activeClasses(s);
+  const wc: WeightClass = weightClass ?? (classes.length > 1 ? rng.pick(classes) : (classes[0] ?? 'LIGHTWEIGHT'));
   const nat = rng.pick(Object.keys(NAMES));
   const pool = NAMES[nat];
   let first = rng.pick(pool.first);
@@ -121,7 +125,7 @@ export function generateProspect(s: GameState, rng: Rng, quality = 0): Fighter {
   const id = newId(s, 'cs');
   const traits: FighterTrait[] = rng.chance(0.35) ? [rng.pick(STYLE_TRAITS[style])] : [];
   const fightMoney = rng.int(12, 25) * 1000;
-  const height = rng.int(170, 188);
+  const height = wc === 'FEATHERWEIGHT' ? rng.int(165, 180) : wc === 'WELTERWEIGHT' ? rng.int(175, 191) : rng.int(170, 188);
 
   return {
     id,
@@ -130,7 +134,7 @@ export function generateProspect(s: GameState, rng: Rng, quality = 0): Fighter {
     nickname: rng.pick(NICKNAMES),
     nationality: nat,
     age,
-    weightClass: 'LIGHTWEIGHT',
+    weightClass: wc,
     style,
     personality,
     origin: 'HOMEGROWN',
@@ -158,6 +162,8 @@ export function generateProspect(s: GameState, rng: Rng, quality = 0): Fighter {
     lastFightWeek: null,
     bio: `${s.promotion.shortName} 컨텐더 시리즈 출신. ${rng.pick(STYLE_BIO[style])}`,
     personaTags: ['신예', '배고픈 도전자'],
+    titles: [],
+    weightCutMisses: 0,
   };
 }
 
