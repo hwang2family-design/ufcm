@@ -34,9 +34,9 @@ interface ClassSpec {
 }
 
 const CLASSES: ClassSpec[] = [
-  { wc: 'LIGHTWEIGHT', file: 'lightweightRoster.json', name: 'UFC 라이트급 실제 로스터 (2026년 11월)', defs: LW_DEFS, rivalries: LW_RIVALRIES, expect: { total: 70, fa: 5 } },
-  { wc: 'FEATHERWEIGHT', file: 'featherweightRoster.json', name: 'UFC 페더급 실제 로스터 (2026년 11월)', defs: FW_DEFS, rivalries: FW_RIVALRIES, expect: { total: 55, fa: 5 } },
-  { wc: 'WELTERWEIGHT', file: 'welterweightRoster.json', name: 'UFC 웰터급 실제 로스터 (2026년 11월)', defs: WW_DEFS, rivalries: WW_RIVALRIES, expect: { total: 55, fa: 5 } },
+  { wc: 'LIGHTWEIGHT', file: 'lightweightRoster.json', name: 'UFC 라이트급 실제 로스터 (2026년 11월)', defs: LW_DEFS, rivalries: LW_RIVALRIES, expect: { total: 78, fa: 8 } },
+  { wc: 'FEATHERWEIGHT', file: 'featherweightRoster.json', name: 'UFC 페더급 실제 로스터 (2026년 11월)', defs: FW_DEFS, rivalries: FW_RIVALRIES, expect: { total: 68, fa: 12 } },
+  { wc: 'WELTERWEIGHT', file: 'welterweightRoster.json', name: 'UFC 웰터급 실제 로스터 (2026년 11월)', defs: WW_DEFS, rivalries: WW_RIVALRIES, expect: { total: 66, fa: 11 } },
 ];
 
 const seenIds = new Map<string, WeightClass>();

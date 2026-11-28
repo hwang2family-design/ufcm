@@ -5,6 +5,7 @@
  * 실행: npm run check:ai
  */
 import { loadBuiltinRoster } from '../src/data/roster';
+import { loadFictionalFixture } from './fixtures';
 import { createNewGame } from '../src/game/newGame';
 import { announceEvent, createEvent, runMediaDay, setBout } from '../src/game/eventPlanner';
 import { autoBook } from './autoPlayer';
@@ -24,7 +25,7 @@ const ok = (cond: unknown, msg: string) => {
 };
 
 // 1. 실제 게임으로 대회 편성
-let g = createNewGame(7, loadBuiltinRoster('ufa-fictional')); // 고정 테스트 데이터: 가상 로스터
+let g = createNewGame(7, loadFictionalFixture()); // 고정 테스트 데이터: 가상 로스터
 // 시작 시 선수들이 회복/캠프 중일 수 있으므로 12주 뒤 넘버링 PPV(10경기)로 편성
 g = createEvent(g, { venueId: 'venue-02', week: g.currentWeek + 12, tier: 'NUMBERED_PPV' });
 const eventId = g.upcomingEvents[0].id;

@@ -36,6 +36,8 @@ import { pairingClass } from './weightClass';
 export const MATCHMAKER_MIX = {
   /** 카드 평균보다 한 경기 적게 잡힌 체급마다 추천 점수 + */
   balanceBonus: 6,
+  /** 가장 적게 잡힌 체급보다 2경기 이상 많은 체급의 추천 감점 */
+  overQuotaPenalty: 30,
   /** 넘버링 PPV 코메인 다른 체급 타이틀전 (더블 타이틀전) */
   doubleTitleBonus: 10,
   /** 챔프 대 챔프 슈퍼파이트 */
@@ -231,7 +233,13 @@ export function recommendMatches(s: GameState, eventId: ID, order: number): Matc
   const counts = classCounts(s, ev, order);
   const filledN = Object.values(counts).reduce((x, y) => x + y, 0);
   const nClasses = new Set(signedFighters(s).map((f) => f.weightClass)).size;
-  const balance = (a: Fighter) => (nClasses > 1 ? (filledN / nClasses - (counts[a.weightClass] ?? 0)) * MATCHMAKER_MIX.balanceBonus : 0);
+  const classes = [...new Set(signedFighters(s).map((f) => f.weightClass))];
+  const minCount = Math.min(...classes.map((wc) => counts[wc] ?? 0));
+  // 가장 적게 잡힌 체급보다 2경기 이상 많은 체급은 크게 감점 (체급 간 편차 3경기 이내 유지)
+  const balance = (a: Fighter) =>
+    nClasses > 1
+      ? (filledN / nClasses - (counts[a.weightClass] ?? 0)) * MATCHMAKER_MIX.balanceBonus - ((counts[a.weightClass] ?? 0) - minCount >= 2 ? MATCHMAKER_MIX.overQuotaPenalty : 0)
+      : 0;
   const doubleTitle = (a: Fighter, b: Fighter) => (order === 1 && title(a, b) && ev.bouts.some((x) => x.order === 0 && x.isTitleFight) ? MATCHMAKER_MIX.doubleTitleBonus : 0);
   // 카드 위계: 엄격 기준으로 조합이 없으면 완화 기준 (프릴림 제외 규칙은 항상 유지)
   const collect = (level: 0 | 1): PairScore[] => {
@@ -395,7 +403,13 @@ function matchmakerFill(state: GameState, eventId: ID): { state: GameState; fill
   for (let order = 0; order < size; order++) {
     const ev = findEvent(t, eventId)!;
     if (ev.bouts.some((b) => b.order === order)) continue;
-    const recs = recommendMatches(t, eventId, order);
+    // 체급 혼합: 가장 적게 잡힌 체급보다 2경기 이상 많은 체급의 안은 다른 안이 있으면 뒤로 미룸
+    const cc = classCounts(t, ev);
+    const classes = [...new Set(signedFighters(t).map((f) => f.weightClass))];
+    const minC = Math.min(...classes.map((wc) => cc[wc] ?? 0));
+    const over = (r: MatchRecommendation) => (cc[t.fighters[r.aId].weightClass] ?? 0) - minC >= 2;
+    const all = recommendMatches(t, eventId, order);
+    const recs = all.some((r) => !over(r)) ? all.filter((r) => !over(r)) : all;
     for (const kind of SLOT_PRIORITY(order)) {
       const r = recs.find((x) => x.kind === kind);
       if (!r) continue;

@@ -37,12 +37,12 @@ if (has('ufc-gaethje')) {
   run('ufc-saintdenis', 'ufc-salkilld', 3);
   run('ufc-fa-usman', 'ufc-gaethje', 5); // 타 단체 챔피언 vs 챔피언
   run('ufc-fa-usman', 'ufc-fa-hughes', 5);
-  run('ufc-fa-davis', 'ufc-fa-retherford', 3); // 복서 vs 레슬러
+  run('ufc-fa-davis', 'ufc-fa-dake', 3); // 복서 vs 레슬러
   run('ufc-fa-davis', 'ufc-chandler', 3); // 복서 vs 베테랑 올라운더
   run('ufc-fa-davis', 'ufc-dober', 3); // 복서 vs 타격가
   run('ufc-fa-stevenson', 'ufc-green', 3);
-  run('ufc-fa-retherford', 'ufc-ribovics', 3); // 레슬러 vs 타격가
-  run('ufc-fa-retherford', 'ufc-hooper', 3); // 레슬러 vs 주짓떼로
+  run('ufc-fa-dake', 'ufc-ribovics', 3); // 레슬러 vs 타격가
+  run('ufc-fa-dake', 'ufc-hooper', 3); // 레슬러 vs 주짓떼로
 } else {
   run('lw-001', 'lw-002', 5);
   run('lw-004', 'lw-007', 3);

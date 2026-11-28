@@ -1,6 +1,6 @@
 # 로스터 입력 스키마 & 3체급 현재 명단
 
-생성: `npx tsx scripts/exportRosterList.ts` · 기준 2026년 11월 · 총 180명 (페더급 55 · 라이트급 70 · 웰터급 55)
+생성: `npx tsx scripts/exportRosterList.ts` · 기준 2026년 11월 · 총 212명 (페더급 68 · 라이트급 78 · 웰터급 66)
 
 ## ① 선수 데이터 입력 스키마
 
@@ -55,12 +55,13 @@ def(id, name, nameKo, nick, nat, age, h, r, style, pers, rank, rec, tier, prof, 
 
 ```ts
   def('ufc-volkanovski', 'Alexander Volkanovski', '알렉산더 볼카노프스키', 'The Great', 'AUS', 38, 168, 182,
-    'ALL_ROUNDER', 'VETERAN', 0, [27, 4, 0, 13, 3, 11, 2], 15.4, ['allround', 'wrestler', 'volume'], 90, 600,
+    'ALL_ROUNDER', 'VETERAN', 0, [29, 4, 0, 14, 3, 12, 3], 16, ['allround', 'wrestler', 'volume'], 90, 600,
     '페더급 역대 최고로 꼽히는 호주의 챔피언. 토푸리아에게 벨트를 잃었지만 로페스를 꺾고 왕좌를 되찾았다.',
     {
-      o: { fightIQ: 19, adaptability: 18, cardio: 18, paceControl: 17, feinting: 17, takedownDefense: 17, clinchControl: 16, composure: 17, chin: 13, strength: 16 },
+      o: { fightIQ: 20, adaptability: 19, cardio: 19, paceControl: 18, feinting: 18, takedownDefense: 18, boxing: 17, kicking: 17, composure: 18, chin: 14 },
       hid: { importantMatches: 18, consistency: 18, ambition: 17, dirtiness: 3, injuryProneness: 10 },
-      money: [600 * K, 600 * K, 5, 3, 0], tags: ['"위대함"', '럭비 출신', '게임 플랜의 장인'],
+      money: [600 * K, 600 * K, 5, 3, 0],
+      tags: ['"위대함"', '럭비 출신', '게임 플랜의 장인'],
     }),
 ```
 
@@ -81,7 +82,7 @@ def(id, name, nameKo, nick, nat, age, h, r, style, pers, rank, rec, tier, prof, 
 
 | specialist | 표시 | 핵심 스탯 |
 | --- | --- | --- |
-| `WORLD_BOXING` | 복싱 세계챔프 | 복싱, 펀치 파워, 핸드 스피드, 연타, 헤드 무브먼트, 블로킹, 카운터, 풋워크, 바디 공략 |
+| `WORLD_BOXING` | 복싱 세계챔프 | 복싱, 펀치 파워, 핸드 스피드, 연타, 헤드 무브먼트, 블로킹, 카운터, 풋워크, 바디 공략, 페인트 |
 | `OLYMPIC_WRESTLING` | 올림픽 레슬러 | 테이크다운, 테이크다운 방어, 체인 레슬링, 클린치 컨트롤, 탑 컨트롤, 스크램블, 케이지 탈출, 근력 |
 | `ADCC_GRAPPLING` | ADCC 챔피언 | 서브미션, 서브미션 방어, 가드 플레이, 가드 패스, 스크램블, 탑 컨트롤, 유연성 |
 | `KICKBOXING_CHAMP` | 킥복싱 챔피언 | 킥 기술, 킥 파워, 클린치 타격, 연타, 거리 조절, 블로킹, 풋워크, 다리 맷집 |
@@ -90,88 +91,106 @@ def(id, name, nameKo, nick, nat, age, h, r, style, pers, rank, rec, tier, prof, 
 
 랭킹 표기: C = 챔피언, #1~#15 = 랭커, NR = 랭킹 밖 현역, FA = FA 시장. 스페셜리스트 3명(★)은 이번 단계의 임시 초월값입니다. 같은 명단의 CSV: `docs/roster/roster-list.csv`
 
-### 페더급 (145 lb) · 55명 (현역 50 + FA 5) · `scripts/rosterFW.ts`
+### 페더급 (145 lb) · 68명 (현역 56 + FA 12) · `scripts/rosterFW.ts`
 
 | 랭킹 | 한글 이름 | 영문 이름 | ID | OVR |
 | --- | --- | --- | --- | --- |
-| C | 알렉산더 볼카노프스키 | Alexander Volkanovski | `ufc-volkanovski` | 15.8 |
-| #1 | 디에고 로페스 | Diego Lopes | `ufc-dlopes` | 14.9 |
-| #2 | 모브사르 에블로예프 | Movsar Evloev | `ufc-evloev` | 15.2 |
-| #3 | 레론 머피 | Lerone Murphy | `ufc-lmurphy` | 14.8 |
-| #4 | 알저메인 스털링 | Aljamain Sterling | `ufc-sterling` | 14.9 |
-| #5 | 야이르 로드리게스 | Yair Rodriguez | `ufc-yair` | 14.7 |
-| #6 | 장 실바 | Jean Silva | `ufc-jeansilva` | 14.2 |
-| #7 | 브라이언 오르테가 | Brian Ortega | `ufc-ortega` | 14.7 |
-| #8 | 아놀드 앨런 | Arnold Allen | `ufc-aallen` | 13.9 |
-| #9 | 유세프 잘랄 | Youssef Zalal | `ufc-zalal` | 14.3 |
-| #10 | 스티브 가르시아 | Steve Garcia | `ufc-sgarcia` | 14.2 |
-| #11 | 에런 피코 | Aaron Pico | `ufc-pico` | 14.0 |
-| #12 | 조시 에밋 | Josh Emmett | `ufc-emmett` | 14.4 |
-| #13 | 댄 이게 | Dan Ige | `ufc-ige` | 13.5 |
-| #14 | 파트리시우 핏불 | Patricio Freire | `ufc-pitbull` | 13.6 |
-| #15 | 데이비드 오나마 | David Onama | `ufc-onama` | 13.4 |
+| C | 알렉산더 볼카노프스키 | Alexander Volkanovski | `ufc-volkanovski` | 17.0 |
+| #1 | 모브사르 에블로예프 | Movsar Evloev | `ufc-evloev` | 16.2 |
+| #2 | 디에고 로페스 | Diego Lopes | `ufc-dlopes` | 15.4 |
+| #3 | 케빈 발레호스 | Kevin Vallejos | `ufc-vallejos` | 15.2 |
+| #4 | 레론 머피 | Lerone Murphy | `ufc-lmurphy` | 15.3 |
+| #5 | 장 실바 | Jean Silva | `ufc-jeansilva` | 15.0 |
+| #6 | 알저메인 스털링 | Aljamain Sterling | `ufc-sterling` | 15.0 |
+| #7 | 아놀드 앨런 | Arnold Allen | `ufc-aallen` | 15.1 |
+| #8 | 팻 사바티니 | Pat Sabatini | `ufc-sabatini` | 14.5 |
+| #9 | 유세프 잘랄 | Youssef Zalal | `ufc-zalal` | 14.7 |
+| #10 | 에런 피코 | Aaron Pico | `ufc-pico` | 14.5 |
+| #11 | 주안데르송 브리토 | Joanderson Brito | `ufc-brito` | 14.7 |
+| #12 | 스티브 가르시아 | Steve Garcia | `ufc-sgarcia` | 14.7 |
+| #13 | 자말 에머스 | Jamall Emmers | `ufc-emmers` | 14.6 |
+| #14 | 파트리시오 핏불 | Patricio Freire | `ufc-pitbull` | 14.5 |
+| #15 | 나다니엘 우드 | Nathaniel Wood | `ufc-nwood` | 14.5 |
+| NR | 브라이언 오르테가 | Brian Ortega | `ufc-ortega` | 14.7 |
+| NR | 야이르 로드리게스 | Yair Rodriguez | `ufc-yair` | 14.7 |
+| NR | 로세네 케이타 | Losene Keita | `ufc-keita` | 14.5 |
+| NR | 파벨 안드루스카 | Pavel Andrusca | `ufc-andrusca` | 14.5 |
+| NR | 조시 에밋 | Josh Emmett | `ufc-emmett` | 14.4 |
+| NR | 오스틴 바시 | Austin Bashi | `ufc-bashi` | 14.3 |
+| NR | 데이비드 오나마 | David Onama | `ufc-onama` | 14.2 |
+| NR | 댄 이게 | Dan Ige | `ufc-ige` | 14.1 |
+| NR | 윌리엄 고미스 | William Gomis | `ufc-gomis` | 13.9 |
 | NR | 체페 마리스칼 | Chepe Mariscal | `ufc-mariscal` | 13.6 |
+| NR | 하이더 아밀 | Hyder Amil | `ufc-amil` | 13.6 |
 | NR | 기가 치카제 | Giga Chikadze | `ufc-chikadze` | 13.5 |
-| NR | 너새니얼 우드 | Nathaniel Wood | `ufc-nwood` | 13.5 |
 | NR | 캘빈 카타르 | Calvin Kattar | `ufc-kattar` | 13.5 |
 | NR | 브라이스 미첼 | Bryce Mitchell | `ufc-bmitchell` | 13.4 |
 | NR | 최두호 | Choi Doo-ho | `ufc-choidooho` | 13.3 |
 | NR | 에드손 바르보자 | Edson Barboza | `ufc-barboza` | 13.2 |
 | NR | 소디크 유수프 | Sodiq Yusuff | `ufc-yusuff` | 13.1 |
-| NR | 케빈 바예호스 | Kevin Vallejos | `ufc-vallejos` | 13.1 |
-| NR | 팻 사바티니 | Pat Sabatini | `ufc-sabatini` | 13.1 |
+| NR | 레리안 더글라스 | Lerryan Douglas | `ufc-ldouglas` | 13.0 |
 | NR | 멜식 바그다사리안 | Melsik Baghdasaryan | `ufc-baghdasaryan` | 13.0 |
 | NR | 모건 샤리에르 | Morgan Charriere | `ufc-charriere` | 13.0 |
 | NR | 루카스 알메이다 | Lucas Almeida | `ufc-lalmeida` | 12.9 |
 | NR | 하킴 다우두 | Hakeem Dawodu | `ufc-dawodu` | 12.9 |
 | NR | 최승우 | Choi Seung-woo | `ufc-choisw` | 12.7 |
-| NR | 마이론 산투스 | Mairon Santos | `ufc-msantos` | 12.6 |
+| NR | 마이론 산토스 | Mairon Santos | `ufc-msantos` | 12.6 |
 | NR | 무함마드 나이모프 | Muhammad Naimov | `ufc-naimov` | 12.6 |
-| NR | 빌리 쿼런틸로 | Billy Quarantillo | `ufc-quarantillo` | 12.6 |
+| NR | 빌리 콰란틸로 | Billy Quarantillo | `ufc-quarantillo` | 12.6 |
 | NR | 줄리안 에로사 | Julian Erosa | `ufc-erosa` | 12.6 |
 | NR | 샤일란 누에르단비에커 | Shayilan Nuerdanbieke | `ufc-nuerdanbieke` | 12.5 |
-| NR | 자말 에머스 | Jamall Emmers | `ufc-emmers` | 12.5 |
-| NR | 히카르두 하무스 | Ricardo Ramos | `ufc-rramos` | 12.5 |
+| NR | 히카르도 하무스 | Ricardo Ramos | `ufc-rramos` | 12.5 |
 | NR | 빌 알지오 | Bill Algeo | `ufc-algeo` | 12.4 |
 | NR | 이정영 | Lee Jeong-yeong | `ufc-leejy` | 12.4 |
 | NR | 잭 젠킨스 | Jack Jenkins | `ufc-jjenkins` | 12.4 |
-| NR | 조안데르송 브리토 | Joanderson Brito | `ufc-brito` | 12.4 |
 | NR | 유주상 | Yoo Joo-sang | `ufc-yoojs` | 12.3 |
 | NR | 라이언 홀 | Ryan Hall | `ufc-rhall` | 12.2 |
 | NR | 페르난도 파디야 | Fernando Padilla | `ufc-fpadilla` | 12.1 |
-| NR | 데니스 부주크야 | Dennis Buzukja | `ufc-buzukja` | 12.0 |
+| NR | 데니스 부주키아 | Dennis Buzukja | `ufc-buzukja` | 12.0 |
 | NR | 데이먼 잭슨 | Damon Jackson | `ufc-djackson` | 12.0 |
 | NR | 호세 델가도 | Jose Delgado | `ufc-delgado` | 12.0 |
 | NR | 제카 사라기 | Jeka Saragih | `ufc-saragih` | 11.9 |
 | NR | 대니 실바 | Danny Silva | `ufc-dsilva` | 11.8 |
-| FA | 모블리드 하이불라예프 | Movlid Khaybulaev | `ufc-fa-khaybulaev` | 14.1 |
+| FA | 라자발리 샤이둘라예프 | Rajabali Shaidullaev | `ufc-fa-shaidullaev` | 15.2 |
+| FA | A.J. 맥키 | A.J. McKee | `ufc-fa-mckee` | 14.9 |
+| FA | 바실리 로마첸코 ★복싱 | Vasiliy Lomachenko | `ufc-fa-lomachenko` | 14.8 |
+| FA | 이노우에 나오야 ★복싱 | Naoya Inoue | `ufc-fa-inoue` | 14.4 |
+| FA | 모블리드 카이불라예프 | Movlid Khaybulaev | `ufc-fa-khaybulaev` | 14.1 |
+| FA | 제인 레더포드 ★레슬링 | Zain Retherford | `ufc-fa-retherford-fw` | 14.1 |
+| FA | 디에고 파투 ★주짓수 | Diego Pato | `ufc-fa-diegopato` | 14.0 |
 | FA | 아담 보리치 | Adam Borics | `ufc-fa-borics` | 14.0 |
+| FA | 타케루 세가와 ★킥복싱 | Takeru Segawa | `ufc-fa-takeru` | 14.0 |
 | FA | 제러미 케네디 | Jeremy Kennedy | `ufc-fa-kennedy` | 13.4 |
 | FA | 가브리엘 브라가 | Gabriel Braga | `ufc-fa-braga` | 13.2 |
-| FA | 클레베르 코이케 | Kleber Koike Erbst | `ufc-fa-koike` | 13.2 |
+| FA | 클레버 코이케 에르브스트 | Kleber Koike Erbst | `ufc-fa-koike` | 13.2 |
 
-### 라이트급 (155 lb) · 70명 (현역 65 + FA 5) · `scripts/rosterLW.ts`
+### 라이트급 (155 lb) · 78명 (현역 70 + FA 8) · `scripts/rosterLW.ts`
 
 | 랭킹 | 한글 이름 | 영문 이름 | ID | OVR |
 | --- | --- | --- | --- | --- |
-| C | 저스틴 게이치 | Justin Gaethje | `ufc-gaethje` | 15.5 |
-| #1 | 일리아 토푸리아 | Ilia Topuria | `ufc-topuria` | 16.6 |
-| #2 | 아르만 사루키안 | Arman Tsarukyan | `ufc-tsarukyan` | 15.6 |
+| C | 저스틴 게이치 | Justin Gaethje | `ufc-gaethje` | 15.6 |
+| #1 | 일리아 토푸리아 | Ilia Topuria | `ufc-topuria` | 16.8 |
+| #2 | 아르만 사루키안 | Arman Tsarukyan | `ufc-tsarukyan` | 15.7 |
 | #3 | 찰스 올리베이라 | Charles Oliveira | `ufc-oliveira` | 15.5 |
-| #4 | 맥스 할로웨이 | Max Holloway | `ufc-holloway` | 15.5 |
-| #5 | 패디 핌블렛 | Paddy Pimblett | `ufc-pimblett` | 14.7 |
-| #6 | 퀼란 살킬드 | Quillan Salkilld | `ufc-salkilld` | 14.4 |
-| #7 | 톰 놀란 | Tom Nolan | `ufc-nolan` | 13.9 |
-| #8 | 브누아 생드니 | Benoit Saint Denis | `ufc-saintdenis` | 14.6 |
-| #9 | 마테우슈 감롯 | Mateusz Gamrot | `ufc-gamrot` | 14.7 |
-| #10 | 마우리시우 루피 | Mauricio Ruffy | `ufc-ruffy` | 14.4 |
-| #11 | 그랜트 도슨 | Grant Dawson | `ufc-dawson` | 14.1 |
-| #12 | 토픽 무사예프 | Tofiq Musayev | `ufc-musayev` | 13.8 |
-| #13 | 라파엘 피지에프 | Rafael Fiziev | `ufc-fiziev` | 14.3 |
-| #14 | 헤나투 모이카노 | Renato Moicano | `ufc-moicano` | 13.4 |
-| #15 | 에스테반 리보빅스 | Esteban Ribovics | `ufc-ribovics` | 13.6 |
-| NR | 베닐 다리우쉬 | Beneil Dariush | `ufc-dariush` | 13.6 |
+| #4 | 맥스 할로웨이 | Max Holloway | `ufc-holloway` | 15.6 |
+| #5 | 패디 핌블릿 | Paddy Pimblett | `ufc-pimblett` | 14.8 |
+| #6 | 퀼런 살킬드 | Quillan Salkilld | `ufc-salkilld` | 15.3 |
+| #7 | 톰 놀란 | Tom Nolan | `ufc-nolan` | 14.1 |
+| #8 | 브누아 생 드니 | Benoît Saint Denis | `ufc-saintdenis` | 14.8 |
+| #9 | 마테우슈 감롯 | Mateusz Gamrot | `ufc-gamrot` | 14.8 |
+| #10 | 마우리시오 루피 | Mauricio Ruffy | `ufc-ruffy` | 14.5 |
+| #11 | 그랜트 도슨 | Grant Dawson | `ufc-dawson` | 14.2 |
+| #12 | 토픽 무사예프 | Tofiq Musayev | `ufc-musayev` | 14.0 |
+| #13 | 라파엘 피지에프 | Rafael Fiziev | `ufc-fiziev` | 14.5 |
+| #14 | 헤나투 모이카노 | Renato Moicano | `ufc-moicano` | 13.7 |
+| #15 | 에스테반 리보비치 | Esteban Ribovics | `ufc-ribovics` | 13.7 |
+| NR | 돔 마르 판 | Dom Mar Fan | `ufc-dommarfan` | 14.3 |
+| NR | 토마스 간트 | Thomas Gantt | `ufc-tgantt` | 14.3 |
+| NR | 악셀 솔라 | Axel Sola | `ufc-asola` | 14.2 |
+| NR | 에반 엘더 | Evan Elder | `ufc-eelder` | 14.2 |
+| NR | 베닐 다리우시 | Beneil Dariush | `ufc-dariush` | 13.6 |
 | NR | 댄 후커 | Dan Hooker | `ufc-hooker` | 13.5 |
+| NR | 테렌스 맥키니 | Terrance McKinney | `ufc-mckinney` | 13.5 |
 | NR | 다미르 이스마굴로프 | Damir Ismagulov | `ufc-ismagulov` | 13.4 |
 | NR | 조엘 알바레즈 | Joel Alvarez | `ufc-jalvarez` | 13.4 |
 | NR | 마누엘 토레스 | Manuel Torres | `ufc-torres` | 13.3 |
@@ -181,35 +200,35 @@ def(id, name, nameKo, nick, nat, age, h, r, style, pers, rank, rec, tier, prof, 
 | NR | 라파 가르시아 | Rafa Garcia | `ufc-rgarcia` | 13.2 |
 | NR | 파레스 지암 | Fares Ziam | `ufc-ziam` | 13.2 |
 | NR | 누룰로 알리예프 | Nurullo Aliev | `ufc-aliev` | 13.1 |
-| NR | 루도빗 클라인 | Ludovit Klein | `ufc-klein` | 13.1 |
+| NR | 루도비트 클라인 | Ludovit Klein | `ufc-klein` | 13.1 |
 | NR | 제일린 터너 | Jalin Turner | `ufc-turner` | 13.1 |
-| NR | 나스랏 하크파라스트 | Nasrat Haqparast | `ufc-haqparast` | 13.0 |
+| NR | 나스라트 하크파라스트 | Nasrat Haqparast | `ufc-haqparast` | 13.0 |
 | NR | 나짐 사디코프 | Nazim Sadykhov | `ufc-sadykhov` | 13.0 |
 | NR | 자레드 고든 | Jared Gordon | `ufc-gordon` | 13.0 |
 | NR | 크리스 던컨 | Chris Duncan | `ufc-duncan` | 13.0 |
 | NR | 킹 그린 | King Green | `ufc-green` | 13.0 |
 | NR | 마이크 데이비스 | Mike Davis | `ufc-mdavis` | 12.9 |
-| NR | 멜키자엘 코스타 | Melquizael Costa | `ufc-costa` | 12.9 |
+| NR | 멜퀴자엘 코스타 | Melquizael Costa | `ufc-costa` | 12.9 |
 | NR | 체이스 후퍼 | Chase Hooper | `ufc-hooper` | 12.9 |
 | NR | 마테우슈 렝베츠키 | Mateusz Rebecki | `ufc-rebecki` | 12.8 |
 | NR | 알렉산더 에르난데스 | Alexander Hernandez | `ufc-hernandez` | 12.7 |
-| NR | 드라카 클로제 | Drakkar Klose | `ufc-klose` | 12.6 |
+| NR | 드라카 클로즈 | Drakkar Klose | `ufc-klose` | 12.6 |
 | NR | 메이슨 존스 | Mason Jones | `ufc-mjones` | 12.6 |
 | NR | 구람 쿠타텔라제 | Guram Kutateladze | `ufc-kutateladze` | 12.5 |
 | NR | 룽주 | Rongzhu | `ufc-rongzhu` | 12.4 |
-| NR | 치아구 모이세스 | Thiago Moises | `ufc-moises` | 12.4 |
 | NR | 카우에 페르난데스 | Kaue Fernandes | `ufc-kfernandes` | 12.4 |
 | NR | 트레이 오그덴 | Trey Ogden | `ufc-ogden` | 12.4 |
+| NR | 티아고 모이세스 | Thiago Moises | `ufc-moises` | 12.4 |
 | NR | 클라우디오 푸엘레스 | Claudio Puelles | `ufc-puelles` | 12.3 |
 | NR | 다니엘 젤후버 | Daniel Zellhuber | `ufc-zellhuber` | 12.2 |
 | NR | 마르켈 메데로스 | MarQuel Mederos | `ufc-mederos` | 12.2 |
 | NR | 볼라지 오키 | Bolaji Oki | `ufc-oki` | 12.2 |
 | NR | 조던 레빗 | Jordan Leavitt | `ufc-leavitt` | 12.2 |
+| NR | 조아킴 실바 | Joaquim Silva | `ufc-jsilva` | 12.2 |
 | NR | 크리스 파디야 | Chris Padilla | `ufc-padilla` | 12.2 |
-| NR | 호아킴 실바 | Joaquim Silva | `ufc-jsilva` | 12.2 |
 | NR | 디에고 페레이라 | Diego Ferreira | `ufc-ferreira` | 12.1 |
 | NR | 맷 프레볼라 | Matt Frevola | `ufc-frevola` | 12.1 |
-| NR | 엘베스 브레너 | Elves Brener | `ufc-brener` | 12.1 |
+| NR | 엘비스 브레너 | Elves Brener | `ufc-brener` | 12.1 |
 | NR | 찰리 캠벨 | Charlie Campbell | `ufc-campbell` | 12.1 |
 | NR | 짐 밀러 | Jim Miller | `ufc-miller` | 12.0 |
 | NR | 커트 홀로바 | Kurt Holobaugh | `ufc-holobaugh` | 12.0 |
@@ -220,34 +239,42 @@ def(id, name, nameKo, nick, nat, age, h, r, style, pers, rank, rec, tier, prof, 
 | NR | 대리어스 플라워스 | Darrius Flowers | `ufc-flowers` | 11.4 |
 | NR | 니콜라스 모타 | Nikolas Motta | `ufc-motta` | 11.2 |
 | FA | 우스만 누르마고메도프 | Usman Nurmagomedov | `ufc-fa-usman` | 17.3 |
+| FA | 알렉산드르 샤블리 | Alexandr Shabliy | `ufc-fa-shabliy` | 15.3 |
+| FA | 카일 데이크 ★레슬링 | Kyle Dake | `ufc-fa-dake` | 14.6 |
+| FA | 테렌스 크로포드 ★복싱 | Terence Crawford | `ufc-fa-crawford` | 14.6 |
 | FA | 폴 휴즈 | Paul Hughes | `ufc-fa-hughes` | 14.6 |
-| FA | 제인 레더포드 ★레슬링 | Zain Retherford | `ufc-fa-retherford` | 13.4 |
-| FA | 샤커 스티븐슨 ★복싱 | Shakur Stevenson | `ufc-fa-stevenson` | 13.0 |
-| FA | 저본타 데이비스 ★복싱 | Gervonta Davis | `ufc-fa-davis` | 12.8 |
+| FA | 미카 갈바오 ★주짓수 | Mica Galvao | `ufc-fa-micagalvao` | 14.2 |
+| FA | 저본타 데이비스 ★복싱 | Gervonta Davis | `ufc-fa-davis` | 14.1 |
+| FA | 샤쿠르 스티븐슨 ★복싱 | Shakur Stevenson | `ufc-fa-stevenson` | 13.8 |
 
-### 웰터급 (170 lb) · 55명 (현역 50 + FA 5) · `scripts/rosterWW.ts`
+### 웰터급 (170 lb) · 66명 (현역 55 + FA 11) · `scripts/rosterWW.ts`
 
 | 랭킹 | 한글 이름 | 영문 이름 | ID | OVR |
 | --- | --- | --- | --- | --- |
-| C | 이슬람 마카체프 | Islam Makhachev | `ufc-makhachev` | 16.6 |
-| #1 | 잭 델라 매달레나 | Jack Della Maddalena | `ufc-jdm` | 15.1 |
-| #2 | 벨랄 무하마드 | Belal Muhammad | `ufc-belal` | 15.3 |
-| #3 | 샤브캣 라흐모노프 | Shavkat Rakhmonov | `ufc-shavkat` | 15.9 |
-| #4 | 이안 마차도 게리 | Ian Machado Garry | `ufc-garry` | 15.2 |
-| #5 | 마이클 모랄레스 | Michael Morales | `ufc-morales` | 14.7 |
-| #6 | 션 브래디 | Sean Brady | `ufc-brady` | 14.5 |
-| #7 | 레온 에드워즈 | Leon Edwards | `ufc-ledwards` | 14.8 |
-| #8 | 카마루 우스만 | Kamaru Usman | `ufc-kusman` | 14.8 |
-| #9 | 카를로스 프라치스 | Carlos Prates | `ufc-prates` | 14.6 |
-| #10 | 호아킨 버클리 | Joaquin Buckley | `ufc-buckley` | 14.7 |
-| #11 | 가브리엘 봉핌 | Gabriel Bonfim | `ufc-bonfim` | 14.0 |
-| #12 | 제프 닐 | Geoff Neal | `ufc-neal` | 14.4 |
-| #13 | 케빈 홀랜드 | Kevin Holland | `ufc-holland` | 13.8 |
-| #14 | 콜비 코빙턴 | Colby Covington | `ufc-covington` | 14.4 |
-| #15 | 우로시 메디치 | Uros Medic | `ufc-medic` | 13.3 |
-| NR | 마이크 말롯 | Mike Malott | `ufc-malott` | 13.6 |
+| C | 이슬람 마카체프 | Islam Makhachev | `ufc-makhachev` | 17.3 |
+| #1 | 카를로스 프라테스 | Carlos Prates | `ufc-prates` | 16.4 |
+| #2 | 이안 마샤두 개리 | Ian Machado Garry | `ufc-garry` | 15.5 |
+| #3 | 마이클 모랄레스 | Michael Morales | `ufc-morales` | 15.1 |
+| #4 | 잭 델라 마달레나 | Jack Della Maddalena | `ufc-jdm` | 15.4 |
+| #5 | 션 브래디 | Sean Brady | `ufc-brady` | 15.7 |
+| #6 | 가브리엘 본핌 | Gabriel Bonfim | `ufc-bonfim` | 15.3 |
+| #7 | 벨랄 무하마드 | Belal Muhammad | `ufc-belal` | 15.5 |
+| #8 | 마이크 말롯 | Mike Malott | `ufc-malott` | 15.6 |
+| #9 | 우로스 메디치 | Uroš Medić | `ufc-medic` | 14.4 |
+| #10 | 케빈 홀랜드 | Kevin Holland | `ufc-holland` | 14.1 |
+| #11 | 레온 에드워즈 | Leon Edwards | `ufc-ledwards` | 15.0 |
+| #12 | 카마루 우스만 | Kamaru Usman | `ufc-kusman` | 14.8 |
+| #13 | 호아킨 버클리 | Joaquin Buckley | `ufc-buckley` | 14.8 |
+| #14 | 야로슬라프 아모소프 | Yaroslav Amosov | `ufc-amosov` | 15.6 |
+| #15 | 자코베 스미스 | Jacobe Smith | `ufc-jsmith` | 15.3 |
+| NR | 샤브카트 라흐모노프 | Shavkat Rakhmonov | `ufc-shavkat` | 16.8 |
+| NR | 제프 닐 | Geoff Neal | `ufc-neal` | 14.4 |
+| NR | 콜비 코빙턴 | Colby Covington | `ufc-covington` | 14.4 |
+| NR | 타히르 압둘라예프 | Tahir Abdullaev | `ufc-abdullaev` | 14.2 |
+| NR | 고석현 | Seokhyeon Ko | `ufc-seokhyeonko` | 14.1 |
 | NR | 스티븐 톰슨 | Stephen Thompson | `ufc-wonderboy` | 13.6 |
 | NR | 닐 매그니 | Neil Magny | `ufc-magny` | 13.5 |
+| NR | 조시아 해럴 | Josiah Harrell | `ufc-harrell` | 13.4 |
 | NR | 대니얼 로드리게스 | Daniel Rodriguez | `ufc-drodriguez` | 13.3 |
 | NR | 비센테 루케 | Vicente Luque | `ufc-luque` | 13.3 |
 | NR | 템바 고림보 | Themba Gorimbo | `ufc-gorimbo` | 13.3 |
@@ -255,7 +282,7 @@ def(id, name, nameKo, nick, nat, age, h, r, style, pers, rank, rec, tier, prof, 
 | NR | 리나트 파흐레트디노프 | Rinat Fakhretdinov | `ufc-fakhretdinov` | 13.2 |
 | NR | 랜디 브라운 | Randy Brown | `ufc-rbrown` | 13.1 |
 | NR | 제이크 매튜스 | Jake Matthews | `ufc-jmatthews` | 13.1 |
-| NR | 누르술톤 루지보예프 | Nursulton Ruziboev | `ufc-ruziboev` | 13.0 |
+| NR | 누르술톤 루지보에프 | Nursulton Ruziboev | `ufc-ruziboev` | 13.0 |
 | NR | 마이클 키에사 | Michael Chiesa | `ufc-chiesa` | 12.9 |
 | NR | 산티아고 폰지니비오 | Santiago Ponzinibbio | `ufc-ponzinibbio` | 12.9 |
 | NR | 엘리제우 잘레스키 | Elizeu Zaleski dos Santos | `ufc-zaleski` | 12.7 |
@@ -266,7 +293,7 @@ def(id, name, nameKo, nick, nat, age, h, r, style, pers, rank, rec, tier, prof, 
 | NR | 카오스 윌리엄스 | Khaos Williams | `ufc-khaos` | 12.4 |
 | NR | 아부바카르 누르마고메도프 | Abubakar Nurmagomedov | `ufc-abubakar` | 12.3 |
 | NR | 제러마이아 웰스 | Jeremiah Wells | `ufc-jwells` | 12.3 |
-| NR | 찰스 래트키 | Charles Radtke | `ufc-radtke` | 12.3 |
+| NR | 찰스 라드케 | Charles Radtke | `ufc-radtke` | 12.3 |
 | NR | 필립 로우 | Philip Rowe | `ufc-rowe` | 12.3 |
 | NR | 무니르 라제즈 | Mounir Lazzez | `ufc-lazzez` | 12.2 |
 | NR | 칼스턴 해리스 | Carlston Harris | `ufc-charris` | 12.2 |
@@ -278,9 +305,15 @@ def(id, name, nameKo, nick, nat, age, h, r, style, pers, rank, rec, tier, prof, 
 | NR | 니콜라스 달비 | Nicolas Dalby | `ufc-dalby` | 11.9 |
 | NR | 리징량 | Li Jingliang | `ufc-lijingliang` | 11.9 |
 | NR | 오반 엘리엇 | Oban Elliott | `ufc-oelliott` | 11.9 |
-| NR | 조르덴 산투스 | Djorden Santos | `ufc-djsantos` | 11.9 |
+| NR | 조르덴 산토스 | Djorden Santos | `ufc-djsantos` | 11.9 |
+| FA | 샤밀 무사예프 | Shamil Musaev | `ufc-fa-musaev` | 15.5 |
+| FA | 카넬로 알바레즈 ★복싱 | Canelo Alvarez | `ufc-fa-canelo` | 15.0 |
+| FA | 드미트리 비볼 ★복싱 | Dmitry Bivol | `ufc-fa-bivol` | 14.6 |
 | FA | 제이슨 잭슨 | Jason Jackson | `ufc-fa-jjackson` | 14.5 |
+| FA | 고든 라이언 ★주짓수 | Gordon Ryan | `ufc-fa-gordonryan` | 14.4 |
+| FA | 조던 버로우즈 ★레슬링 | Jordan Burroughs | `ufc-fa-burroughs` | 14.4 |
+| FA | 친기즈 알라조프 ★킥복싱 | Chingiz Allazov | `ufc-fa-allazov` | 14.3 |
 | FA | 레이 쿠퍼 3세 | Ray Cooper III | `ufc-fa-cooper` | 13.5 |
 | FA | 마고메드 마고메드케리모프 | Magomed Magomedkerimov | `ufc-fa-magomedkerimov` | 13.4 |
-| FA | 로건 스토얼리 | Logan Storley | `ufc-fa-storley` | 13.3 |
-| FA | 안드레이 코레쉬코프 | Andrey Koreshkov | `ufc-fa-koreshkov` | 13.1 |
+| FA | 로건 스토리 | Logan Storley | `ufc-fa-storley` | 13.3 |
+| FA | 안드레이 코레시코프 | Andrey Koreshkov | `ufc-fa-koreshkov` | 13.1 |

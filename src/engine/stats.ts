@@ -49,7 +49,7 @@ export const SPECIALIST_TAGS: SpecialistTag[] = ['WORLD_BOXING', 'OLYMPIC_WRESTL
 
 /** 스페셜리스트 종목별 표시명과 초월(21~25)이 허용되는 핵심 스탯 */
 export const SPECIALIST_INFO: Record<SpecialistTag, { ko: string; short: string; core: StatKey[] }> = {
-  WORLD_BOXING: { ko: '복싱 세계챔프', short: '복싱', core: ['boxing', 'punchPower', 'handSpeed', 'combinations', 'headMovement', 'blocking', 'counterStriking', 'footwork', 'bodyWork'] },
+  WORLD_BOXING: { ko: '복싱 세계챔프', short: '복싱', core: ['boxing', 'punchPower', 'handSpeed', 'combinations', 'headMovement', 'blocking', 'counterStriking', 'footwork', 'bodyWork', 'feinting'] },
   OLYMPIC_WRESTLING: { ko: '올림픽 레슬러', short: '레슬링', core: ['takedownOffense', 'takedownDefense', 'chainWrestling', 'clinchControl', 'topControl', 'scrambling', 'cageEscape', 'strength'] },
   ADCC_GRAPPLING: { ko: 'ADCC 챔피언', short: '주짓수', core: ['submissionOffense', 'submissionDefense', 'guardPlay', 'guardPassing', 'scrambling', 'topControl', 'flexibility'] },
   KICKBOXING_CHAMP: { ko: '킥복싱 챔피언', short: '킥복싱', core: ['kicking', 'kickPower', 'clinchStriking', 'combinations', 'distanceControl', 'blocking', 'footwork', 'legDurability'] },

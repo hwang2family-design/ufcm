@@ -7,6 +7,7 @@
  * 실행: npm run check:systems
  */
 import { loadBuiltinRoster } from '../src/data/roster';
+import { loadFictionalFixture } from './fixtures';
 import { createNewGame } from '../src/game/newGame';
 import { activeEvent, announceEvent, cardSize, createEvent, defaultEventName, findEvent, hasHypePenalty, mediaBrawlers, runMediaDay, setBout, unavailableReason, validateEvent } from '../src/game/eventPlanner';
 import { startFightNight } from '../src/game/fightNight';
@@ -55,9 +56,8 @@ function bookCard(s: GameState, week = s.currentWeek + 12, tier: 'NUMBERED_PPV' 
   return autoBook(t, t.upcomingEvents.find((e) => e.week === week)!.id);
 }
 
-// ─── 1·2. 미디어데이 스탠스 ───────────────────────────────────
-for (const roster of ['ufc-lw', 'ufa-fictional'] as const) {
-  let g = createNewGame(11, loadBuiltinRoster(roster));
+for (const roster of ['ufc-lw', 'fixture'] as const) {
+  let g = createNewGame(11, roster === 'ufc-lw' ? loadBuiltinRoster('ufc-lw') : loadFictionalFixture());
   g = bookCard(g);
   const ev = activeEvent(g)!;
   g = announceEvent(g, ev.id);
@@ -91,7 +91,7 @@ for (const roster of ['ufc-lw', 'ufa-fictional'] as const) {
 {
   let brawls = 0;
   for (let seed = 1; seed <= 12; seed++) {
-    let g = createNewGame(seed, loadBuiltinRoster('ufa-fictional'));
+    let g = createNewGame(seed, loadFictionalFixture());
     const villain = Object.values(g.fighters).find((f) => f.personality === 'VILLAIN' && f.status === 'ACTIVE' && f.rank !== null);
     const opp = rankedList(g).find((f) => f.id !== villain?.id && f.status === 'ACTIVE');
     if (!villain || !opp) continue;
@@ -130,7 +130,7 @@ for (const roster of ['ufc-lw', 'ufa-fictional'] as const) {
   let events = 0;
   let lines = 0;
   for (let seed = 1; seed <= 40; seed++) {
-    let g = createNewGame(seed, loadBuiltinRoster(seed % 2 ? 'ufc-lw' : 'ufa-fictional'));
+    let g = createNewGame(seed, (seed % 2 ? loadBuiltinRoster('ufc-lw') : loadFictionalFixture()));
     // 카드를 매번 다르게: 랭킹 상위권을 섞어서 편성
     g = createEvent(g, { venueId: g.venues[0].id, week: g.currentWeek + 12, tier: seed % 3 ? 'NUMBERED_PPV' : 'FIGHT_NIGHT' });
     const ev = activeEvent(g)!;

@@ -1,7 +1,7 @@
 /**
  * 3체급(페더급·라이트급·웰터급) 1단계 검사 (API 호출 없음)
  * 1. 세이브 v6(단일 체급) → v7 자동 마이그레이션
- * 2. 180명 통합 로스터: 체급별 인원, 중복 선수 없음, 지정 선수 체급 배치
+ * 2. 212명 통합 로스터: 체급별 인원, 중복 선수 없음, 지정 선수 체급 배치
  * 3. 체급별 챔피언·Top 15 · P4P Top 15
  * 4. 챔프 대 챔프 슈퍼파이트: 자격, Hype +20, PPV +25%, 실제 대회 정산 후 승자 두 벨트
  * 5. 더블 챔피언 32주 미방어 → 벨트 반납 압박 기사
@@ -99,15 +99,15 @@ ok(SAVE_VERSION === 7, `세이브 버전 7 (${SAVE_VERSION})`);
   ok(lw.fighters['ufc-tsarukyan'].weightCutMisses === 2 && lw.inbox.length === before, '단일 체급 게임: 없는 체급으로 월장 제안 안 함');
 }
 
-// ─── 2·3. 180명 로스터 · 체급별 랭킹 · P4P ───────────────────
+// ─── 2·3. 212명 로스터 · 체급별 랭킹 · P4P ───────────────────
 const base = createNewGame(21, loadBuiltinRoster('ufc'));
 {
   const all = Object.values(base.fighters);
-  ok(all.length === 180, `통합 로스터 180명 (${all.length})`);
+  ok(all.length === 212, `통합 로스터 212명 (${all.length})`);
   const per = Object.fromEntries(WEIGHT_CLASSES.map((wc) => [wc, all.filter((f) => f.weightClass === wc)]));
-  ok(per.FEATHERWEIGHT.length === 55 && per.LIGHTWEIGHT.length === 70 && per.WELTERWEIGHT.length === 55, '체급별 55 / 70 / 55명');
-  ok(WEIGHT_CLASSES.every((wc) => per[wc].filter((f) => f.status === 'FREE_AGENT').length === 5), '체급별 FA 5명');
-  ok(new Set(all.map((f) => f.name)).size === 180, '한 선수가 두 체급에 중복 등록되지 않음');
+  ok(per.FEATHERWEIGHT.length === 68 && per.LIGHTWEIGHT.length === 78 && per.WELTERWEIGHT.length === 66, '체급별 68 / 78 / 66명');
+  ok((['FEATHERWEIGHT', 'LIGHTWEIGHT', 'WELTERWEIGHT'] as const).map((wc) => per[wc].filter((f) => f.status === 'FREE_AGENT').length).join('/') === '12/8/11', '체급별 FA 12 / 8 / 11명');
+  ok(new Set(all.map((f) => f.name)).size === 212, '한 선수가 두 체급에 중복 등록되지 않음');
   const where = (name: string) => all.find((f) => f.name === name)?.weightClass;
   ok(where('Ilia Topuria') === 'LIGHTWEIGHT' && where('Max Holloway') === 'LIGHTWEIGHT', '토푸리아·할로웨이는 라이트급');
   ok(['Alexander Volkanovski', 'Diego Lopes', 'Movsar Evloev', 'Yair Rodriguez', 'Brian Ortega'].every((n) => where(n) === 'FEATHERWEIGHT'), '볼카노프스키·로페스·에블로예프·야이르·오르테가는 페더급');

@@ -5,7 +5,6 @@ import ufcRosterJson from './lightweightRoster.json';
 import featherweightRosterJson from './featherweightRoster.json';
 import welterweightRosterJson from './welterweightRoster.json';
 import crossRivalriesJson from './crossRivalries.json';
-import fictionalRosterJson from './fictionalLightweightRoster.json';
 
 export const ROSTER_SCHEMA_VERSION = 2;
 
@@ -133,7 +132,7 @@ export interface BuiltinRoster {
 }
 
 /**
- * 실제 UFC 3체급 통합 로스터 (페더급 55 + 라이트급 70 + 웰터급 55 = 180명).
+ * 실제 UFC 3체급 통합 로스터 (페더급 68 + 라이트급 78 + 웰터급 66 = 212명).
  * 체급별 JSON을 합치고 체급 간 원한 관계(crossRivalries.json)를 적용합니다.
  */
 function loadUfcMultiDivision(): RosterFile {
@@ -158,25 +157,19 @@ function loadUfcMultiDivision(): RosterFile {
   });
 }
 
-/** 내장 로스터 목록 (첫 번째가 기본값) */
+/** 내장 로스터 목록 (첫 번째가 기본값). 실제 선수 로스터만 제공 (가상 로스터는 검사용 scripts/fixtures로 이동) */
 export const BUILTIN_ROSTERS: BuiltinRoster[] = [
   {
     id: 'ufc',
     name: 'UFC 3체급 (2026년 11월)',
-    description: '페더급 · 라이트급 · 웰터급 실제 선수 180명 · 챔피언 볼카노프스키 / 게이치 / 마카체프',
+    description: '페더급 · 라이트급 · 웰터급 실제 선수 212명 (스페셜리스트 FA 15명 포함) · 챔피언 볼카노프스키 / 게이치 / 마카체프',
     load: loadUfcMultiDivision,
   },
   {
     id: 'ufc-lw',
     name: 'UFC 라이트급 단일 체급 (2026년 11월)',
-    description: '실제 선수 70명 (현역 65 · FA 5) · 챔피언 저스틴 게이치',
+    description: '실제 선수 78명 (현역 70 · FA 8) · 챔피언 저스틴 게이치',
     load: () => parseRoster(ufcRosterJson as unknown),
-  },
-  {
-    id: 'ufa-fictional',
-    name: 'UFA 가상 라이트급',
-    description: '가상의 선수 20명 + 육성 선수 (소속 40명까지 자동 보충)',
-    load: () => parseRoster(fictionalRosterJson as unknown),
   },
 ];
 

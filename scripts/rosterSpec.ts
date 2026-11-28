@@ -14,54 +14,54 @@ export interface FighterSpec {
 }
 
 const UFC_LW: Record<string, FighterSpec> = {
-  // ── 챔피언 & 랭커 ──
+  // ── 챔피언 & 랭커 (2026-11 사용자 명세) ──
   'Justin Gaethje': {
     rank: 0,
     record: '28-5',
-    stats: { kickPower: 18, punchPower: 18, takedownDefense: 17, heart: 19, chin: 17, aggression: 19 },
+    stats: { kickPower: 18, aggression: 19, punchPower: 19, legDurability: 19, chin: 17, heart: 20, takedownDefense: 16 },
     traits: ['CALF_KICK_SPECIALIST', 'PHONE_BOOTH_BRAWLER'],
   },
   'Ilia Topuria': {
     rank: 1,
     record: '17-1',
-    stats: { boxing: 19, punchPower: 19, combinations: 18, bodyWork: 18, takedownDefense: 16, submissionOffense: 16, killerInstinct: 19 },
+    stats: { bodyWork: 18, killerInstinct: 19, boxing: 20, punchPower: 20, combinations: 19, headMovement: 18, takedownDefense: 17, submissionOffense: 17, chin: 16 },
     traits: ['LEVEL_CHANGE_OVERHAND'],
   },
   'Arman Tsarukyan': {
     rank: 2,
     record: '24-3',
-    stats: { takedownOffense: 18, chainWrestling: 19, topControl: 18, groundAndPound: 18, cardio: 18, explosiveness: 18 },
+    stats: { takedownOffense: 19, chainWrestling: 19, topControl: 18, groundAndPound: 18, kicking: 17, explosiveness: 19, cardio: 18 },
     traits: ['LEVEL_CHANGE_OVERHAND', 'CLINCH_MAULER'],
   },
   'Charles Oliveira': {
     rank: 3,
     record: '37-11',
-    stats: { submissionOffense: 20, guardPlay: 19, clinchStriking: 17, heart: 19, killerInstinct: 19, chin: 13 },
+    stats: { heart: 19, submissionOffense: 20, guardPlay: 19, clinchStriking: 18, killerInstinct: 19, chin: 13 },
     traits: ['LEG_LOCK_HUNTER'],
   },
   'Max Holloway': {
     rank: 4,
-    record: '28-9',
-    stats: { combinations: 19, boxing: 18, cardio: 20, chin: 19, paceControl: 19, footwork: 18 },
+    record: '27-9',
+    stats: { footwork: 18, combinations: 20, cardio: 20, boxing: 19, chin: 18, paceControl: 19, takedownDefense: 16 },
     traits: ['PHONE_BOOTH_BRAWLER'],
   },
   'Paddy Pimblett': {
     rank: 5,
     record: '24-4',
-    stats: { submissionOffense: 17, scrambling: 16, showmanship: 19, chin: 16, headMovement: 11 },
+    stats: { submissionOffense: 18, scrambling: 17, chin: 17, showmanship: 19, headMovement: 13 },
   },
-  'Quillan Salkilld': { rank: 6, record: '13-1' },
-  'Tom Nolan': { rank: 7, record: '12-1', stats: { distanceControl: 17 } },
-  'Benoit Saint Denis': { rank: 8, record: '17-4', stats: { aggression: 19 }, traits: ['BRAWL_WHEN_TIRED'] },
-  'Mateusz Gamrot': { rank: 9, record: '26-5', stats: { chainWrestling: 18, scrambling: 19, cardio: 19 } },
-  'Mauricio Ruffy': { rank: 10, record: '14-3', stats: { counterStriking: 18, punchPower: 17 }, traits: ['COUNTER_SNIPER'] },
-  'Grant Dawson': { rank: 11, record: '25-3-1', stats: { topControl: 18, takedownOffense: 17 } },
-  'Tofiq Musayev': { rank: 12, record: '24-6', stats: { punchPower: 17, explosiveness: 17 } },
-  'Rafael Fiziev': { rank: 13, record: '14-5', stats: { kicking: 18, kickPower: 18, takedownDefense: 16, headMovement: 17 } },
-  'Renato Moicano': { rank: 14, record: '21-8-1', stats: { submissionOffense: 17, showmanship: 17 } },
-  'Esteban Ribovics': { rank: 15, record: '17-3', stats: { combinations: 17, aggression: 18 } },
+  'Quillan Salkilld': { rank: 6, record: '13-1', stats: { submissionOffense: 16, takedownOffense: 16, punchPower: 16 } },
+  'Tom Nolan': { rank: 7, record: '12-1', stats: { punchPower: 17, kicking: 16, distanceControl: 16 } },
+  'Benoît Saint Denis': { rank: 8, record: '17-4', stats: { aggression: 19, submissionOffense: 17, clinchControl: 17, cardio: 17, headMovement: 12 }, traits: ['BRAWL_WHEN_TIRED'] },
+  'Mateusz Gamrot': { rank: 9, record: '26-5', stats: { chainWrestling: 19, scrambling: 19, cardio: 19, takedownOffense: 18, punchPower: 12 } },
+  'Mauricio Ruffy': { rank: 10, record: '14-3', stats: { counterStriking: 18, distanceControl: 18, punchPower: 18, kicking: 17, takedownDefense: 13 }, traits: ['COUNTER_SNIPER'] },
+  'Grant Dawson': { rank: 11, record: '25-3-1', stats: { topControl: 18, chainWrestling: 18, submissionOffense: 17, takedownOffense: 17, chin: 12 } },
+  'Tofiq Musayev': { rank: 12, record: '24-6', stats: { punchPower: 18, explosiveness: 18, boxing: 16, cardio: 13 } },
+  'Rafael Fiziev': { rank: 13, record: '14-5', stats: { headMovement: 17, kicking: 19, kickPower: 18, clinchStriking: 18, takedownDefense: 17, cardio: 14 } },
+  'Renato Moicano': { rank: 14, record: '21-8-1', stats: { showmanship: 17, submissionOffense: 18, topControl: 17, groundAndPound: 16, chin: 13 } },
+  'Esteban Ribovics': { rank: 15, record: '17-3', stats: { aggression: 18, combinations: 17, punchPower: 17, heart: 18, boxing: 16 } },
 
-  // ── 랭킹 외 (사용자가 수치를 지정한 선수) ──
+  // ── 랭킹 밖 (개별 특성) ──
   'Michael Chandler': { rank: null, stats: { explosiveness: 18 }, traits: ['FIRST_ROUND_BLITZ'] },
   'King Green': { rank: null, stats: { headMovement: 17, blocking: 9 } },
   'Claudio Puelles': { rank: null, traits: ['LEG_LOCK_HUNTER'] },
@@ -71,24 +71,9 @@ const UFC_LW: Record<string, FighterSpec> = {
   // ── FA ──
   'Usman Nurmagomedov': { rank: null },
   'Paul Hughes': { rank: null },
-  'Gervonta Davis': {
-    rank: null,
-    record: '0-0',
-    stats: { boxing: 23, punchPower: 25, counterStriking: 18, takedownDefense: 3, submissionDefense: 2 }, // 복싱 세계챔프: 초월 임시값
-    hidden: { mmaTranslation: 11 },
-  },
-  'Shakur Stevenson': {
-    rank: null,
-    record: '0-0',
-    stats: { boxing: 23, headMovement: 24, distanceControl: 19, footwork: 19, takedownDefense: 3, submissionDefense: 3 }, // 복싱 세계챔프: 초월 임시값
-    hidden: { mmaTranslation: 13 },
-  },
-  'Zain Retherford': {
-    rank: null,
-    record: '0-0',
-    stats: { takedownOffense: 24, chainWrestling: 23, topControl: 18, cardio: 19, boxing: 4, headMovement: 4 }, // 올림픽 레슬러: 초월 임시값
-    hidden: { mmaTranslation: 15 },
-  },
+  // 복싱 세계챔프 스페셜리스트: 초월(21~25) 능력치는 rosterLW.ts의 o에 확정값으로 들어 있음
+  'Gervonta Davis': { rank: null, record: '0-0', hidden: { mmaTranslation: 11 } },
+  'Shakur Stevenson': { rank: null, record: '0-0', hidden: { mmaTranslation: 13 } },
 };
 
 /** 우스만 누르마고메도프의 모든 영역 평균은 16~18 (checkRoster에서 별도 확인) */
@@ -109,8 +94,8 @@ export const RIVALRY_CHECKS: Record<string, [string, string, number][]> = {
 };
 
 export const ROSTER_SPEC_CHECKS: Record<string, { total: number; freeAgents: number; fighters: Record<string, FighterSpec> }> = {
-  'ufc-lw': { total: 70, freeAgents: 5, fighters: UFC_LW },
-  ufc: { total: 180, freeAgents: 15, fighters: UFC_LW },
+  'ufc-lw': { total: 78, freeAgents: 8, fighters: UFC_LW },
+  ufc: { total: 212, freeAgents: 31, fighters: UFC_LW },
 };
 
 /** 3체급 통합 로스터: 체급 배치 (체급당 한 명, 중복 출전 금지) */
@@ -124,5 +109,5 @@ export const DIVISION_CHECKS: Record<string, Record<string, 'FEATHERWEIGHT' | 'L
 };
 /** 체급별 인원 (현역, FA) */
 export const DIVISION_SIZE_CHECKS: Record<string, Record<string, [number, number]>> = {
-  ufc: { FEATHERWEIGHT: [50, 5], LIGHTWEIGHT: [65, 5], WELTERWEIGHT: [50, 5] },
+  ufc: { FEATHERWEIGHT: [56, 12], LIGHTWEIGHT: [70, 8], WELTERWEIGHT: [55, 11] },
 };

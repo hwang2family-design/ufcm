@@ -3,6 +3,7 @@
  * 실행: npm run check:engine
  */
 import { loadBuiltinRoster } from '../src/data/roster';
+import { loadFictionalFixture } from './fixtures';
 import { DEFAULT_VENUES } from '../src/data/venues';
 import { grapplePts, impactPts, SIM_CONFIG, simulateEvent, simulateFight } from '../src/engine/matchSimulator';
 import { calculateEventHype, concludeEvent, FINANCE_CONFIG, slotWeight, TIER_CARD } from '../src/engine/financeEngine';
@@ -16,7 +17,7 @@ const assert = (cond: unknown, msg: string) => {
   if (!cond) throw new Error(`검사 실패: ${msg}`);
 };
 
-const base: Record<string, Fighter> = Object.fromEntries(loadBuiltinRoster('ufa-fictional').fighters.map((f) => [f.id, f]));
+const base: Record<string, Fighter> = Object.fromEntries(loadFictionalFixture().fighters.map((f) => [f.id, f]));
 const ids = Object.keys(base);
 
 // 1. 같은 시드 = 같은 결과

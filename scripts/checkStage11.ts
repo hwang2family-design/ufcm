@@ -4,6 +4,7 @@
  * 4. 은퇴·로스터 관리  5. 관전 모드·보너스 수여식  6. 경제·PI 시설·샌드박스
  */
 import { loadBuiltinRoster } from '../src/data/roster';
+import { loadFictionalFixture } from './fixtures';
 import { createNewGame } from '../src/game/newGame';
 import { announceEvent, createEvent, findEvent, setBout } from '../src/game/eventPlanner';
 import { finalizeFightNight, startFightNight } from '../src/game/fightNight';
@@ -179,7 +180,7 @@ const ok = (cond: unknown, msg: string) => {
   ok(fundsBefore !== bn.promotion.funds, '보너스 포함 정산');
 
   // [6] 경제: 10경기 파이트 나이트 기본 흑자 · PI 시설 · 샌드박스
-  let ec = createNewGame(14, loadBuiltinRoster('ufa-fictional'));
+  let ec = createNewGame(14, loadFictionalFixture());
   ec = createEvent(ec, { venueId: 'venue-02', week: 14, tier: 'FIGHT_NIGHT' });
   const fev = ec.upcomingEvents[0];
   ec = autoFillCard(ec, fev.id, 'MATCHMAKER').state;
